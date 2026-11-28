@@ -117,7 +117,8 @@ describe("offline workspace after a durable unknown write", () => {
       );
       expect(api.submitOfflineBatch).toHaveBeenCalledTimes(1);
       expect(api.getOfflineBatch).toHaveBeenCalledTimes(1);
-      expect(verifyIdentity).toHaveBeenCalledTimes(2);
+      // Leader event lookup, batch dispatch, then explicit receipt reconciliation.
+      expect(verifyIdentity).toHaveBeenCalledTimes(3);
     } finally {
       await store.close();
     }
@@ -201,6 +202,7 @@ describe("managed Leader manual sync after restoring a saved token", () => {
       await user.click(screen.getByRole("button", { name: "Manually sync selected event" }));
       expect(await screen.findByRole("alert")).toHaveTextContent("The selected account or permissions changed");
       expect(read.mock.calls.filter(([path]) => path !== "/api/v1/registration-options")).toHaveLength(0);
+      expect(api.getEvent).not.toHaveBeenCalled();
       expect(api.submitOfflineBatch).not.toHaveBeenCalled();
       expect((await store.drafts(actor)).every((row) => row.state === "pending_sync")).toBe(true);
     } finally {

@@ -136,11 +136,18 @@ function ActorWorkspace({
       setBusy(false);
     }
   };
+  const checkWorkspaceActor = () => {
+    const current = runtime.getSnapshot();
+    if (current.revision !== auth.revision || current.offlineActor?.id !== actor.id || current.offlineActor?.role !== actor.role)
+      throw new Error("Your account changed. Verify your login again.");
+  };
   const download = () =>
     operate(async () => {
       if (!online) throw new Error("Reconnect before downloading an event.");
       const verified = await runtime.freshOfflineIdentity(actor);
+      checkWorkspaceActor();
       const event = await runtime.api.getEvent(downloadId);
+      checkWorkspaceActor();
       await runtime.offline.saveEvent(verified.actor, event, {
         verifiedOnline: true,
       });
@@ -153,13 +160,15 @@ function ActorWorkspace({
     operate(async () => {
       if (!online) throw new Error("Reconnect before syncing queued drafts.");
       if (actor.role === "leader") {
+        const verified = await runtime.freshOfflineIdentity(actor);
+        if (verified.actor.id !== actor.id || verified.actor.role !== "leader")
+          throw new Error("The selected account or permissions changed. Local drafts remain locked.");
+        checkWorkspaceActor();
         const event = await runtime.api.getEvent(targetEventId);
         if (event.workflow) {
           const client = createJourneyClient({
             authorize: async (operation) => {
-              const verified = await runtime.freshOfflineIdentity(actor);
-              if (verified.actor.id !== actor.id || verified.actor.role !== "leader")
-                throw new Error("The selected account or permissions changed. Local drafts remain locked.");
+              checkWorkspaceActor();
               return operation(verified.token, verified.actor);
             },
           });
@@ -251,12 +260,12 @@ function ActorWorkspace({
         <div className="empty-state">
           <h2>
             {tr(
-              auth.offlineCandidate && !auth.identityBlocked
+              auth.localDraftRecovery
                 ? "Unlock synthetic local workspace"
                 : "Online login required to unlock local drafts",
             )}
           </h2>
-          {auth.offlineCandidate && !auth.identityBlocked && (
+          {auth.localDraftRecovery && (
             <>
               <p>
                 {tr(
@@ -334,8 +343,9 @@ function ActorWorkspace({
               <button className="button button-quiet" disabled={busy||!online} onClick={()=>operate(async()=>{
                 if(!online)throw new Error("Reconnect before downloading an event.");
                 await runtime.freshOfflineIdentity(actor);
+                checkWorkspaceActor();
                 const page=await runtime.api.getEvents({page:1,pageSize:24});
-                if(runtime.getSnapshot().offlineActor?.id!==actor.id)throw new Error("The current account changed. Read the event list again.");
+                checkWorkspaceActor();
                 setOnlineEvents(page.data);
               })}>{tr("Load available events")}</button>
               <label className="field"><span>{tr("Online event")}</span><select value={downloadId} disabled={busy||!online} onChange={event=>setDownloadId(event.target.value)}><option value="">{tr("Choose an event")}</option>{downloadId&&!onlineEvents.some(event=>event.public_id===downloadId)&&<option value={downloadId}>{events.find(row=>row.event.public_id===downloadId)?.event.title||tr("Selected event")}</option>}{onlineEvents.map(event=><option key={event.public_id} value={event.public_id}>{event.title}</option>)}</select></label>

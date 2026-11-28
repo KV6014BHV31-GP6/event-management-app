@@ -240,8 +240,10 @@ function useController(store) {
   ];
 }
 function canOpenDrafts(auth) {
-  const actor = auth.user || auth.offlineActor || auth.offlineCandidate;
-  return !auth.identityBlocked && ["leader", "organizer"].includes(actor?.role);
+  if (auth.checking) return false;
+  if (auth.user) return !auth.identityBlocked && auth.offlineActor?.id === auth.user.id &&
+    ["leader", "organizer"].includes(auth.user.role);
+  return Boolean(auth.localDraftRecovery);
 }
 
 function Shell({ children }) {
@@ -2550,7 +2552,22 @@ export default function App({ runtime }) {
     i18n,
   });
   const [route, setRoute] = useState(readLocation);
-  const auth = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot);
+  const draftAuth = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot);
+  // Only the local drafts component may use an explicitly unlocked cached actor.
+  const auth = !draftAuth.user && draftAuth.offlineActor ? { ...draftAuth, offlineActor: null } : draftAuth;
+  useEffect(() => {
+    const candidate = draftAuth.localDraftRecovery;
+    if (!candidate) return;
+    const recheck = () => runtime.recheckLocalRecovery();
+    const expiry = window.setTimeout(recheck, Math.max(0, candidate.expires_at - Date.now()));
+    window.addEventListener("storage", recheck);
+    window.addEventListener("online", recheck);
+    return () => {
+      window.clearTimeout(expiry);
+      window.removeEventListener("storage", recheck);
+      window.removeEventListener("online", recheck);
+    };
+  }, [runtime, draftAuth.localDraftRecovery]);
   // Feedback survives the security-keyed form remount; credentials remain in the form.
   const [loginFeedback, setLoginFeedback] = useState({ status: "idle", message: "" });
   const loginAttempt = useRef(null);
@@ -2695,7 +2712,7 @@ export default function App({ runtime }) {
       content = canOpenDrafts(auth) ? (
         <OfflineWorkspace
           runtime={runtime}
-          auth={auth}
+          auth={draftAuth}
           initialEvent={route.event}
           navigate={navigate}
         />
