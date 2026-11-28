@@ -93,6 +93,13 @@ const fileList = (value, purpose) => {
     bad();
   return value.map((file) => validateFileReference(file, purpose));
 };
+// Only carry a stored income value through these authenticated registration reads.
+function registrationWithIncome(row) {
+  const record = validateRegistrationRead(row);
+  if (!Object.hasOwn(row, "income_band_code")) return record;
+  if (row.income_band_code !== null && typeof row.income_band_code !== "string") bad();
+  return { ...record, income_band_code: row.income_band_code };
+}
 function eventResponse(data) {
   validateEventPage(
     { data: [data], total_count: 1, total_pages: 1, page: 1, page_size: 1 },
@@ -454,7 +461,7 @@ export function createPhase2Api({
       );
       if (!Array.isArray(data)) bad();
       return data.map((row) => {
-        const read = validateRegistrationRead(row);
+        const read = registrationWithIncome(row);
         return {
           ...read,
           supporting_documents: fileList(
@@ -473,7 +480,7 @@ export function createPhase2Api({
       );
       if (!Array.isArray(data)) bad();
       return data.map((row) => ({
-        ...validateRegistrationRead(row),
+        ...registrationWithIncome(row),
         supporting_documents: fileList(
           row.supporting_documents || [],
           "supporting_document",
@@ -487,7 +494,7 @@ export function createPhase2Api({
           "Choose a valid application reference.",
         );
       const data = await request(`/api/v1/registrations/${id}`, { token });
-      const read = validateRegistrationRead(data);
+      const read = registrationWithIncome(data);
       if (read.id !== id) bad();
       return {
         ...read,
