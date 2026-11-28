@@ -20,6 +20,7 @@ export default defineConfig({
           "/icon.svg",
           "/manifest.webmanifest",
           "/images/community-lake.jpg",
+          "/images/r4/rose-mark.svg",
           ...Object.keys(bundle)
             .filter(
               (path) => path.startsWith("assets/") && /\.(js|css)$/.test(path),
@@ -31,6 +32,7 @@ export default defineConfig({
           "public/icon.svg",
           "public/manifest.webmanifest",
           "public/images/community-lake.jpg",
+          "public/images/r4/rose-mark.svg",
           "src/pwa/sw-template.js",
         ])
           hash.update(readFileSync(new URL(file, import.meta.url)));
