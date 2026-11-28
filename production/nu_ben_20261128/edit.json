@@ -64,24 +64,24 @@
       ],
       [
         1350,
-        1410,
+        1449,
         "confirmed",
         "primary"
       ],
       [
-        1410,
-        1476,
+        1449,
+        1494,
         "fullPending",
         "full"
       ],
       [
-        1476,
-        1542,
+        1494,
+        1560,
         "fullDecision",
         "full"
       ],
       [
-        1542,
+        1560,
         1620,
         "waiting",
         "full"
