@@ -1,7 +1,7 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-11-28T23:28:37.441529+00:00",
+  "reviewed_at": "2026-11-28T23:31:29.866658+00:00",
   "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits",
   "document_count": 492,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
@@ -11522,13 +11522,21 @@
     {
       "document_id": "NU-BEN-20261129-74d1379b2459",
       "path": "deploy/railway/tests/test_offline_documents_staging.py",
-      "revision": 1,
+      "revision": 2,
       "owner": "Benjamin Developer",
       "status": "working-baseline",
-      "revision_history": [],
+      "revision_history": [
+        {
+          "revision": 1,
+          "sha256": "c9f5fcb57d6fe4a1c8967dfcd68d1b49bff2dac6f33cd34e4cc3a3c2c4c6b850",
+          "size_bytes": 11986,
+          "superseded_at": "2026-11-28T23:31:29.866658+00:00",
+          "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        }
+      ],
       "dependencies": [],
-      "sha256": "c9f5fcb57d6fe4a1c8967dfcd68d1b49bff2dac6f33cd34e4cc3a3c2c4c6b850",
-      "size_bytes": 11986,
+      "sha256": "6231218d253d960e6e70e332eb6917b7ebddbd381a6becb0378f6648b9aa1681",
+      "size_bytes": 11761,
       "registration_scope": "Scoped Railway offline-document schema compatibility source or test; release evidence and acceptance are recorded separately.",
       "source_commit": null
     }
