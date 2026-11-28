@@ -15,7 +15,7 @@ def main():
     p.add_argument("--attempt", required=True, type=Path)
     p.add_argument("--scene", type=Path)
     p.add_argument("--threads", type=int, default=2)
-    p.add_argument("action", choices=["actor", "build", "render", "inspect"])
+    p.add_argument("action", choices=["actor", "build", "render", "render_eevee", "inspect"])
     p.add_argument("args", nargs=argparse.REMAINDER)
     a = p.parse_args()
     if a.threads < 1:

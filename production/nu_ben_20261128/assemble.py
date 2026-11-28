@@ -34,7 +34,7 @@ def verify(path, cut, ffprobe, ffmpeg, out):
              int(v["nb_read_frames"]))==("h264",1920,1080,"yuv420p","30/1","30/1",n),"Video stream mismatch")
     require(v.get("field_order")=="progressive" and Decimal(v["start_time"])==0,"Video start/fields")
     require(a["codec_name"]=="aac" and a["sample_rate"]=="48000","Expected 48 kHz AAC")
-    for st in [v,meta["format"]]:
+    for st in [v,a,meta["format"]]:
         require(abs(Decimal(st["duration"])-Decimal(n)/30)<=Decimal(".001"),"Picture/container duration")
     pts=json.loads(subprocess.check_output([ffprobe,"-v","error","-select_streams","v:0","-show_frames",
         "-show_entries","frame=best_effort_timestamp","-of","json",str(path)],text=True))["frames"]
@@ -55,6 +55,7 @@ def main():
     p.add_argument("--ffmpeg",default="ffmpeg")
     p.add_argument("--ffprobe",default="ffprobe")
     p.add_argument("--node",default="node")
+    p.add_argument("--cli-entry",type=Path,help="Optional reviewed CLI adapter, for a restricted loopback-only render host")
     p.add_argument("--concurrency",type=int,default=2)
     args=p.parse_args()
     prep=args.prepared.resolve()
@@ -76,15 +77,22 @@ def main():
             require(ver=="4.0.547","Unexpected installed "+pkg+" "+ver)
         raw=out/"review-encode.mp4"
         final=out/(comp+".mp4")
-        command=[args.node,"node_modules/@remotion/cli/remotion-cli.js","render","index.jsx",comp,str(raw),
+        cli=str(args.cli_entry.resolve(strict=True)) if args.cli_entry else "node_modules/@remotion/cli/remotion-cli.js"
+        command=[args.node,cli,"render","index.jsx",comp,str(raw),
             "--public-dir="+str(prep/"public"),"--props="+str(prep/"props.json"),"--codec=h264",
             "--audio-codec=aac","--pixel-format=yuv420p","--sample-rate=48000",
             "--license-key=free-license","--concurrency="+str(args.concurrency)]
         save(out/"command.json",command)
         with (out/"render.log").open("x",encoding="utf8") as log:
             subprocess.run(command,cwd=remotion,check=True,stdout=log,stderr=subprocess.STDOUT)
-        subprocess.run([args.ffmpeg,"-hide_banner","-v","error","-n","-i",str(raw),"-map","0:v:0",
-            "-map","0:a:0","-c","copy","-movflags","+faststart",str(final)],check=True)
+        # AAC packets can extend the container beyond the video by a few ms.
+        # Keep every video frame and conform the audio presentation to the edit.
+        duration=str(Decimal(EDIT["shots"][cut][-1][1])/EDIT["fps"])
+        conform_command=[args.ffmpeg,"-hide_banner","-v","error","-n","-i",str(raw),"-map","0:v:0",
+            "-map","0:a:0","-c:v","copy","-af","atrim=duration="+duration+",asetpts=N/SR/TB,apad=whole_dur="+duration,
+            "-t",duration,"-c:a","aac","-ar","48000","-b:a","192k","-movflags","+faststart",str(final)]
+        save(out/"duration-conform-command.json",conform_command)
+        subprocess.run(conform_command,check=True)
         shutil.copyfile(prep/"captions.en.srt",out/(comp+".en.srt"))
         verify(final,cut,args.ffprobe,args.ffmpeg,out)
     except Exception as err:

@@ -101,3 +101,15 @@ At 1× with sound, inspect reach anticipation, the grip before lift, eye directi
 Run the source-only regression checks with `python -B -m unittest discover -s . -p test_conform.py -v`. Local proof, failure attempts, selected stills and packed blends are in the film worktree's `.nu-ben-evidence/film/`. The local checks cover authored motion geometry, selected frames and composition bundling. Actual media conformance, voiced pilot playback, independent quality review, and the master require the controller's media and decisions.
 
 Remotion guidance used for the implementation is version 4.0.547. [Markup](https://github.com/remotion-dev/remotion/blob/v4.0.547/packages/skills/skills/remotion-markup/SKILL.md) · [Captions](https://github.com/remotion-dev/remotion/blob/v4.0.547/packages/skills/skills/remotion-captions/SKILL.md) · [Render](https://github.com/remotion-dev/remotion/blob/v4.0.547/packages/skills/skills/remotion-render/SKILL.md)
+
+## Controller render and exact duration
+
+The controller added `blender/render_eevee.py` after benchmarking the unchanged articulated scene on the existing Windows graphics runtime. It uses EEVEE at 32 samples with compositor OpenImageDenoise, normal and diffuse-color guide passes. It preserves the actor, camera, keyframes and prop geometry. The pilot uses the full 1920 × 1080 render. Run the same isolated launcher with action `render_eevee`, for example:
+
+```sh
+python3 -B blender/run.py --blender "$b" --runtime "$BEN_RUNTIME" --scene "$scene" --threads 4 --attempt "$BEN_OUT/plates-eevee" render_eevee --frames 0-329 --percent 100 --samples 32
+```
+
+Every completed frame has a timing and SHA-256 entry in `render-receipt.json`. A task-local `stop.request` stops at the next frame boundary. A fresh attempt is required after a stop; previous images and logs remain unchanged. EEVEE requires a supported graphics context. The CPU Cycles renderer remains available for replay on a host without one.
+
+`assemble.py` accepts an optional `--cli-entry` for the reviewed loopback-only cloud adapter. Its default is the installed native Remotion CLI. After rendering, the controller copies the video stream and conforms AAC presentation to the exact edit duration. The final verification checks video, audio and container duration, as well as decoded frame count and complete A/V decoding. This addresses the observed 1.003-second container from the one-second runtime smoke; it is not a claim that the final film has passed before its own probe and review.
