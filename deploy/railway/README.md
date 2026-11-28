@@ -108,3 +108,39 @@ before new no-DOB registration records are accepted; after that, retain the
 additive schema and fix forward rather than force NOT NULL or erase history.
 Uninstalling or leaving the trigger blank makes future startup refuse an
 incomplete schema, rather than installing a hidden default.
+
+## Ben offline documents release, 2026-11-29
+
+This authorized release publishes the frozen Ben product plus an additive
+compatibility operation for the existing synthetic staging database. Keep the
+same Railway project, staging environment, web and PostgreSQL services, domain
+and mounted volumes. Keep `ENVIRONMENT=production`, `NU_DEMO_PROFILE=synthetic`
+and `NU_INIT_EMPTY_DB=no`.
+
+The launcher invokes `offline_documents_staging.py` only when
+`NU_STAGING_OFFLINE_DOCUMENTS_OPERATION=nu-staging-offline-documents-20261129-v1`.
+The operation creates `phase2_offline_documents` and the small durable receipt
+ledger `nu_offline_document_schema_migrations` in one transaction. It must not
+rewrite existing accounts, events, registrations, files or receipts. It checks
+the exact staging target and private database endpoint. The migration runs as
+the existing non-superuser `nu_app` role; keep the database's existing ownership.
+The original development-only migration remains development-only.
+
+Before release, complete the focused PostgreSQL rehearsal and exact-candidate CI.
+Record first application, repeat application, wrong-target checks, preservation
+of existing records and rollback on failure. Test evidence is recorded separately;
+this runbook does not state those checks have passed. A repeat must verify both
+the operation receipt and the expected table schema without adding duplicate rows.
+
+Deploy the exact merged SHA. Update the Railway source pin and
+`NU_PRODUCT_SOURCE_SHA` together. Read the SHA from the provider deployment record
+and verify the served public asset hashes or build markers, readiness, role
+boundaries and document behavior. The gateway continues to deny `/nu-source.json`;
+no additional public endpoint is required. Validate the actual hosted build,
+which has presenter controls disabled.
+
+Retain the previous deployment ID, source settings and both volumes. If recovery
+is needed, roll back only the web image with its matching source variable. Keep
+the additive attachment table, receipt ledger and all later records. Do not
+restore a whole database snapshot over subsequent writes. After a verified
+migration, the explicit trigger may be removed; the installed schema remains.

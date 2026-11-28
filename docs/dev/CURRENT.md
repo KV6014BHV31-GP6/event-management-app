@@ -1,3 +1,30 @@
+# Current successor: Ben product PR and online deployment, 2026-11-29
+
+The Owner now explicitly authorizes merging the new product PR into `dev_demo`
+and updating the existing https://rosepulse.up.railway.app/ service. This release
+continues from the verified local product source
+`202ad3bc2a47e81dc7c5170984e4b207ab910708` on isolated branch
+`deploy/nu-ben-20261129`. The prior public source observed before this release is
+`9f901943ce9001caa3fc3041c95782f614ac68f7`. Film work does not block this product release.
+
+The product includes the new registration/document experience and durable offline
+attachments. The release requires a guarded staging database upgrade for the missing
+attachment table. Existing accounts, events, registrations, uploads, receipts,
+domain and volumes must remain intact. The development-only migration is not
+reused by weakening its environment guard.
+
+The baseline has prior local frontend 444/444, proxy 19/19, 22/22 normal integration
+case groups and a separate controlled cross-route duplicate-registration result.
+These results stay bound to that product version. Fresh candidate CI, migration
+verification, independent review, merge and public deployment readback are separate
+release records. A successful hosted build must not imply physical iPhone or human
+user-test acceptance, nor a finished film.
+
+This source entry records the authorized release candidate, not a deployment
+receipt. Read the actual GitHub and Railway receipts for current publication state.
+See the [release task](tasks/NU-BEN-DEPLOY-20261129.md).
+The historical entries below retain their original versions and scope.
+
 # Current successor: ROSE PULSE Challenge 5 public experience, 2026-11-18
 
 Branch `feat/rose-challenge5-20261118` starts from
