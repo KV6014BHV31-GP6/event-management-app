@@ -10,10 +10,14 @@ const TYPES = {'.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf
   '.svg':'image/svg+xml', '.png':'image/png', '.jpg':'image/jpeg', '.md':'text/plain; charset=utf-8',
   '.webmanifest':'application/manifest+json'};
 const MAX_BODY = 1024 * 1024;
+// The backend caps file bytes at 8 MiB; the wire body also includes multipart framing.
 const MAX_V2_FILE_BODY = 8 * 1024 * 1024 + 64 * 1024;
 const V2_ID = '[0-7][0-9A-HJKMNP-TV-Z]{25}';
 const V2_UUID = '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
 const V2_EVENT = '[A-Za-z0-9_-]{21}';
+const V2_DOCUMENT = new RegExp(`^/api/v2/events/${V2_EVENT}/offline-submissions/${V2_UUID}/documents/${V2_UUID}$`);
+const isV2FileUpload = (method, path) =>
+  (method === 'POST' && path === '/api/v2/files') || (method === 'PUT' && V2_DOCUMENT.test(path));
 const OP_ID = '[A-Za-z0-9_-]{1,128}';
 const ACCOUNT_UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const recoveryCapabilityRoute = path => new RegExp(`^/api/v2/operations/account-recovery/challenges/${ACCOUNT_UUID}/(?:reset|receipts/${ACCOUNT_UUID})$`).test(path);
@@ -41,7 +45,7 @@ const operationsAllowed = (method, path) => {
 };
 const v2Allowed = (method, path) => {
   if (path.startsWith('/api/v2/operations/')) return operationsAllowed(method, path);
-  if (method === 'POST' && path === '/api/v2/files') return true;
+  if (isV2FileUpload(method, path) || (method === 'GET' && V2_DOCUMENT.test(path))) return true;
   if (['GET', 'HEAD'].includes(method) && new RegExp(`^/api/v2/files/${V2_ID}/content$`).test(path)) return true;
   if (method === 'GET' && ['/api/v2/me/events', '/api/v2/me/registrations', '/api/v2/analytics/registrations'].includes(path)) return true;
   if (method === 'POST' && new RegExp(`^/api/v2/registrations/${V2_ID}/cancel$`).test(path)) return true;
@@ -125,7 +129,7 @@ export function createDevServer({upstream = 'http://127.0.0.1:8000', root = ROOT
         const eventPatch = request.method === 'PATCH' && /^\/api\/v1\/events\/[A-Za-z0-9_-]{21}$/.test(rawPath);
         if (v2 ? !v2Allowed(request.method, rawPath) : !['GET', 'HEAD', 'POST'].includes(request.method) && !eventPatch) return json(response, 405, 'Method or route not supported by this development proxy.');
         if (accountRoute(rawPath) && url.search) return json(response, 400, 'Account operations do not accept query parameters.');
-        const bodyLimit = request.method === 'POST' && rawPath === '/api/v2/files' ? MAX_V2_FILE_BODY : MAX_BODY;
+        const bodyLimit = isV2FileUpload(request.method, rawPath) ? MAX_V2_FILE_BODY : MAX_BODY;
         const parts = []; let size = 0;
         for await (const part of request) {
           size += part.length;

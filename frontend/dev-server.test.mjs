@@ -10,6 +10,9 @@ const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', ()
 const close = server => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aO7sAAAAASUVORK5CYII=', 'base64');
 const EVENT_ID = 'A'.repeat(20) + '-';
+const SUBMISSION_ID = '12345678-1234-4234-8234-123456789abc';
+const OPERATION_ID = 'abcdef12-3456-4789-9abc-def012345678';
+const DOCUMENT_PATH = `/api/v2/events/${EVENT_ID}/offline-submissions/${SUBMISSION_ID}/documents/${OPERATION_ID}`;
 
 test('account proxy preserves exact recovery boundary, no-store and only reset cookie deletion', async () => {
   const id='32d09655-a694-411a-8530-7330927ebc80', op='9de5cc2a-ea0a-11ef-9cd2-0242ac120002';
@@ -235,7 +238,100 @@ test('v2 proxy admits only exact reviewed sync/file/organizer routes and preserv
   } finally { await close(server); await close(upstream); }
 });
 
-test('larger body allowance applies only to authenticated v2 file path, preserving old 1MiB routes', async () => {
+test('offline document GET and PUT preserve the receipt, bearer and origin boundaries', async () => {
+  const calls = [];
+  const authorization = 'Bearer synthetic-document';
+  const upstream = http.createServer((req, res) => {
+    req.resume();
+    calls.push([req.method, req.url, req.headers.authorization, req.headers.cookie]);
+    const status = !req.headers.authorization ? 401 : req.method === 'GET' ? 200 : 307;
+    res.writeHead(status, {'Content-Type':'application/json', 'Set-Cookie':'private=synthetic',
+      Authorization:authorization, ...(status === 307 && {Location:'/unexpected'})});
+    res.end(JSON.stringify(status === 200 ? {operation_id:OPERATION_ID} : {detail:'Synthetic upstream response'}));
+  });
+  const server = createDevServer({upstream:await listen(upstream)});
+  const base = await listen(server);
+  try {
+    const headers = {Origin:base, Authorization:authorization, Cookie:'private=synthetic'};
+    for (const [method, sentHeaders, status] of [['GET', headers, 200], ['PUT', headers, 307], ['GET', {}, 401]]) {
+      const response = await fetch(base + DOCUMENT_PATH, {method, headers:sentHeaders, redirect:'manual'});
+      assert.equal(response.status, status, method);
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+      for (const name of ['authorization', 'set-cookie', 'location']) assert.equal(response.headers.get(name), null);
+      const expected = status === 200 ? {operation_id:OPERATION_ID} : {detail:'Synthetic upstream response'};
+      assert.deepEqual(await response.json(), expected);
+    }
+    for (const method of ['POST', 'PATCH', 'DELETE', 'HEAD']) {
+      assert.equal((await fetch(base + DOCUMENT_PATH, {method})).status, 405, method);
+    }
+    for (const path of [DOCUMENT_PATH.replace(EVENT_ID, 'short'), DOCUMENT_PATH.replace(SUBMISSION_ID, 'invalid'),
+      DOCUMENT_PATH.replace(OPERATION_ID, OPERATION_ID.replace('-4789', '-1789')),
+      DOCUMENT_PATH.replace('/documents/', '/files/'), DOCUMENT_PATH + '/content', DOCUMENT_PATH + '/']) {
+      for (const method of ['GET', 'PUT']) assert.equal((await fetch(base + path, {method})).status, 405, path);
+    }
+    assert.equal((await fetch(base + DOCUMENT_PATH, {method:'PUT', headers:{...headers, Origin:'https://example.invalid'}})).status, 403);
+    assert.deepEqual(calls, [
+      ['GET', DOCUMENT_PATH, authorization, undefined], ['PUT', DOCUMENT_PATH, authorization, undefined],
+      ['GET', DOCUMENT_PATH, undefined, undefined],
+    ]);
+  } finally { await close(server); await close(upstream); }
+});
+
+test('offline document PUT carries an 8 MiB multipart file inside a bounded transport envelope', async () => {
+  const fileLimit = 8 * 1024 * 1024;
+  const wireLimit = fileLimit + 64 * 1024;
+  const bytes = Buffer.alloc(fileLimit, 0xa5);
+  bytes.write('%PDF-1.7');
+  const name = 'synthetic.pdf';
+  let calls = 0;
+  const upstream = http.createServer(async (req, res) => {
+    calls++;
+    const form = await new Response(req, {headers:req.headers}).formData();
+    const file = form.get('file');
+    if (file.size > fileLimit) {
+      res.writeHead(413, {'Content-Type':'application/json'});
+      res.end('{"detail":"File exceeds8MiB."}');
+      return;
+    }
+    const intact = Buffer.from(await file.arrayBuffer()).equals(bytes);
+    res.writeHead(200, {'Content-Type':'application/json'});
+    res.end(JSON.stringify({name:file.name, type:file.type, size:file.size, intact}));
+  });
+  const server = createDevServer({upstream:await listen(upstream)});
+  const base = await listen(server);
+  try {
+    const form = new FormData();
+    form.set('file', new Blob([bytes], {type:'application/pdf'}), name);
+    const receipt = {name, type:'application/pdf', size:fileLimit, intact:true};
+    const upload = await fetch(base + DOCUMENT_PATH, {method:'PUT', body:form});
+    assert.equal(upload.status, 200);
+    assert.deepEqual(await upload.json(), receipt);
+
+    // Pad the MIME epilogue so the file is unchanged at both wire boundaries.
+    const encoded = new Response(form);
+    const multipart = Buffer.from(await encoded.arrayBuffer());
+    assert.ok(multipart.length > fileLimit && multipart.length < wireLimit);
+    const padded = Buffer.alloc(wireLimit + 1, 0x20);
+    multipart.copy(padded);
+    const headers = {'Content-Type':encoded.headers.get('content-type')};
+    const atLimit = await fetch(base + DOCUMENT_PATH, {method:'PUT', headers, body:padded.subarray(0, wireLimit)});
+    assert.equal(atLimit.status, 200);
+    assert.deepEqual(await atLimit.json(), receipt);
+    const overLimit = await fetch(base + DOCUMENT_PATH, {method:'PUT', headers, body:padded});
+    assert.equal(overLimit.status, 413);
+    assert.deepEqual(await overLimit.json(), {detail:'Request too large.'});
+    assert.equal(calls, 2);
+
+    // One extra file byte still fits on the wire. Preserve the backend's rejection.
+    form.set('file', new Blob([bytes, 'x'], {type:'application/pdf'}), name);
+    const overFileLimit = await fetch(base + DOCUMENT_PATH, {method:'PUT', body:form});
+    assert.equal(overFileLimit.status, 413);
+    assert.deepEqual(await overFileLimit.json(), {detail:'File exceeds8MiB.'});
+    assert.equal(calls, 3);
+  } finally { await close(server); await close(upstream); }
+});
+
+test('larger body allowance on v2 files preserves the old 1MiB routes', async () => {
   let requests=0; const upstream=http.createServer(async(req,res)=>{ requests++; const parts=[];for await(const part of req)parts.push(part);assert.equal(req.url,'/api/v2/files');assert.equal(Buffer.concat(parts).length,1024*1024+1);res.writeHead(201,{'Content-Type':'application/json'});res.end('{}'); });
   const server=createDevServer({upstream:await listen(upstream)});const base=await listen(server);
   try { assert.equal((await fetch(base+'/api/v2/files',{method:'POST',headers:{Authorization:'Bearer synthetic'},body:Buffer.alloc(1024*1024+1)})).status,201);assert.equal((await fetch(base+'/api/v2/files',{method:'POST',body:Buffer.alloc(8*1024*1024+64*1024+1)})).status,413);assert.equal((await fetch(base+`/api/v2/events/${EVENT_ID}/offline-batches`,{method:'POST',body:Buffer.alloc(1024*1024+1)})).status,413);assert.equal(requests,1); } finally{await close(server);await close(upstream);}
@@ -291,17 +387,17 @@ test('multipart upload preserves bytes and boundary within the existing body lim
   } finally { await close(server); await close(upstream); }
 });
 
-test('POST and PATCH timeout outcomes stay unknown and are not replayed', async () => {
+test('write timeout outcomes stay unknown and are not replayed', async () => {
   let requests = 0;
   const upstream = http.createServer((req, res) => { requests += 1; req.resume(); });
   const server = createDevServer({upstream:await listen(upstream), timeout:35}); const base = await listen(server);
   try {
-    for (const [method, path] of [['POST', '/api/v1/files'], ['PATCH', `/api/v1/events/${EVENT_ID}`]]) {
+    for (const [method, path] of [['POST', '/api/v1/files'], ['PATCH', `/api/v1/events/${EVENT_ID}`], ['PUT', DOCUMENT_PATH]]) {
       const result = await fetch(base + path, {method, body:'synthetic'});
       assert.equal(result.status, 504);
       assert.match((await result.json()).detail, /unknown.*Do not submit it again/);
     }
-    assert.equal(requests, 2);
+    assert.equal(requests, 3);
   } finally { await close(server); await close(upstream); }
 });
 
