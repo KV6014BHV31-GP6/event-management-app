@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import String, Integer, BigInteger, DateTime, ForeignKey, JSON, UniqueConstraint, CheckConstraint
+from sqlalchemy import String, Integer, BigInteger, DateTime, ForeignKey, JSON, UniqueConstraint, CheckConstraint, LargeBinary
 from sqlalchemy.orm import Mapped, mapped_column
 from src.core.database import Base
 
@@ -16,6 +16,17 @@ class AssetModel(Base):
     size:Mapped[int]=mapped_column(Integer,nullable=False)
     storage_key:Mapped[str]=mapped_column(String(60),nullable=False,unique=True)
     created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow,nullable=False)
+
+class OfflineDocumentModel(Base):
+    """Bytes and receipt commit together. Ordinary assets continue to use private disk storage."""
+    __tablename__ = 'phase2_offline_documents'
+    operation_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    file_id: Mapped[str] = mapped_column(ForeignKey('phase2_files.id'), unique=True, nullable=False)
+    event_id: Mapped[int] = mapped_column(ForeignKey('events.id'), nullable=False)
+    submission_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    content: Mapped[bytes] = mapped_column(LargeBinary, nullable=False, deferred=True)
+
 
 class EventImageModel(Base):
     __tablename__='phase2_event_images'

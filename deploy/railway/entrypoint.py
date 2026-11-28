@@ -139,6 +139,8 @@ def main():
     from registration_groups_staging import apply_registration_groups
     result = asyncio.run(apply_registration_groups(env))
     print('NU registration group staging: ' + result['status'], flush=True)
+    from offline_documents_staging import apply_offline_documents
+    print('NU offline documents staging: ' + asyncio.run(apply_offline_documents(env)), flush=True)
     asyncio.run(verify_or_initialize_fresh_db())
     # This explicit release operation is idempotent and keeps its immutable DB receipt.
     # The default remains no seed. Credentials never enter Node or request handlers.

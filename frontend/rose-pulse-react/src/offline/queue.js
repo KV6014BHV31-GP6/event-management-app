@@ -1,7 +1,8 @@
 export async function payloadFingerprint(request) { const bytes = new TextEncoder().encode(JSON.stringify(request)); return [...new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))].map(b=>b.toString(16).padStart(2,"0")).join(""); }
 import { openDB } from "idb";
+import { uploadFileProblem } from "../phase2-api.js";
 
-export const OFFLINE_DB_VERSION = 1;
+export const OFFLINE_DB_VERSION = 2;
 export const OFFLINE_STATES = [
   "draft",
   "pending_sync",
@@ -47,6 +48,35 @@ const requireUUID = (value) => {
     throw new LocalStoreError("offline_invalid_reference");
 };
 const keyFor = (actor, id) => `${actor}:${id}`;
+async function prepareDocument({ operation_id, file }) {
+  requireUUID(operation_id);
+  if (uploadFileProblem(file, "supporting_document") || file.name.length > 160 || /[\\/\u0000-\u001f]/.test(file.name))
+    throw new LocalStoreError("offline_document_invalid");
+  const bytes = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.onabort = () => reject(new LocalStoreError("offline_readback_failed"));
+    reader.readAsArrayBuffer(file);
+  });
+  if (bytes.byteLength !== file.size) throw new LocalStoreError("offline_readback_failed");
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return { bytes, metadata: { operation_id, name: file.name, mime_type: file.type, size: file.size,
+    sha256: Array.from(hash, byte => byte.toString(16).padStart(2, "0")).join(""), state: "local" } };
+}
+
+async function writeDocuments(database, change) {
+  const tx = database.transaction(["drafts", "documentBytes", "events"], "readwrite");
+  tx.done.catch(() => {}); // A request may reject before the transaction settles.
+  try {
+    await change(tx.objectStore("drafts"), tx.objectStore("documentBytes"), tx.objectStore("events"));
+    await tx.done;
+  } catch (error) {
+    try { tx.abort(); } catch { /* already aborted by a failed request */ }
+    await tx.done.catch(() => {});
+    return safeFailure(error);
+  }
+}
 const safeFailure = (error) => {
   throw error instanceof LocalStoreError
     ? error
@@ -85,18 +115,31 @@ export function createOfflineStore({
   uuid = () => crypto.randomUUID(),
 } = {}) {
   let opening;
-  const db = () =>
-    (opening ||= openDB(name, OFFLINE_DB_VERSION, {
+  function db() {
+    if (opening) return opening;
+    let reportBlocked;
+    const blocked = new Promise((_, reject) => { reportBlocked = reject; });
+    const connection = openDB(name, OFFLINE_DB_VERSION, {
       upgrade(database) {
-        for (const store of ["events", "drafts", "batches"]) {
+        for (const store of ["events", "drafts", "batches", "documentBytes"]) {
+          if (database.objectStoreNames.contains(store)) continue;
           const table = database.createObjectStore(store, { keyPath: "key" });
           table.createIndex("actor_id", "actor_id");
         }
       },
       blocked() {
-        /* Keep existing data; UI operations report unavailable rather than deleting it. */
+        reportBlocked(new LocalStoreError("offline_upgrade_blocked"));
       },
-    }));
+      blocking(_current, _next, event) {
+        event.target.close();
+        opening = undefined;
+      },
+    });
+    opening = Promise.race([connection, blocked]);
+    // The browser continues its upgrade after the older tab closes.
+    connection.then(database => { opening = Promise.resolve(database); }, () => { opening = undefined; });
+    return opening;
+  }
   async function getOwned(store, actor, id) {
     const actorId = requireActor(actor);
     const row = await (await db()).get(store, keyFor(actorId, id));
@@ -172,6 +215,7 @@ export function createOfflineStore({
       {
         event_public_id,
         application,
+        documents,
         client_submission_id,
         syntheticConfirmed,
         retentionDays = 7,
@@ -181,45 +225,110 @@ export function createOfflineStore({
         const actorId = requireActor(actor);
         if (!syntheticConfirmed || ![1, 7].includes(retentionDays))
           throw new LocalStoreError("offline_synthetic_required");
-        await getOwned("events", actor, event_public_id);
         const id = client_submission_id || uuid();
         requireUUID(id);
-        const existing = await (await db()).get("drafts", keyFor(actorId, id));
-        if (existing && existing.state !== "draft")
-          throw new LocalStoreError("offline_record_locked");
-        const timestamp = now();
-        return await saveReadback("drafts", {
-          key: keyFor(actorId, id),
-          actor_id: actorId,
-          actor_role: actor.role,
-          schema_version: "rose.offline-draft.v1",
-          event_public_id,
-          client_submission_id: id,
-          application: applicationCopy(application),
-          state: "draft",
-          batch_id: null,
-          reason_code: null,
-          receipt: null,
-          created_at: existing?.created_at ?? timestamp,
-          updated_at: timestamp,
-          expires_at:
-            existing?.expires_at ?? timestamp + retentionDays * 86400000,
-          synthetic_only: true,
+        const payload = applicationCopy(application);
+        const selected = documents ?? [];
+        if (selected.length + (payload.file_ids?.length || 0) > 3 ||
+            new Set(selected.map(doc => doc.operation_id)).size !== selected.length)
+          throw new LocalStoreError("offline_document_invalid");
+        const prepared = await Promise.all(selected.map(prepareDocument));
+        const key = keyFor(actorId, id);
+        await writeDocuments(await db(), async (drafts, blobs, events) => {
+          if (!await events.getKey(keyFor(actorId, event_public_id)))
+            throw new LocalStoreError("offline_record_unavailable");
+          const existing = await drafts.get(key);
+          if (existing && (existing.state !== "draft" || existing.event_public_id !== event_public_id))
+            throw new LocalStoreError("offline_record_locked");
+          const metadata = documents === undefined ? existing?.documents ?? [] : prepared.map(row => row.metadata);
+          if (documents !== undefined) {
+            for (const doc of existing?.documents ?? []) await blobs.delete(keyFor(key, doc.operation_id));
+            for (const doc of prepared) await blobs.put({
+              key: keyFor(key, doc.metadata.operation_id), actor_id: actorId, bytes: doc.bytes,
+            });
+          }
+          const timestamp = now();
+          await drafts.put({
+            key,
+            actor_id: actorId,
+            actor_role: actor.role,
+            schema_version: "rose.offline-draft.v1",
+            event_public_id,
+            client_submission_id: id,
+            application: payload,
+            documents: metadata,
+            state: "draft",
+            batch_id: null,
+            reason_code: null,
+            receipt: null,
+            created_at: existing?.created_at ?? timestamp,
+            updated_at: timestamp,
+            expires_at:
+              existing?.expires_at ?? timestamp + retentionDays * 86400000,
+            synthetic_only: true,
+          });
         });
+        return await getOwned("drafts", actor, id);
+      } catch (error) {
+        return safeFailure(error);
+      }
+    },
+    async replaceRejectedDocument(actor, draftId, rejectedId, file) {
+      const actorId = requireActor(actor);
+      const key = keyFor(actorId, draftId);
+      const replacement = await prepareDocument({ operation_id: uuid(), file });
+      await writeDocuments(await db(), async (drafts, blobs) => {
+        const draft = await drafts.get(key);
+        const index = draft?.documents?.findIndex(doc => doc.operation_id === rejectedId && doc.state === "rejected");
+        if (draft?.state !== "pending_sync" || draft.batch_id || !(index >= 0))
+          throw new LocalStoreError("offline_record_locked");
+        await blobs.delete(keyFor(key, rejectedId));
+        await blobs.put({ key: keyFor(key, replacement.metadata.operation_id), actor_id: actorId, bytes: replacement.bytes });
+        draft.documents[index] = replacement.metadata;
+        draft.updated_at = now();
+        await drafts.put(draft);
+      });
+    },
+    async documentBytes(actor, draftId, operationId) {
+      const key = keyFor(keyFor(requireActor(actor), draftId), operationId);
+      const row = await (await db()).get("documentBytes", key);
+      if (!row || row.actor_id !== actor.id) throw new LocalStoreError("offline_record_unavailable");
+      return row.bytes;
+    },
+    async updateDocument(actor, draftId, operationId, state, reference = null) {
+      try {
+        const key = keyFor(requireActor(actor), draftId);
+        const tx = (await db()).transaction("drafts", "readwrite");
+        const draft = await tx.store.get(key);
+        const doc = draft?.documents?.find(item => item.operation_id === operationId);
+        if (!doc || draft.state !== "pending_sync" || draft.batch_id)
+          throw new LocalStoreError("offline_record_locked");
+        if (!doc.reference) {
+          Object.assign(doc, { state, reference });
+          if (draft.documents.every(item => item.reference)) {
+            draft.application.file_ids = [...(draft.application.file_ids ?? []), ...draft.documents.map(item => item.reference.id)];
+          }
+          await tx.store.put(draft);
+        }
+        await tx.done;
       } catch (error) {
         return safeFailure(error);
       }
     },
     async queue(actor, id) {
       try {
-        const row = await getOwned("drafts", actor, id);
+        const tx = (await db()).transaction("drafts", "readwrite");
+        const row = await tx.store.get(keyFor(requireActor(actor), id));
+        if (!row) throw new LocalStoreError("offline_record_unavailable");
         if (row.state !== "draft")
           throw new LocalStoreError("offline_record_locked");
-        return await saveReadback("drafts", {
+        await tx.store.put({
           ...row,
           state: "pending_sync",
           updated_at: now(),
         });
+        await tx.done;
+        return await getOwned("drafts", actor, id);
       } catch (error) {
         return safeFailure(error);
       }
@@ -233,7 +342,7 @@ export function createOfflineStore({
             (row) =>
               row.event_public_id === eventId &&
               row.state === "pending_sync" &&
-              !row.batch_id,
+              !row.batch_id && (row.documents ?? []).every(doc => doc.reference),
           )
           .sort((a,b)=>a.client_submission_id.localeCompare(b.client_submission_id));
         if (!candidates.length) {
@@ -444,10 +553,15 @@ export function createOfflineStore({
     },
     async deleteDraft(actor, id) {
       try {
-        const row = await getOwned("drafts", actor, id);
-        if (row.batch_id)
+        const key = keyFor(requireActor(actor), id);
+        const tx = (await db()).transaction(["drafts","documentBytes"], "readwrite");
+        const row = await tx.objectStore("drafts").get(key);
+        if (!row) throw new LocalStoreError("offline_record_unavailable");
+        if (row.batch_id || row.documents?.some(doc => doc.state === "unknown"))
           throw new LocalStoreError("offline_reconcile_before_delete");
-        await (await db()).delete("drafts", row.key);
+        for (const doc of row.documents ?? []) await tx.objectStore("documentBytes").delete(keyFor(row.key, doc.operation_id));
+        await tx.objectStore("drafts").delete(row.key);
+        await tx.done;
       } catch (error) {
         return safeFailure(error);
       }
@@ -458,10 +572,10 @@ export function createOfflineStore({
         if (!confirmed)
           throw new LocalStoreError("offline_delete_confirmation");
         const transaction = (await db()).transaction(
-          ["drafts", "events", "batches"],
+          ["drafts", "events", "batches", "documentBytes"],
           "readwrite",
         );
-        for (const store of ["drafts", "events", "batches"])
+        for (const store of ["drafts", "events", "batches", "documentBytes"])
           for (const key of await transaction
             .objectStore(store)
             .index("actor_id")
@@ -483,11 +597,13 @@ export function createOfflineStore({
         );
         let count = 0;
         const transaction = (await db()).transaction(
-          ["drafts", "batches"],
+          ["drafts", "batches", "documentBytes"],
           "readwrite",
         );
         for (const item of entries)
           if (item.expires_at <= now() || expiredBatches.has(item.batch_id)) {
+            for (const doc of item.documents ?? [])
+              await transaction.objectStore("documentBytes").delete(keyFor(item.key, doc.operation_id));
             await transaction.objectStore("drafts").delete(item.key);
             count++;
           }

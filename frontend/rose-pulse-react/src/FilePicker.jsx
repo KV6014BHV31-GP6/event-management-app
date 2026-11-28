@@ -191,11 +191,12 @@ export function FilePicker({
         {tr(image ? "Event image" : "Supporting documents")}{" "}
         <span className="muted">{tr("(optional)")}</span>
       </label>
-      <p className="small muted">
+      <p className="small muted" id={inputId + "-help"}>
         {tr(image
           ? "Up to three event images. Remove an image before selecting a replacement."
-          : "Choose up to three synthetic documents (PNG, JPEG, GIF, WebP or PDF). Uploads are optional.")}
+          : "If the organizer asks for evidence, attach a synthetic example such as proof of address or income. Choose up to three PNG, JPEG, GIF, WebP or PDF files, up to 8 MiB each.")}
       </p>
+      {!image && pending && !hasDemoUpload && !locked && <p className="small">{tr("Confirm the files are synthetic, then upload them before submitting. You can also remove them to continue without documents.")}</p>}
       {hasDemoUpload && <p className="small">{tr("The demo PDF will be uploaded when you submit.")}</p>}
       <div className="file-previews">
         {entries.map((entry, index) => {
@@ -243,7 +244,7 @@ export function FilePicker({
         })}
       </div>
       <input
-        id={inputId} type="file" multiple accept={image ? imageFileAccept : documentFileAccept}
+        id={inputId} aria-describedby={inputId + "-help"} type="file" multiple accept={image ? imageFileAccept : documentFileAccept}
         disabled={!canChoose} onChange={select}
       />
       {PRESENTER_TOOLS && demoSampleEnabled && (
@@ -298,7 +299,9 @@ export function FilePicker({
           {tr("Clear selection")}
         </button>
       </div>
-      {message && <div className="notice notice-error" role="alert">{tr(message)}</div>}
+      {message && <div className="notice notice-error" role="alert">{tr(message)}{" "}
+        {!image && !uncertain.current && tr("Remove an extra file or choose a supported file within the limit.")}
+      </div>}
     </section>
   );
 }

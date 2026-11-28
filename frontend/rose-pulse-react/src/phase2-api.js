@@ -93,6 +93,13 @@ const fileList = (value, purpose) => {
     bad();
   return value.map((file) => validateFileReference(file, purpose));
 };
+// Only carry a stored income value through these authenticated registration reads.
+function registrationWithIncome(row) {
+  const record = validateRegistrationRead(row);
+  if (!Object.hasOwn(row, "income_band_code")) return record;
+  if (row.income_band_code !== null && typeof row.income_band_code !== "string") bad();
+  return { ...record, income_band_code: row.income_band_code };
+}
 function eventResponse(data) {
   validateEventPage(
     { data: [data], total_count: 1, total_pages: 1, page: 1, page_size: 1 },
@@ -310,6 +317,23 @@ export function createPhase2Api({
   }
   return {
     ...legacy,
+    async offlineDocument(eventId, { draftId, document, bytes }, token, actor) {
+      if (!token || !publicId(eventId) || !uuid(draftId) || !uuid(document.operation_id))
+        throw new ApiError("validation", "Choose a saved document and verify your account.");
+      const path = `/api/v2/events/${eventId}/offline-submissions/${draftId}/documents/${document.operation_id}`;
+      let multipart;
+      if (bytes !== undefined) {
+        multipart = new FormData();
+        multipart.append("file", new Blob([bytes], { type: document.mime_type }), document.name);
+      }
+      const receipt = await request(path, { method: multipart ? "PUT" : "GET", token, multipart });
+      const file = validateFileReference(receipt?.file, "supporting_document");
+      if (receipt.actor_id !== actor.id || receipt.event_public_id !== eventId ||
+          receipt.client_submission_id !== draftId || receipt.operation_id !== document.operation_id ||
+          receipt.sha256 !== document.sha256 || file.name !== document.name ||
+          file.mime_type !== document.mime_type || file.size !== document.size) bad();
+      return file;
+    },
     async uploadFile(file, purpose, token) {
       if (!token)
         throw new ApiError(
@@ -437,7 +461,7 @@ export function createPhase2Api({
       );
       if (!Array.isArray(data)) bad();
       return data.map((row) => {
-        const read = validateRegistrationRead(row);
+        const read = registrationWithIncome(row);
         return {
           ...read,
           supporting_documents: fileList(
@@ -456,7 +480,7 @@ export function createPhase2Api({
       );
       if (!Array.isArray(data)) bad();
       return data.map((row) => ({
-        ...validateRegistrationRead(row),
+        ...registrationWithIncome(row),
         supporting_documents: fileList(
           row.supporting_documents || [],
           "supporting_document",
@@ -470,7 +494,7 @@ export function createPhase2Api({
           "Choose a valid application reference.",
         );
       const data = await request(`/api/v1/registrations/${id}`, { token });
-      const read = validateRegistrationRead(data);
+      const read = registrationWithIncome(data);
       if (read.id !== id) bad();
       return {
         ...read,

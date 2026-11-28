@@ -4,6 +4,7 @@ from uuid import UUID
 from typing import Literal
 from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 from src.registrations.schemas import RegistrationCreate
+from src.files.schemas import FileReference
 
 VERSION='rose.offline-sync.v2'
 FINGERPRINT_VERSION='raw-json-sortkeys-v1'
@@ -50,3 +51,11 @@ class BatchReceipt(BaseModel):
     actor_id:str
     recorded_at:datetime
     items:list[ItemReceipt]
+
+class OfflineDocumentReceipt(BaseModel):
+    operation_id: str
+    client_submission_id: str
+    event_public_id: str
+    actor_id: str
+    sha256: str
+    file: FileReference

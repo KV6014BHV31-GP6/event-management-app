@@ -26,6 +26,7 @@ describe("bounded synthetic local access after browser-process restart", () => {
     expect(saved.token).toBeUndefined();
   });
   it("requires an explicit synthetic acknowledgement after a fresh process with empty tab storage", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     const persistent = memory();
     const session = memory();
     const api = {

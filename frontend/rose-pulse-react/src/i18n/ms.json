@@ -959,6 +959,7 @@
   "Download to view PDF": "Muat turun untuk melihat PDF",
   "Replace": "Gantikan",
   "Replace file {{number}}": "Gantikan fail {{number}}",
+  "Replace file": "Gantikan fail",
   "Choose replacement file": "Pilih fail gantian",
   "Choose a photo": "Pilih foto",
   "Take a photo": "Ambil foto",
@@ -1070,5 +1071,14 @@
   "Review applications and see the places held for this event.": "Semak permohonan dan lihat tempat yang dipegang untuk acara ini.",
   "Choose an assigned event to share approved materials and report outreach.": "Pilih acara yang ditugaskan untuk berkongsi bahan diluluskan dan melaporkan hebahan.",
   "Outreach report saved.": "Laporan hebahan disimpan.",
-  "The outreach list could not be refreshed. Use Read outreach reports to try again.": "Senarai hebahan tidak dapat dimuat semula. Gunakan Baca laporan hebahan untuk mencuba lagi."
+  "The outreach list could not be refreshed. Use Read outreach reports to try again.": "Senarai hebahan tidak dapat dimuat semula. Gunakan Baca laporan hebahan untuk mencuba lagi.",
+  "Staff access required for this workspace.": "Ruang kerja ini memerlukan akses petugas.",
+  "Back to applications": "Kembali ke senarai permohonan",
+  "This application is unavailable.": "Permohonan ini tidak tersedia.",
+  "Sign in before applying to attach optional documents, or continue as a guest without files.": "Log masuk sebelum memohon untuk melampirkan dokumen pilihan, atau teruskan sebagai tetamu tanpa fail.",
+  "If the organizer asks for evidence, attach a synthetic example such as proof of address or income. Choose up to three PNG, JPEG, GIF, WebP or PDF files, up to 8 MiB each.": "Jika penganjur meminta bukti, lampirkan contoh rekaan seperti bukti alamat atau pendapatan. Pilih sehingga tiga fail PNG, JPEG, GIF, WebP atau PDF, maksimum 8 MiB setiap fail.",
+  "Pending means the organizer has received your application for review. No place is reserved.": "Status menunggu bermaksud penganjur telah menerima permohonan anda untuk disemak. Tiada tempat ditempah.",
+  "Log in as a participant": "Log masuk sebagai peserta",
+  "Remove an extra file or choose a supported file within the limit.": "Buang fail tambahan atau pilih fail yang disokong dalam had saiz.",
+  "Confirm the files are synthetic, then upload them before submitting. You can also remove them to continue without documents.": "Sahkan fail mengandungi data rekaan, kemudian muat naik sebelum menghantar permohonan. Anda juga boleh membuang fail untuk meneruskan tanpa dokumen."
 }

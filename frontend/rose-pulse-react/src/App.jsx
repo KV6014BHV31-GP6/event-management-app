@@ -37,6 +37,7 @@ const OrganizerAnalytics = React.lazy(() =>
   })),
 );
 import EventShare from "./EventShare.jsx";
+import { storedIncomeLabel } from "./RegistrationGroups.jsx";
 import ApplicationSuccess from "./ApplicationSuccess.jsx";
 import { minimumRegistrationPayload } from "./minimum-registration.js";
 import { ApplicationSummary, ParticipantFields } from "./ApplicationFields.jsx";
@@ -238,6 +239,13 @@ function useController(store) {
     store.controller,
   ];
 }
+function canOpenDrafts(auth) {
+  if (auth.checking) return false;
+  if (auth.user) return !auth.identityBlocked && auth.offlineActor?.id === auth.user.id &&
+    ["leader", "organizer"].includes(auth.user.role);
+  return Boolean(auth.localDraftRecovery);
+}
+
 function Shell({ children }) {
   const { auth, route, runtime, navigate } = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -258,7 +266,6 @@ function Shell({ children }) {
     setMenuOpen(false);
   }, [route.view, route.keyword]);
   const nav = [
-    {view:"operations",icon:"users",label:"Applications & check-in"},
     {
       view: "home",
       icon: "home",
@@ -275,6 +282,7 @@ function Shell({ children }) {
       label: "My registrations",
       role: "user",
     },
+    {view: "operations", icon: "users", label: "Event operations", role: "organizer"},
     {
       view: "create",
       icon: "plus",
@@ -317,7 +325,7 @@ function Shell({ children }) {
     },
   ];
   const items = nav.filter(
-    (item) =>
+    (item) => item.view === "offline" ? canOpenDrafts(auth) :
       !item.role ||
       item.role === auth.user?.role ||
       (item.view === "registrations" && !auth.user),
@@ -1134,13 +1142,18 @@ function EventDetail() {
             </div>
             <aside className="detail-action">
               <Quota event={event} />
+              {acceptsApplications(event) && !auth.user && !auth.hasToken && !auth.identityBlocked && (
+                <Link view="login" params={{event: event.public_id}} className="button">
+                  {tr("Log in as a participant")}
+                </Link>
+              )}
               {acceptsApplications(event) ? (
                 <Link
                   view="apply"
                   params={{
                     event: event.public_id,
                   }}
-                  className="button"
+                  className={auth.user ? "button" : "button button-quiet"}
                 >
                   {tr("Apply for this event")}
                   <Icon name="arrow" size={17} />
@@ -1839,6 +1852,7 @@ function Application({ event }) {
     const picker = documentPicker.current;
     if (picker?.hasDemoUpload && !form.reportValidity()) return;
     const values = Object.fromEntries(new FormData(form));
+    values.income_band_code ||= null;
     const identity = runtime.getSnapshot();
     submission.current = true;
     try {
@@ -1886,23 +1900,18 @@ function Application({ event }) {
               )}
             </p>
             <div className="form-actions">
-              <button
-                className="button"
-                onClick={() => setGuest(true)}
-                disabled={!active}
-              >
-                {tr("Continue as guest")}
-                <Icon name="arrow" size={17} />
-              </button>
               <Link
                 view="login"
                 params={{
                   event: event.public_id,
                 }}
-                className="button button-quiet"
+                className="button"
               >
                 {tr("Log in")}
               </Link>
+              <button className="button button-quiet" onClick={() => setGuest(true)} disabled={!active}>
+                {tr("Continue as guest")}
+              </button>
               <Link
                 view="signup"
                 params={{
@@ -2029,25 +2038,20 @@ function Application({ event }) {
                   </legend>
                   <ParticipantFields preserveNationalId={!guest} account={auth.user} />
                   {!guest && (
-                    <details className="optional-documents">
-                      <summary>
-                        {tr("Supporting documents")} {tr("(optional)")}
-                      </summary>
-                      <FilePicker
-                        runtime={runtime}
-                        purpose="supporting_document"
-                        ref={documentPicker}
-                        allowDemoSample
-                        onChange={setSupportingFiles}
-                        onBlocked={setDocumentsBlocked}
-                        disabled={!allowed || !active || locked(state)}
-                      />
-                    </details>
+                    <FilePicker
+                      runtime={runtime}
+                      purpose="supporting_document"
+                      ref={documentPicker}
+                      allowDemoSample
+                      onChange={setSupportingFiles}
+                      onBlocked={setDocumentsBlocked}
+                      disabled={!allowed || !active || locked(state)}
+                    />
                   )}
                   {guest && (
                     <p className="small muted">
                       {tr(
-                        "Guest applications cannot upload private documents. Supporting documents are optional in this version.",
+                        "Sign in before applying to attach optional documents, or continue as a guest without files.",
                       )}
                     </p>
                   )}
@@ -2092,9 +2096,10 @@ function Application({ event }) {
   );
 }
 function Registrations({ organizer = false }) {
+  const { route } = useApp();
   return (
     <>
-      <Heading
+      {(!organizer || !route.registration) && <Heading
         eyebrow={
           organizer ? tr("ORGANIZER WORKSPACE") : tr("YOUR COMMUNITY CALENDAR")
         }
@@ -2107,7 +2112,7 @@ function Registrations({ organizer = false }) {
           : tr(
               "Your applications and their current status, read from the server.",
             )}
-      </Heading>
+      </Heading>}
       <RoleGate role={organizer ? "organizer" : "user"}>
         <RegistrationList organizer={organizer} />
       </RoleGate>
@@ -2115,7 +2120,11 @@ function Registrations({ organizer = false }) {
   );
 }
 function RegistrationList({ organizer }) {
-  const { runtime, auth } = useApp();
+  const { runtime, auth, route, navigate } = useApp();
+  const selected = organizer ? route.registration : "";
+  const detailHeading = useRef(null);
+  const lastViewed = useRef("");
+  const list = useRef(null);
   const [state, controller] = useController(
     runtime.store("records", {
       mode: organizer ? "organizer" : "my",
@@ -2167,7 +2176,70 @@ function RegistrationList({ organizer }) {
     controller.accountChanged();
     controller.load();
   }, [controller, auth.user?.id, auth.revision]);
+  useEffect(() => {
+    if (selected && state.status === "ready" && state.records.some(row => row.id === selected))
+      controller.detail(selected);
+  }, [controller, selected, state.status, state.records]);
+  useEffect(() => {
+    if (selected) {
+      lastViewed.current = selected;
+      detailHeading.current?.focus();
+    } else if (lastViewed.current && list.current) {
+      const button = list.current.querySelector(`[data-view-registration="${lastViewed.current}"]`);
+      if (button) {
+        button.focus();
+        lastViewed.current = "";
+      }
+    }
+  }, [selected, state.status]);
   const busy = controller.busy || cancelBusy;
+  if (selected) {
+    const listed = state.records.some(row => row.id === selected);
+    return <section className="form-surface record-detail" aria-labelledby="application-detail-title">
+      <h1 id="application-detail-title" ref={detailHeading} tabIndex={-1}>{tr("Application details")}</h1>
+      <button className="button button-quiet" onClick={() => {
+        if (window.history.state?.fromApplicationList) window.history.back();
+        else navigate("manage");
+      }}>{tr("Back to applications")}</button>
+      <Notice error={state.status === "error" || state.detailStatus === "error"}>
+        {state.message || state.detailMessage}
+      </Notice>
+      {state.status === "ready" && !listed && <Notice error>{tr("This application is unavailable.")}</Notice>}
+      {listed && state.detail?.id === selected && <>
+        <dl className="receipt">
+          <dt>{tr("Reference")}</dt>
+          <dd>{state.detail.id}</dd>
+          <dt>{tr("Event reference")}</dt>
+          <dd>{state.detail.event_id}</dd>
+          <dt>{tr("Participant")}</dt>
+          <dd>
+            {[state.detail.first_name, state.detail.last_name]
+              .filter(Boolean)
+              .join(" ") || "Name unavailable"}
+          </dd>
+          <dt>{tr("Status")}</dt>
+          <dd>
+            <Status value={state.detail.status} />
+          </dd>
+          <dt>{tr("Income group (optional)")}</dt>
+          <dd>{storedIncomeLabel(state.detail)}</dd>
+          <dt>{tr("Channel")}</dt>
+          <dd>{titleCase(state.detail.channel)}</dd>
+        </dl>
+        {state.detail.status === "pending" && validRegistrationId(state.detail.id) && (
+          <Link view="operations" params={{ registration: state.detail.id }}
+            className="button button-quiet button-small">
+            {tr("Review application")}
+          </Link>
+        )}
+        <PrivateDocuments
+          runtime={runtime}
+          recordId={state.detail.id}
+          files={state.detail.supporting_documents || []}
+        />
+      </>}
+    </section>;
+  }
   return (
     <section className="registrations">
       <div
@@ -2225,7 +2297,7 @@ function RegistrationList({ organizer }) {
           )}
         </div>
       )}
-      <div className="registration-list">
+      <div className="registration-list" ref={list}>
         {state.records.map((record) => (
           <article className="registration-row" key={record.id}>
             <div className="record-icon">
@@ -2249,6 +2321,7 @@ function RegistrationList({ organizer }) {
               <p className="small muted">
                 {date(record.created_at)} · {titleCase(record.channel)}
               </p>
+              {!organizer && <p className="small muted">{tr("Income group (optional)")} · {storedIncomeLabel(record)}</p>}
             </div>
             <Status value={record.status} />
             <div className="record-actions">
@@ -2257,7 +2330,10 @@ function RegistrationList({ organizer }) {
                   <button
                     className="button button-quiet button-small"
                     disabled={busy}
-                    onClick={() => controller.detail(record.id)}
+                    data-view-registration={record.id}
+                    onClick={() => {
+                      navigate("manage", {registration: record.id}, {fromApplicationList: true});
+                    }}
                   >
                     {tr("View")}
                   </button>
@@ -2343,56 +2419,6 @@ function RegistrationList({ organizer }) {
           </article>
         ))}
       </div>
-      {organizer && (
-        <div className="record-detail">
-          <Notice error={state.detailStatus === "error"}>
-            {state.detailMessage}
-          </Notice>
-          {state.detail && (
-            <section className="form-surface">
-              <div className="section-heading">
-                <h2>{tr("Application details")}</h2>
-                <button
-                  className="icon-button"
-                  aria-label={tr("Close application details")}
-                  onClick={() => controller.load()}
-                >
-                  <Icon name="close" />
-                </button>
-              </div>
-              <dl className="receipt">
-                <dt>{tr("Reference")}</dt>
-                <dd>{state.detail.id}</dd>
-                <dt>{tr("Event reference")}</dt>
-                <dd>{state.detail.event_id}</dd>
-                <dt>{tr("Participant")}</dt>
-                <dd>
-                  {[state.detail.first_name, state.detail.last_name]
-                    .filter(Boolean)
-                    .join(" ") || "Name unavailable"}
-                </dd>
-                <dt>{tr("Status")}</dt>
-                <dd>
-                  <Status value={state.detail.status} />
-                </dd>
-                <dt>{tr("Channel")}</dt>
-                <dd>{titleCase(state.detail.channel)}</dd>
-              </dl>
-              {state.detail.status === "pending" && validRegistrationId(state.detail.id) && (
-                <Link view="operations" params={{ registration: state.detail.id }}
-                  className="button button-quiet button-small">
-                  {tr("Review application")}
-                </Link>
-              )}
-              <PrivateDocuments
-                runtime={runtime}
-                recordId={state.detail.id}
-                files={state.detail.supporting_documents || []}
-              />
-            </section>
-          )}
-        </div>
-      )}
       <p className="small muted registration-footnote">
         {organizer
           ? tr(
@@ -2526,7 +2552,22 @@ export default function App({ runtime }) {
     i18n,
   });
   const [route, setRoute] = useState(readLocation);
-  const auth = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot);
+  const draftAuth = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot);
+  // Only the local drafts component may use an explicitly unlocked cached actor.
+  const auth = !draftAuth.user && draftAuth.offlineActor ? { ...draftAuth, offlineActor: null } : draftAuth;
+  useEffect(() => {
+    const candidate = draftAuth.localDraftRecovery;
+    if (!candidate) return;
+    const recheck = () => runtime.recheckLocalRecovery();
+    const expiry = window.setTimeout(recheck, Math.max(0, candidate.expires_at - Date.now()));
+    window.addEventListener("storage", recheck);
+    window.addEventListener("online", recheck);
+    return () => {
+      window.clearTimeout(expiry);
+      window.removeEventListener("storage", recheck);
+      window.removeEventListener("online", recheck);
+    };
+  }, [runtime, draftAuth.localDraftRecovery]);
   // Feedback survives the security-keyed form remount; credentials remain in the form.
   const [loginFeedback, setLoginFeedback] = useState({ status: "idle", message: "" });
   const loginAttempt = useRef(null);
@@ -2553,10 +2594,10 @@ export default function App({ runtime }) {
       setLoginFeedback({ status: "error", message: error.message });
   };
   const visibleLoginFeedback = isCurrentLogin(loginAttempt.current) ? loginFeedback : { status: "idle", message: "" };
-  const navigate = (view, params = {}) => {
+  const navigate = (view, params = {}, historyState = {}) => {
     clearLoginFeedback();
     if(route.ref&&params.event===route.event&&!params.ref)params={...params,ref:route.ref};
-    window.history.pushState({}, "", hrefFor(view, params));
+    window.history.pushState(historyState, "", hrefFor(view, params));
     setRoute(readLocation());
     window.scrollTo?.({
       top: 0,
@@ -2668,14 +2709,14 @@ export default function App({ runtime }) {
       </RoleGate>;
       break;
     case "offline":
-      content = (
+      content = canOpenDrafts(auth) ? (
         <OfflineWorkspace
           runtime={runtime}
-          auth={auth}
+          auth={draftAuth}
           initialEvent={route.event}
           navigate={navigate}
         />
-      );
+      ) : <Notice>{tr("Staff access required for this workspace.")}</Notice>;
       break;
     default:
       content = (
@@ -2702,7 +2743,7 @@ export default function App({ runtime }) {
     >
       <DemoToolsProvider>
       <Shell>
-        <DemoControls navigate={navigate}/>
+        <DemoControls onOpenDrafts={canOpenDrafts(auth) ? () => navigate("offline") : undefined}/>
         <div
           className="view-transition"
           key={`${route.view}:${route.event}:${auth.revision}`}

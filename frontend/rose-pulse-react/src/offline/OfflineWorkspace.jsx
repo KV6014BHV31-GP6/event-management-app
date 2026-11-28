@@ -5,11 +5,16 @@ import { RegistrationGroups } from "../RegistrationGroups.jsx";
 import { DemoFormTemplate } from "../ApplicationFields.jsx";
 import { createJourneyClient } from "../journey-api.js";
 import { minimumRegistrationPayload } from "../minimum-registration.js";
+import { OfflineDocuments } from "./OfflineDocuments.jsx";
+import { documentFileAccept } from "../phase2-api.js";
 const messages = {
+  offline_upgrade_blocked: "Close other ROSE tabs on this device, then open the local queue again to finish the storage upgrade.",
   offline_storage_full:
     "Device storage is full. This draft was not confirmed saved. Free space and check the local queue before saving again.",
   offline_storage_unavailable:
     "Local storage is unavailable. Private browsing, browser policy or device settings may prevent saving.",
+  offline_document_invalid: "Check the document names, formats and 8 MiB size limit, then save the draft again.",
+  offline_readback_failed: "The saved draft could not be verified. Check the local queue before saving again.",
   offline_synthetic_required:
     "Confirm that every value is synthetic before saving.",
   offline_identity_required:
@@ -31,7 +36,10 @@ const stateLabels = {
   failed: "Failed",
   needs_review: "Needs review / reconcile",
 };
-export default function OfflineWorkspace({
+export default function OfflineWorkspace(props) {
+  return <ActorWorkspace key={props.auth.offlineActor?.id ?? "locked"} {...props} />;
+}
+function ActorWorkspace({
   runtime,
   auth,
   initialEvent = "",
@@ -56,6 +64,7 @@ export default function OfflineWorkspace({
   const [consent, setConsent] = useState(false);
   const [unlockConfirmed, setUnlockConfirmed] = useState(false);
   const form = useRef(null);
+  const picker = useRef(null);
   const submission = useRef(crypto.randomUUID());
   const lock = useRef(false);
   const refresh = async () => {
@@ -127,11 +136,18 @@ export default function OfflineWorkspace({
       setBusy(false);
     }
   };
+  const checkWorkspaceActor = () => {
+    const current = runtime.getSnapshot();
+    if (current.revision !== auth.revision || current.offlineActor?.id !== actor.id || current.offlineActor?.role !== actor.role)
+      throw new Error("Your account changed. Verify your login again.");
+  };
   const download = () =>
     operate(async () => {
       if (!online) throw new Error("Reconnect before downloading an event.");
       const verified = await runtime.freshOfflineIdentity(actor);
+      checkWorkspaceActor();
       const event = await runtime.api.getEvent(downloadId);
+      checkWorkspaceActor();
       await runtime.offline.saveEvent(verified.actor, event, {
         verifiedOnline: true,
       });
@@ -144,13 +160,15 @@ export default function OfflineWorkspace({
     operate(async () => {
       if (!online) throw new Error("Reconnect before syncing queued drafts.");
       if (actor.role === "leader") {
+        const verified = await runtime.freshOfflineIdentity(actor);
+        if (verified.actor.id !== actor.id || verified.actor.role !== "leader")
+          throw new Error("The selected account or permissions changed. Local drafts remain locked.");
+        checkWorkspaceActor();
         const event = await runtime.api.getEvent(targetEventId);
         if (event.workflow) {
           const client = createJourneyClient({
             authorize: async (operation) => {
-              const verified = await runtime.freshOfflineIdentity(actor);
-              if (verified.actor.id !== actor.id || verified.actor.role !== "leader")
-                throw new Error("The selected account or permissions changed. Local drafts remain locked.");
+              checkWorkspaceActor();
               return operation(verified.token, verified.actor);
             },
           });
@@ -163,16 +181,19 @@ export default function OfflineWorkspace({
           }
         }
       }
-      await runtime.manualSync.sync(actor, targetEventId);
+      const result = await runtime.manualSync.sync(actor, targetEventId);
       setMessage("Server batch receipt verified. Synced records are pending, not approved.");
+      if (result?.documentFailure) setError(result.documentFailure);
     });
   const save = (event) => {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.currentTarget));
+    const documents = picker.current.selected();
     operate(async () => {
       await runtime.offline.saveDraft(actor, {
         event_public_id: eventId,
         application: minimumRegistrationPayload(values),
+        documents,
         client_submission_id: submission.current,
         syntheticConfirmed: consent,
         retentionDays,
@@ -181,6 +202,7 @@ export default function OfflineWorkspace({
         "Synthetic draft saved and read back from this device. Nothing has been sent to the server.",
       );
       form.current?.reset();
+      picker.current?.clear();
       setConsent(false);
       submission.current = crypto.randomUUID();
     });
@@ -238,12 +260,12 @@ export default function OfflineWorkspace({
         <div className="empty-state">
           <h2>
             {tr(
-              auth.offlineCandidate && !auth.identityBlocked
+              auth.localDraftRecovery
                 ? "Unlock synthetic local workspace"
                 : "Online login required to unlock local drafts",
             )}
           </h2>
-          {auth.offlineCandidate && !auth.identityBlocked && (
+          {auth.localDraftRecovery && (
             <>
               <p>
                 {tr(
@@ -321,8 +343,9 @@ export default function OfflineWorkspace({
               <button className="button button-quiet" disabled={busy||!online} onClick={()=>operate(async()=>{
                 if(!online)throw new Error("Reconnect before downloading an event.");
                 await runtime.freshOfflineIdentity(actor);
+                checkWorkspaceActor();
                 const page=await runtime.api.getEvents({page:1,pageSize:24});
-                if(runtime.getSnapshot().offlineActor?.id!==actor.id)throw new Error("The current account changed. Read the event list again.");
+                checkWorkspaceActor();
                 setOnlineEvents(page.data);
               })}>{tr("Load available events")}</button>
               <label className="field"><span>{tr("Online event")}</span><select value={downloadId} disabled={busy||!online} onChange={event=>setDownloadId(event.target.value)}><option value="">{tr("Choose an event")}</option>{downloadId&&!onlineEvents.some(event=>event.public_id===downloadId)&&<option value={downloadId}>{events.find(row=>row.event.public_id===downloadId)?.event.title||tr("Selected event")}</option>}{onlineEvents.map(event=><option key={event.public_id} value={event.public_id}>{event.title}</option>)}</select></label>
@@ -374,6 +397,7 @@ export default function OfflineWorkspace({
                 </p>
               )}
               <form
+                key={actor.id + ":" + eventId}
                 method="dialog"
                 ref={form}
                 onSubmit={save}
@@ -412,6 +436,7 @@ export default function OfflineWorkspace({
                     </label>
                     <RegistrationGroups />
                   </div>
+                  <OfflineDocuments ref={picker} />
                   <label className="field">
                     <span>{tr("Local retention")}</span>
                     <select
@@ -536,6 +561,22 @@ export default function OfflineWorkspace({
                             )}
                       </p>
                     )}
+                    {draft.documents?.map(doc => <p key={doc.operation_id} className="small">
+                      {doc.name} · {tr({
+                        local: "Saved on this device",
+                        unknown: "Upload outcome unknown. Sync this event to check the original receipt.",
+                        rejected: "Upload refused. Replace this file before syncing again.",
+                        uploaded: "File received by server",
+                      }[doc.state])}
+                      {doc.state === "rejected" && <label className="field">
+                        <span>{tr("Replace file")} {doc.name}</span>
+                        <input type="file" accept={documentFileAccept} disabled={busy} onChange={event => {
+                          const file = event.target.files[0];
+                          event.target.value = "";
+                          if (file) operate(() => runtime.offline.replaceRejectedDocument(actor, draft.client_submission_id, doc.operation_id, file));
+                        }} />
+                      </label>}
+                    </p>)}
                   </div>
                   <span className="status">{tr(stateLabels[draft.state])}</span>
                   <div className="record-actions">

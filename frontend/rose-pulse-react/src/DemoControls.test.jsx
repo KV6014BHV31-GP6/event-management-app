@@ -35,7 +35,7 @@ it('starts collapsed, remains keyboard reachable and expands without a transport
   const loseAck = vi.spyOn(demoTransport, 'loseNextAck');
   const navigate = vi.fn();
   const user = userEvent.setup();
-  render(<DemoControls navigate={navigate} />);
+  render(<DemoControls onOpenDrafts={navigate} />);
 
   const disclosure = screen.getByText('Demo tools · Synthetic data');
   expect(disclosure.closest('details')).not.toHaveAttribute('open');
@@ -55,7 +55,7 @@ it('starts collapsed, remains keyboard reachable and expands without a transport
 
 it('keeps the synthetic-data label visible in Malay while collapsed', async () => {
   await changeLanguage('ms');
-  render(<DemoControls navigate={vi.fn()} />);
+  render(<DemoControls />);
   expect(screen.getByText('Alat demo · Data sintetik')).toBeVisible();
   expect(screen.getByText('Alat demo · Data sintetik').closest('details')).not.toHaveAttribute('open');
 });
@@ -73,6 +73,7 @@ it('fills the current application from Demo tools without submitting or replacin
   await user.type(within(form).getByLabelText('First name'), 'Entered');
   await user.click(screen.getByText('Demo tools · Synthetic data'));
   const tools = screen.getByText('Demo tools · Synthetic data').closest('details');
+  expect(within(tools).queryByRole('button', {name: 'Reconcile'})).toBeNull();
   await user.click(within(tools).getByRole('button', {name: 'Fill synthetic demo details'}));
   const values = new FormData(form);
   expect(values.get('first_name')).toBe('Entered');

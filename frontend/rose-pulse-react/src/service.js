@@ -127,10 +127,29 @@ export function createRuntime({
   } catch {
     /* unavailable storage never unlocks another actor */
   }
-  const syntheticAccess = createSyntheticAccess({
-    storage: offlineAccessStorage,
-  });
-  if (bearer) offlineActor = syntheticAccess.candidate;
+  const readLocalAccess = () => createSyntheticAccess({ storage: offlineAccessStorage });
+  const syntheticAccess = readLocalAccess();
+  // localStorage is shared by accounts in other tabs. A warm reload also
+  // needs the staff reference last verified in this token's own tab.
+  const tabStaffKey = "rose.offline.synthetic-tab-staff.v1";
+  const staffReference = (actor) => actor ? `${actor.role}:${actor.id}` : "locked";
+  const bindTab = (actor, explicitLock = false) => {
+    try {
+      if (actor || explicitLock || storage?.getItem(tabStaffKey) || readLocalAccess().candidate)
+        storage?.setItem(tabStaffKey, staffReference(actor));
+    } catch { /* no persisted warm recovery */ }
+  };
+  const sameStaff = (left, right) => Boolean(left && right && left.id === right.id && left.role === right.role);
+  let recoveryCandidate = null;
+  const eligibleCandidate = (access) => {
+    const candidate = access.candidate;
+    if (!candidate) return null;
+    try {
+      const reference = storage?.getItem(tabStaffKey);
+      if (session.hasToken) return reference === staffReference(candidate) ? candidate : null;
+      return reference == null && (offlineActor || globalThis.navigator?.onLine === false) ? candidate : null;
+    } catch { return null; }
+  };
   const sessionApi = {
     ...api,
     async login(values) {
@@ -156,8 +175,12 @@ export function createRuntime({
   const offline = createOfflineStore(DEMO_PROFILE ? {name:"rose-demo-synthetic-offline-v1"} : {});
   const rememberActor = (profile) => {
     offlineActor = syntheticAccess.remember(profile);
+    bindTab(offlineActor);
+    if (recoveryCandidate) recoveryCandidate = offlineActor;
   };
-  const lockOfflineActor = () => {
+  const lockOfflineActor = (explicitLock = session.hasToken) => {
+    recoveryCandidate = null;
+    bindTab(null, explicitLock);
     syntheticAccess.lock();
     offlineActor = null;
   };
@@ -171,6 +194,7 @@ export function createRuntime({
     persistent: session.persistent,
     checking: true,
     identityBlocked,
+    localDraftRecovery: null,
     offlineActor,
     offlineCandidate: syntheticAccess.candidate,
     message: "",
@@ -183,12 +207,23 @@ export function createRuntime({
       revision: session.revision,
       persistent: session.persistent,
       identityBlocked,
+      localDraftRecovery: recoveryCandidate,
       offlineActor,
       offlineCandidate: syntheticAccess.candidate,
       ...patch,
     };
     for (const listener of listeners) listener();
   };
+  const checkLocalRecovery = (access) => {
+    if (!recoveryCandidate) return false;
+    if (recoveryCandidate.expires_at > Date.now() && sameStaff(recoveryCandidate, eligibleCandidate(access))) return true;
+    recoveryCandidate = null;
+    offlineActor = null;
+    publish({});
+    return false;
+  };
+  const currentOfflineActor = (actor) => sameStaff(actor, offlineActor) &&
+    (!recoveryCandidate || checkLocalRecovery(readLocalAccess()));
   const sync = () => {
     // Session intentionally clears rejected credentials on 401. Preserve the
     // failed-identity latch until an explicit local logout, so that clearing a
@@ -208,7 +243,7 @@ export function createRuntime({
   let runtime;
   let manualIdentity;
   const manualRequest = (method, args) => {
-    if (!isCurrentIdentity(manualIdentity) || args[2] !== manualIdentity.token ||
+    if (!isCurrentIdentity(manualIdentity) || !currentOfflineActor(args[3]) || args[2] !== manualIdentity.token ||
       args[3]?.id !== manualIdentity.verifiedActorId) throw changedIdentity();
     return api[method](...args);
   };
@@ -217,6 +252,7 @@ export function createRuntime({
     api: {
       submitOfflineBatch: (...args) => manualRequest("submitOfflineBatch", args),
       getOfflineBatch: (...args) => manualRequest("getOfflineBatch", args),
+      offlineDocument: (...args) => manualRequest("offlineDocument", args),
     },
     verifyIdentity: async (actor) => {
       manualIdentity = null;
@@ -248,10 +284,12 @@ export function createRuntime({
         const token = bearer;
         const pending = session.restore();
         const revision = session.revision;
+        offlineActor = null;
         restorePromise = pending
           .then(() => {
             if (revision !== session.revision || token !== bearer) return;
             if (session.user) rememberActor(session.user);
+            else if (!hadIdentity) recoveryCandidate = eligibleCandidate(readLocalAccess());
             publish({ checking: false, message: "" });
           })
           .catch((error) => {
@@ -260,9 +298,13 @@ export function createRuntime({
               !session.hasToken && !session.user && token === bearer;
             if (!ownedClear && (revision !== session.revision || token !== bearer)) return;
             if (hadIdentity) identityBlocked = true;
-            if (error.status === 401) { bearer = null; lockOfflineActor(); }
+            if (error.status === 401) bearer = null;
+            if ([401, 403].includes(error.status)) lockOfflineActor();
+            else if (hadIdentity && error.kind === "network" && error.status === 0)
+              recoveryCandidate = eligibleCandidate(readLocalAccess());
             publish({ checking: false, message: error.message });
           });
+        publish({ checking: true });
       }
       return restorePromise;
     },
@@ -271,6 +313,7 @@ export function createRuntime({
       bearer = null;
       const pending = session.signIn(values);
       const revision = session.revision;
+      publish({ checking: true });
       try {
         const result = await pending;
         if (revision !== session.revision) throw changedIdentity();
@@ -297,7 +340,7 @@ export function createRuntime({
     logout() {
       const removed = session.logout();
       bearer = null;
-      lockOfflineActor();
+      lockOfflineActor(true);
       identityBlocked = false;
       publish({
         checking: false,
@@ -307,18 +350,20 @@ export function createRuntime({
       });
     },
     unlockSyntheticWorkspace(options) {
-      if (session.user || identityBlocked)
+      const access = readLocalAccess();
+      if (session.user || snapshot.checking || !checkLocalRecovery(access))
         throw new ApiError(
           "forbidden",
           "Log in online again to unlock this account.",
           403,
         );
-      offlineActor = syntheticAccess.unlock(options);
+      offlineActor = access.unlock(options);
       publish({});
       return offlineActor;
     },
+    recheckLocalRecovery() { checkLocalRecovery(readLocalAccess()); },
     async freshOfflineIdentity(expectedActor) {
-      if (!bearer || !session.hasToken || !expectedActor?.id)
+      if (!bearer || !session.hasToken || !currentOfflineActor(expectedActor))
         throw new ApiError(
           "unauthorized",
           "Log in online before syncing local drafts.",
@@ -327,9 +372,9 @@ export function createRuntime({
       const context = identityContext();
       try {
         const profile = await api.getMe(context.token);
-        if (!isCurrentIdentity(context)) throw changedIdentity();
+        if (!isCurrentIdentity(context) || !currentOfflineActor(expectedActor)) throw changedIdentity();
         if (
-          profile.id !== expectedActor.id ||
+          !sameStaff(profile, expectedActor) ||
           !["leader", "organizer"].includes(profile.role)
         )
           throw new ApiError(
@@ -368,9 +413,14 @@ export function createRuntime({
           401,
         );
       let sent = false;
+      let profile;
       try {
-        const profile = await api.getMe(context.token);
+        profile = await api.getMe(context.token);
         if (!isCurrentIdentity(context)) throw changedIdentity();
+        if (offlineActor && !sameStaff(profile, offlineActor)) {
+          lockOfflineActor();
+          publish({});
+        }
         if (
           profile.id !== expected.id ||
           (roles && !roles.includes(profile.role))
@@ -397,6 +447,9 @@ export function createRuntime({
           session.logout();
           bearer = null;
           identityBlocked = true;
+          lockOfflineActor();
+          publish({});
+        } else if (!profile && error.status === 403) {
           lockOfflineActor();
           publish({});
         }

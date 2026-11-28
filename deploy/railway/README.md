@@ -108,3 +108,48 @@ before new no-DOB registration records are accepted; after that, retain the
 additive schema and fix forward rather than force NOT NULL or erase history.
 Uninstalling or leaving the trigger blank makes future startup refuse an
 incomplete schema, rather than installing a hidden default.
+
+## Ben offline documents release, 2026-11-29
+
+This authorized release publishes the frozen Ben product plus an additive
+compatibility operation for the existing synthetic staging database. Keep the
+same Railway project, staging environment, web and PostgreSQL services, domain
+and mounted volumes. Keep `ENVIRONMENT=production`, `NU_DEMO_PROFILE=synthetic`
+and `NU_INIT_EMPTY_DB=no`.
+
+The launcher invokes `offline_documents_staging.py` only when
+`NU_STAGING_OFFLINE_DOCUMENTS_OPERATION=nu-staging-offline-documents-20261129-v1`.
+The operation creates `phase2_offline_documents` and the small durable receipt
+ledger `nu_offline_document_schema_migrations` in one transaction. It must not
+rewrite existing accounts, events, registrations, files or receipts. It checks
+the exact staging target and private database endpoint. The migration runs as
+the existing non-superuser `nu_app` role; keep the database's existing ownership.
+The original development-only migration remains development-only.
+
+Before release, complete the focused PostgreSQL rehearsal and exact-candidate CI.
+Record first application, repeat application, wrong-target checks, preservation
+of existing records and rollback on failure. Test evidence is recorded separately;
+this runbook does not state those checks have passed. A repeat must verify both
+the operation receipt and the expected table schema without adding duplicate rows.
+
+Deploy the exact merged SHA. Update the Railway source pin and
+`NU_PRODUCT_SOURCE_SHA` together. Read the SHA from the provider deployment record
+and verify the served public asset hashes or build markers, readiness, role
+boundaries and document behavior. The gateway continues to deny `/nu-source.json`;
+no additional public endpoint is required. Validate the actual hosted build,
+which has presenter controls disabled.
+
+Retain the previous deployment ID, source settings and both volumes. For this
+Ben release, the following recovery limits take precedence over earlier rollback
+guidance. Restore the previous web image and its matching `NU_PRODUCT_SOURCE_SHA`
+only after verifying that the new client has reached no user and no offline
+attachment has committed.
+
+If any user may have received the new client, or any offline attachment may have
+committed, preserve browser storage, PostgreSQL and both volumes. Deploy a
+corrected build that can read IndexedDB v2 and database-backed attachment bytes
+stored with `offline:` file keys. An empty attachment table cannot prove that no
+browser has upgraded. Do not clear or downgrade browser storage, drop the additive
+table or receipt ledger, or restore a whole database snapshot over later writes.
+After a verified migration, the explicit trigger may be removed; the installed
+schema remains.

@@ -135,6 +135,13 @@ jobs:
           path: ${{ runner.temp }}/nu-demo-build
       - name: Controlled ASGI, PostgreSQL 17.11 races and real React browser smoke
         run: python -B scripts/demo_ci.py native-browser --input "$env:RUNNER_TEMP/nu-demo-build"
+      - name: Railway startup and offline document migration guards
+        run: |
+          python -B deploy/railway/tests/entrypoint.test.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --test deploy/railway/tests/gateway.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -m pytest -q deploy/railway/tests/test_offline_documents_staging.py
       - name: Record missing native receipt
         if: always()
         run: |

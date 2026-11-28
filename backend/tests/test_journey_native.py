@@ -7,7 +7,7 @@ import pytest
 from fastapi import HTTPException
 from starlette.requests import Request
 from sqlalchemy import select, func
-from tests.test_phase2_native import setup_native, form
+from tests.test_phase2_native import setup_native, form, native_evidence
 from tests.test_journey import envelope
 from src.journey.router import mutate, new_application
 from src.journey.policy import put, now, iso, state
@@ -40,12 +40,33 @@ async def current(sessions,event,key=None):
     async with sessions() as db:return (await state(db,key or 'event:'+event.public_id)).version
 async def test_native_managed_last_place_approval_race(journey_native):
     sessions,a,event,regs=journey_native
+    async def snapshot():
+        async with sessions() as db:
+            rows=(await db.scalars(select(RegistrationModel).where(RegistrationModel.event_id==event.id))).all()
+            quota=(await db.get(EventModel,event.id)).online_quota
+            return {'online_quota':quota,'approved':sum(row.status==Status.approved and row.channel.value=='online' for row in rows),
+                    'registrations':{row.id:row.status.value for row in rows}}
+    before=await snapshot()
+    assert before['online_quota']==1 and before['approved']==0
+    assert all(before['registrations'][r.id]=='pending' for r in regs)
     result=await asyncio.gather(*(invoke(sessions,'registrations/'+r.id+'/review',a[2],{'decision':'approve','reason':''},1) for r in regs[:2]))
     assert all('error' not in r for r in result),result
     async with sessions() as db:
         rows=(await db.scalars(select(RegistrationModel).where(RegistrationModel.id.in_([r.id for r in regs[:2]])))).all()
         assert sorted(r.status.value for r in rows)==['approved','waiting']
         assert len((await db.scalars(select(JourneyOperation).where(JourneyOperation.operation_id.in_([r['operation_id'] for r in result])))).all())==2
+    full=await snapshot()
+    assert full['approved']==1 and full['registrations'][regs[2].id]=='pending'
+    operation=str(uuid4())
+    path='registrations/'+regs[2].id+'/review'
+    decision={'decision':'approve','reason':''}
+    wait=await invoke(sessions,path,a[2],decision,1,operation)
+    assert wait['effects']['status']=='waiting'
+    assert await invoke(sessions,path,a[2],decision,1,operation)==wait
+    after=await snapshot()
+    assert after['approved']==full['approved'] and after['registrations'][regs[2].id]=='waiting'
+    native_evidence('last-place-review',dict(event=event.public_id,before=before,after_race=full,after_full_review=after,
+        race_operations=[r['operation_id'] for r in result],full_review_operation=operation,exact_review_replay=True))
 async def test_native_legacy_owner_refresh_after_lock(journey_native):
     sessions,a,event,regs=journey_native
     async with sessions() as blocker:

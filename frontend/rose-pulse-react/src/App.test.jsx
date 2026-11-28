@@ -78,6 +78,37 @@ beforeEach(() => {
   window.history.replaceState({}, "", "/");
 });
 
+it.each([undefined, "user"])("keeps staff destinations out of the %s menu and direct offline route", async role => {
+  await setup({ view: "offline", role });
+  expect(screen.queryByRole("link", {name: "Offline drafts"})).toBeNull();
+  expect(screen.queryByRole("link", {name: "Applications & check-in"})).toBeNull();
+  expect(screen.queryByRole("link", {name: "Manage registrations"})).toBeNull();
+  expect(screen.queryByText("Device storage and retention")).toBeNull();
+  expect(screen.getByRole("link", {name: "My registrations"})).toHaveAttribute("href",
+    role ? "?view=registrations" : "?view=operations&booking=1");
+});
+
+it("opens the exact application from a long list and returns focus to its View button", async () => {
+  const rows = Array.from({length: 40}, (_, i) => ({
+    ...record, id: "01K" + String(i).padStart(23, "0"), first_name: "Sample", last_name: String(i),
+  }));
+  const target = rows[32];
+  const getRegistration = vi.fn(async () => ({...target, income_band_code: null}));
+  const {user} = await setup({view: "manage", role: "organizer", methods: {
+    getOrganizerRegistrations: async () => rows, getRegistration,
+  }});
+  const row = (await screen.findByText(target.id)).closest("article");
+  await user.click(within(row).getByRole("button", {name: "View"}));
+  expect(await screen.findByRole("heading", {name: "Application details"})).toHaveFocus();
+  await screen.findByText("Not provided");
+  expect(screen.getByText(target.id)).toBeVisible();
+  expect(screen.queryByText(rows[31].id)).toBeNull();
+  expect(getRegistration.mock.calls.map(([id]) => id)).toEqual([target.id]);
+  await user.click(screen.getByRole("button", {name: "Back to applications"}));
+  const restored = (await screen.findByText(target.id)).closest("article");
+  expect(within(restored).getByRole("button", {name: "View"})).toHaveFocus();
+});
+
 async function loginApp(fetchImpl, params = '') {
   window.history.replaceState({}, '', `/?view=login${params}`);
   const storage = { getItem: vi.fn(() => null), setItem: vi.fn(), removeItem: vi.fn() };
@@ -458,12 +489,12 @@ describe("React application workflows (controlled API fixtures)", () => {
       event.public_id,
       expect.objectContaining({
         first_name: "Synthetic",
+        income_band_code: null,
       }),
       1,
     );
     for (const field of [
       "address",
-      "income_band_code",
       "marriage_status",
       "medical_record",
     ])
@@ -610,7 +641,8 @@ describe("React application workflows (controlled API fixtures)", () => {
       await screen.findByRole("heading", { name: "Application details" }),
     ).toBeVisible();
     expect(getRegistration).toHaveBeenCalledWith(ID, "synthetic-token");
-    await user.click(screen.getByRole("button", { name: "Approve" }));
+    await user.click(screen.getByRole("button", { name: "Back to applications" }));
+    await user.click(await screen.findByRole("button", { name: "Approve" }));
     await waitFor(() =>
       expect(
         screen.getByText("Waiting", { selector: ".status" }),

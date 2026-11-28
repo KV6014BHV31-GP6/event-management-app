@@ -10,7 +10,7 @@ from src.events.models import EventModel,EventStatusEnum
 from src.participants.models import ParticipantModel
 from src.registrations.models import RegistrationModel,RegistrationStatusEnum
 from src.registrations.service import RegistrationService
-from src.phase2.models import SyncBatchModel,SyncSubmissionModel
+from src.phase2.models import AssetModel, RegistrationDocumentModel, SyncBatchModel,SyncSubmissionModel
 from src.phase2.schemas import SyncApplication,canonical,VERSION,FINGERPRINT_VERSION
 
 def digest(value):return hashlib.sha256((FINGERPRINT_VERSION+'\n'+canonical(value)).encode('utf-8')).hexdigest()
@@ -33,14 +33,21 @@ async def event_lookup(db,public,lock=False):
     return event
 async def get_receipt(db,public,identifier,actor_id,submission=False):
     try:
+        event=await event_lookup(db,public,True)
         await fresh_actor(db,actor_id)
-        event=await event_lookup(db,public)
         from src.journey.policy import workflow, authorize_staff
-        if await workflow(db,event):await authorize_staff(db,event,actor_id)
+        managed = await workflow(db,event)
+        if managed:await authorize_staff(db,event,actor_id)
         model=SyncSubmissionModel if submission else SyncBatchModel
         record=await db.get(model,identifier)
         if record is None:raise HTTPException(404,'No committed receipt for this identifier.')
         authorize(record,actor_id,event.id)
+        if not managed:
+            items = [record.receipt] if submission else record.receipt['items']
+            ids = [item['registration_id'] for item in items if item.get('registration_id')]
+            if ids and await db.scalar(select(AssetModel.id).join(RegistrationDocumentModel)
+                    .where(RegistrationDocumentModel.registration_id.in_(ids), AssetModel.storage_key.startswith('offline:')).limit(1)):
+                await authorize_staff(db,event,actor_id)
         result=dict(record.receipt);await db.commit();return result
     except Exception:
         await db.rollback();raise
@@ -53,6 +60,12 @@ async def submit(db,public,payload,actor_id):
         from src.journey.policy import workflow, authorize_staff
         managed=await workflow(db,event)
         if managed:await authorize_staff(db,event,actor_id)
+        else:
+            ids = [file_id for item in payload.items if isinstance(item.application.get('file_ids'),list)
+                   for file_id in item.application['file_ids'] if isinstance(file_id,str)]
+            if ids and await db.scalar(select(AssetModel.id).where(AssetModel.id.in_(ids),
+                    AssetModel.owner_id==actor_id, AssetModel.storage_key.startswith('offline:')).limit(1)):
+                await authorize_staff(db,event,actor_id)
         old=await db.get(SyncBatchModel,payload.batch_id)
         if old:
             authorize(old,actor_id,event.id,fingerprint)
@@ -79,7 +92,7 @@ async def submit(db,public,payload,actor_id):
                     else:
                         try:
                             async with db.begin_nested():
-                                registration,duplicate=await RegistrationService.create_offline_v2_item(db,event,form,actor_id)
+                                registration,duplicate=await RegistrationService.create_offline_v2_item(db,event,form,actor_id,item.client_submission_id)
                                 await db.flush()
                             if duplicate:outcome.update(duplicate)
                             else:outcome.update(outcome='accepted',code='RECORDED',registration_id=registration.id,registration_status_at_recording='pending')
@@ -105,12 +118,13 @@ async def submit(db,public,payload,actor_id):
     except IntegrityError:
         await db.rollback()
         # Fresh transaction: reconcile a globally unique receipt winner; do not replay business operations.
+        event=await event_lookup(db,public,True)
         await fresh_actor(db,actor_id)
-        event=await event_lookup(db,public)
         old=await db.get(SyncBatchModel,payload.batch_id)
         if old:
             authorize(old,actor_id,event.id,fingerprint)
-            result=dict(old.receipt);await db.commit();return result
+            await db.rollback()
+            return await get_receipt(db,public,payload.batch_id,actor_id)
         for item in payload.items:
             existing=await db.get(SyncSubmissionModel,item.client_submission_id)
             if existing:authorize(existing,actor_id,event.id,digest(item.application))

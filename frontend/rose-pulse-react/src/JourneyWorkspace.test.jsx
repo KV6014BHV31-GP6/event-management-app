@@ -60,7 +60,7 @@ it('catches invalid application phone validation in the workspace without sendin
   expect(fetch.mock.calls.some(([, options]) => options?.method === 'POST')).toBe(false);
   expect(localStorage.length).toBe(0);
 });
-it('submits all six admitted fields and explicit Direct source through the real application form', async () => {
+it('submits null income and unknown attribution without a participant source selector', async () => {
   const {fetch, finish} = deferApplication();
   render(<JourneyWorkspace runtime={{}} auth={{
     user: null,
@@ -71,6 +71,7 @@ it('submits all six admitted fields and explicit Direct source through the real 
   });
   const user = userEvent.setup();
   fillApplication(form);
+  expect(within(form).queryByRole('group', {name: 'Source'})).toBeNull();
   const submit = within(form).getByRole('button', {name: 'Submit application'});
   await user.click(submit);
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
@@ -88,10 +89,11 @@ it('submits all six admitted fields and explicit Direct source through the real 
       phone: '00000001',
       national_id: 'SIM-0001',
       gender: 'male',
-      age_group_code: '18_29'
+      age_group_code: '18_29',
+      income_band_code: null
     },
     source: {
-      kind: 'direct',
+      kind: 'unknown',
       referral_code: null
     }
   });
@@ -275,8 +277,25 @@ it('clears private registration content immediately on actor change and ignores 
   await waitFor(() => expect(screen.queryByText('SECRET LATE')).not.toBeInTheDocument());
 });
 it('resolves an active public referral and sends it independently of the entry operator',async()=>{
- const fetch=vi.spyOn(globalThis,'fetch').mockImplementation(async(path,options)=>{if(path.includes('/referrals/'))return response({event_public_id:'123456789012345678901',active:true,leader_display_name:'Synthetic Leader'});const body=JSON.parse(options.body);return response({contract_version:body.contract_version,operation_id:body.operation_id,outcome:'applied',kind:'application_create',resource_id:applicationReference,effects:{registration_id:applicationReference,status:'pending'}});});
+ const fetch=vi.spyOn(globalThis,'fetch').mockImplementation(async(path,options)=>{if(path.includes('/referrals/'))return response({event_public_id:'123456789012345678901',active:true,attribution_kind:'leader_referral',leader_display_name:'Synthetic Leader'});const body=JSON.parse(options.body);return response({contract_version:body.contract_version,operation_id:body.operation_id,outcome:'applied',kind:'application_create',resource_id:applicationReference,effects:{registration_id:applicationReference,status:'pending'}});});
  render(<JourneyWorkspace runtime={{}} auth={{user:null,revision:1}} initialEvent="123456789012345678901" initialPublicEvent={publicEvent} initialRef="opaque-ref" navigate={()=>{}}/>);await screen.findByText(/Synthetic Leader/);const form=screen.getByRole('form',{name:'Submit application'});expect(within(form).queryByRole('group',{name:'Source'})).not.toBeInTheDocument();const user=userEvent.setup();for(const [label,value] of [['First name','Siti'],['Last name','Demo'],['Phone','00000001'],['National ID','SIM-0001']])await user.type(within(form).getByLabelText(label),value);fireEvent.change(within(form).getByLabelText('Age group'),{target:{value:'18_29'}});await user.click(within(form).getByRole('radio',{name:'Female'}));await user.click(within(form).getByRole('button',{name:'Submit application'}));await screen.findByText('Application recorded — pending review');const body=JSON.parse(fetch.mock.calls.find(([,options])=>options.method==='POST')[1].body);expect(body.data.source).toEqual({kind:'leader_referral',referral_code:'opaque-ref'});expect(body.data.application).not.toHaveProperty('operator_id');expect(within(screen.getByRole('dialog')).getByText(applicationReference)).toBeInTheDocument();
+});
+it.each([
+  {active: false, event_public_id: publicEvent.public_id},
+  {active: true, event_public_id: 'other-event'},
+])('blocks an unresolved referral without reclassifying it as direct: %o', async result => {
+  const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(response({
+    attribution_kind: 'leader_referral', leader_display_name: 'Synthetic Leader', ...result,
+  }));
+  render(<JourneyWorkspace runtime={{}} auth={{user: null, revision: 1}}
+    initialEvent={publicEvent.public_id} initialPublicEvent={publicEvent}
+    initialRef="fixture-referral" navigate={() => {}} />);
+  await screen.findByRole('alert');
+  const form = screen.getByRole('form', {name: 'Submit application'});
+  fillApplication(form);
+  expect(within(form).getByRole('button', {name: 'Submit application'})).toBeDisabled();
+  fireEvent.submit(form);
+  expect(fetch.mock.calls.some(([, options]) => options.method === 'POST')).toBe(false);
 });
 it('does not fall back to Guest after a failed authenticated identity',()=>{render(<JourneyWorkspace runtime={{}} auth={{user:null,hasToken:true,identityBlocked:true,revision:1}} initialEvent="123456789012345678901" initialPublicEvent={publicEvent} navigate={()=>{}}/>);expect(within(screen.getByRole('form',{name:'Submit application'})).getByRole('button',{name:'Submit application'})).toBeDisabled();expect(screen.queryByRole('form',{name:'Request verification code'})).not.toBeInTheDocument();});
 
