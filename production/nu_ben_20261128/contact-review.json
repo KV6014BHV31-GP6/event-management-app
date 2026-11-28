@@ -1,0 +1,41 @@
+{
+  "coordinates": "Blender 0..329; frames 180..329 correspond to master 2100..2249 and pilot 270..419",
+  "frames": {
+    "0": "Both hands and face in medium shot",
+    "20": "Anticipation / blink",
+    "32": "Cut to hand detail",
+    "43": "Wrist arrives before fingers close",
+    "61": "Phone grip established while body is still on rest",
+    "66": "Last seated phone frame before lift",
+    "74": "Early lift / wrist turn",
+    "89": "Paper wrist arrives",
+    "102": "Paper pinch and phone load",
+    "107": "Paper clears folio",
+    "121": "Blink and raised handset",
+    "140": "Both objects held / face visible",
+    "179": "Opening out",
+    "180": "Closing in",
+    "232": "Lowering in hand insert",
+    "253": "Handset flattened before landing",
+    "262": "Phone reaches rest",
+    "266": "Release begins with phone stationary",
+    "274": "Phone relaxed / page lowering",
+    "278": "Page reaches folio",
+    "280": "Sheet release begins",
+    "287": "Phone fingers open",
+    "300": "Page fingers open",
+    "307": "Cut back to portrait",
+    "329": "Hands withdrawn and objects at rest"
+  },
+  "contactWindows": {
+    "phone": [
+      61,
+      267
+    ],
+    "paper": [
+      102,
+      281
+    ]
+  },
+  "units": "metres in Blender, millimetres in diagnostics"
+}

@@ -1,0 +1,192 @@
+{
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "boundaries": [
+    0,
+    180,
+    690,
+    960,
+    1350,
+    1620,
+    2100,
+    2250
+  ],
+  "shots": {
+    "master": [
+      [
+        0,
+        180,
+        "opening",
+        "actor"
+      ],
+      [
+        180,
+        312,
+        "participant",
+        "primary"
+      ],
+      [
+        312,
+        495,
+        "picker",
+        "primary"
+      ],
+      [
+        495,
+        690,
+        "submit",
+        "primary"
+      ],
+      [
+        690,
+        960,
+        "pending",
+        "primary"
+      ],
+      [
+        960,
+        1095,
+        "organizer",
+        "primary"
+      ],
+      [
+        1095,
+        1230,
+        "document",
+        "primary"
+      ],
+      [
+        1230,
+        1350,
+        "eligibility",
+        "primary"
+      ],
+      [
+        1350,
+        1410,
+        "confirmed",
+        "primary"
+      ],
+      [
+        1410,
+        1476,
+        "fullPending",
+        "full"
+      ],
+      [
+        1476,
+        1542,
+        "fullDecision",
+        "full"
+      ],
+      [
+        1542,
+        1620,
+        "waiting",
+        "full"
+      ],
+      [
+        1620,
+        1770,
+        "peerObservation",
+        "evaluation"
+      ],
+      [
+        1770,
+        1920,
+        "detailChange",
+        "evaluation"
+      ],
+      [
+        1920,
+        2100,
+        "technicalRetest",
+        "evaluation"
+      ],
+      [
+        2100,
+        2250,
+        "closing",
+        "actor"
+      ]
+    ],
+    "pilot": [
+      [
+        0,
+        180,
+        "opening",
+        "actor"
+      ],
+      [
+        180,
+        270,
+        "picker",
+        "primary"
+      ],
+      [
+        270,
+        420,
+        "closing",
+        "actor"
+      ]
+    ]
+  },
+  "voiceDraft": {
+    "pilot": [
+      [
+        0,
+        180,
+        "How do I know whether I have a place?"
+      ],
+      [
+        180,
+        270,
+        "I choose my sample document."
+      ],
+      [
+        270,
+        420,
+        "I set the phone down and wait."
+      ]
+    ],
+    "master": [
+      [
+        0,
+        180,
+        "How do I know whether I have a place?"
+      ],
+      [
+        180,
+        690,
+        "I’m signed in as a participant. I open the event registration, choose my sample document, check its filename, then submit my application."
+      ],
+      [
+        690,
+        960,
+        "My receipt says Pending. The organiser still has to review my application."
+      ],
+      [
+        960,
+        1350,
+        "The organiser opens my application and reads the attached document before recording an eligibility decision."
+      ],
+      [
+        1350,
+        1620,
+        "One place is available here. At the full event, the second application moves from Pending through review to the waiting list."
+      ],
+      [
+        1620,
+        2100,
+        "In peer feedback, finding the details after selecting View took another scroll. We changed View to open the selected application immediately. We repeated that task on the filmed build."
+      ],
+      [
+        2100,
+        2250,
+        "Now I know where my application stands."
+      ]
+    ]
+  },
+  "voiceStatus": "Draft for timing. Root reconciles every factual line and actual status spelling against picture and receipts before generating bm_george takes."
+}
