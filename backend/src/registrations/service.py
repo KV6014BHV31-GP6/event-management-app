@@ -487,7 +487,7 @@ class RegistrationService:
         return processed_count
 
     @staticmethod
-    async def create_offline_v2_item(db,event,form,actor_id):
+    async def create_offline_v2_item(db,event,form,actor_id,submission_id=None):
         """Domain write inside caller transaction; no commit and never mutate an existing identity."""
         await journey.admission(db,event,actor_id,staff=True)
         await validate_groups(db, form.age_group_code, form.income_band_code)
@@ -505,12 +505,12 @@ class RegistrationService:
         else:
             person=ParticipantModel(id=str(ulid.ULID()),user_id=None,first_name=form.first_name,last_name=form.last_name,gender=UserGenderEnum(form.gender.value),phone=form.phone,address=form.address,national_id=form.national_id)
             db.add(person); await db.flush()
-        await assets.validate(db,form.file_ids,actor_id,'supporting_document')
+        scope = (event.id, submission_id)
         registration=RegistrationModel(id=str(ulid.ULID()),event_id=event.id,participant_id=person.id,created_by_user_id=actor_id,
             channel=RegistrationChannelEnum.offline,status=RegistrationStatusEnum.pending,first_name=form.first_name,last_name=form.last_name,
             gender=UserGenderEnum(form.gender.value),phone=form.phone,address=form.address,national_id=form.national_id,
             age_group_code=form.age_group_code,income_band_code=form.income_band_code,medical_record=form.medical_record,marriage_status=MarriageStatusTypeEnum(form.marriage_status.value) if form.marriage_status else None)
-        db.add(registration); await db.flush(); await assets.attach_documents(db,registration.id,form.file_ids,actor_id)
+        db.add(registration); await db.flush(); await assets.attach_documents(db,registration.id,form.file_ids,actor_id,scope)
         if await journey.workflow(db,event):
             await allocator.meta(db,registration);await journey.bump(db,event)
         return registration,None

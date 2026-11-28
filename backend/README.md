@@ -4,6 +4,18 @@ This branch repairs the Austin Backend inherited from PR38 at `ff6e5d4fcdfb2f711
 
 Run the commands below from `backend/`. Use a dedicated local database and synthetic data only.
 
+## Assisted offline supporting documents
+
+For an existing development PostgreSQL database, run `python -m scripts.migrate_offline_documents --database <development-database-name>` with its existing non-superuser owner. This adds `phase2_offline_documents` and can be run again. A fresh development bootstrap creates the table through the standard metadata setup.
+
+The offline workspace saves up to three selected files, each at most 8 MiB, with the application in one IndexedDB transaction. The actor, event, submission UUID and per-file UUID stay with the draft across browser restarts. Local cleanup removes the bytes together with the draft at expiry (one or seven days), explicit draft deletion or confirmed account-wide deletion. Expiry is checked when that account opens its workspace. The browser can evict local data earlier.
+
+Explicit sync uses `PUT /api/v2/events/{public_id}/offline-submissions/{submission_id}/documents/{operation_id}` with the existing bearer authentication and multipart `file` field. Both IDs are UUIDv4. The event owner or currently assigned leader can upload. A successful response contains `operation_id`, `client_submission_id`, `event_public_id`, `actor_id`, `sha256` and the usual private `file` reference. The bytes and receipt commit together in PostgreSQL. An identical PUT returns the saved reference. Changed valid content or metadata under the same ID returns 409. Format and signature checks follow the existing private upload rules.
+
+After a lost acknowledgement, GET the same URL with the same account. A 200 returns the original receipt. After 404 the explicit sync action can PUT the original operation again. The client preserves each successful reference and keeps failed files on the device. A refused file can be replaced in its original draft before a registration batch exists. Once all files have receipts, the existing offline batch submits their IDs in selection order. A recovered batch receipt records each application's result. An accepted application is Pending until organizer review.
+
+The private content URL uses the existing file access check. A scoped file can attach only to its original actor, event and submission. The event organizer can read it after association. Server receipts and bytes remain available for reconciliation, including uploads whose registration was interrupted. Deleting a local draft affects only device storage. This increment has no scheduled server purge.
+
 ## Install the imported dependencies
 
 ```bash

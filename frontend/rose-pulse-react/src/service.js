@@ -217,6 +217,7 @@ export function createRuntime({
     api: {
       submitOfflineBatch: (...args) => manualRequest("submitOfflineBatch", args),
       getOfflineBatch: (...args) => manualRequest("getOfflineBatch", args),
+      offlineDocument: (...args) => manualRequest("offlineDocument", args),
     },
     verifyIdentity: async (actor) => {
       manualIdentity = null;

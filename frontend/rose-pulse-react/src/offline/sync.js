@@ -30,6 +30,46 @@ export function createManualSync({
     );
     throw error;
   }
+  async function uploadDocuments(verified, eventId) {
+    const { actor, token } = verified;
+    const drafts = (await store.drafts(actor)).filter(row =>
+      row.event_public_id === eventId && row.state === "pending_sync" && !row.batch_id);
+    let firstFailure;
+    for (const draft of drafts) {
+      for (const document of draft.documents ?? []) {
+        if (document.reference) continue;
+        const draftId = draft.client_submission_id;
+        const operationId = document.operation_id;
+        const request = { draftId, document };
+        let reference;
+        try {
+          if (document.state !== "local") {
+            try {
+              reference = await api.offlineDocument(eventId, request, token, actor);
+            } catch (error) {
+              if (error.status !== 404) throw error;
+            }
+          }
+          if (!reference) {
+            const bytes = await store.documentBytes(actor, draftId, operationId);
+            await store.updateDocument(actor, draftId, operationId, "unknown");
+            reference = await api.offlineDocument(eventId, { ...request, bytes }, token, actor);
+          }
+          await store.updateDocument(actor, draftId, operationId, "uploaded", reference);
+        } catch (error) {
+          if ([401, 403].includes(error.status)) {
+            blockAuth(error.status);
+            throw error;
+          }
+          if ([413, 422].includes(error.status))
+            await store.updateDocument(actor, draftId, operationId, "rejected");
+          firstFailure ??= error;
+          break;
+        }
+      }
+    }
+    return firstFailure;
+  }
   return {
     get busy() {
       return busy;
@@ -37,9 +77,16 @@ export function createManualSync({
     sync(actor, eventId) {
       return guarded(async () => {
         const verified = await verifyIdentity(actor);
-        const batch = await store.prepareBatch(verified.actor, eventId);
+        const documentFailure = await uploadDocuments(verified, eventId);
+        let batch;
         try {
-          return await record(
+          batch = await store.prepareBatch(verified.actor, eventId);
+        } catch (error) {
+          if (documentFailure && error.code === "offline_no_pending") throw documentFailure;
+          throw error;
+        }
+        try {
+          const result = await record(
             verified.actor,
             batch,
             await api.submitOfflineBatch(
@@ -49,6 +96,7 @@ export function createManualSync({
               verified.actor,
             ),
           );
+          return { ...result, documentFailure: documentFailure?.message };
         } catch (error) {
           return unknown(actor, batch, error);
         }
