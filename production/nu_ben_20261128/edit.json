@@ -64,26 +64,32 @@
       ],
       [
         1350,
-        1449,
+        1440,
         "confirmed",
         "primary"
       ],
       [
-        1449,
-        1494,
+        1440,
+        1485,
         "fullPending",
         "full"
       ],
       [
-        1494,
-        1560,
+        1485,
+        1530,
         "fullDecision",
         "full"
       ],
       [
-        1560,
-        1620,
+        1530,
+        1575,
         "waiting",
+        "full"
+      ],
+      [
+        1575,
+        1620,
+        "quota",
         "full"
       ],
       [
@@ -168,11 +174,11 @@
       ],
       [
         960,
-        1350,
+        1341,
         "The organiser opens my application and reads the attached document before recording an eligibility decision."
       ],
       [
-        1350,
+        1341,
         1620,
         "One place is available here. At the full event, the second application moves from Pending through review to the waiting list."
       ],

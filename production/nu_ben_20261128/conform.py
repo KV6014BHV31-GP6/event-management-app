@@ -189,7 +189,7 @@ def conform(manifest, out, ffprobe):
             require(start_in==0 and int(pr["nb_read_frames"])==1 and f.suffix.lower() in (".png",".jpg",".jpeg",".webp"),
                     key+": expected single authentic still")
         s_out=dict(id=key,start=start,end=end,role=role,kind=kind,inFrame=start_in,playFrames=play,src=media(f,sha))
-        if key in ("confirmed","fullPending","fullDecision","waiting"):
+        if key in ("confirmed","fullPending","fullDecision","waiting","quota"):
             s_out["caseLabel"]=("Available-place case" if role=="primary" else "Full-event case")+"  ·  "+s["fixture"]
         shots.append(s_out)
     takes=[]

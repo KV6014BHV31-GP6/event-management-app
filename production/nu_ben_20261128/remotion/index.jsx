@@ -36,15 +36,37 @@ function MovingPicture({shot, src, style}) {
 }
 
 function Picture({shot}) {
-  const style = {width:'100%', height:'100%', objectFit:'contain', display:'block'};
+  const frame = useCurrentFrame();
+  const {width, height} = useVideoConfig();
   const src = staticFile(shot.src);
   const label = shot.id === 'opening' ? 'Benjamin · Registration and review' :
     shot.id === 'technicalRetest' ? 'Technical retest · Mobile viewport (desktop Chromium)' :
+    shot.id === 'pending' ? 'Participant · Awaiting organizer review' :
+    shot.id === 'quota' ? 'Full-event case · Allocation after review' :
     shot.caseLabel?.split('  ·  ')[0];
+  // These rectangles enlarge original capture pixels. They do not redraw UI or change time.
+  const crops = {
+    pending:{x:688,y:233,w:544,h:310},
+    fullPending:{x:688,y:233,w:544,h:310},
+    confirmed:{x:530,y:370,w:630,h:210},
+    waiting:{x:530,y:370,w:630,h:210},
+    quota:{x:530,y:650,w:535,h:215},
+  };
+  const crop = shot.id === 'technicalRetest' && frame >= 90 ?
+    {x:20,y:360,w:350,h:230,sourceW:390,sourceH:844} : crops[shot.id];
+  const pictureHeight = height - (label ? 42 : 0) - 142;
+  const scale = crop ? Math.min(width / crop.w, pictureHeight / crop.h) : 1;
+  const style = crop ? {position:'absolute',width:(crop.sourceW || 1920)*scale,
+    height:(crop.sourceH || 1080)*scale,left:-crop.x*scale,top:-crop.y*scale,
+    objectFit:'fill',display:'block'} :
+    {width:'100%',height:'100%',objectFit:'contain',display:'block'};
+  const content = shot.kind==='still' ? <Img src={src} style={style}/> :
+    <MovingPicture shot={shot} src={src} style={style}/>;
   // Keep the burned captions clear of both the hand release and the source controls.
   return <><div style={{position:'absolute', inset:label?'42px 0 142px':'0 0 142px'}}>
-    {shot.kind==='still' ? <Img src={src} style={style}/> :
-      <MovingPicture shot={shot} src={src} style={style}/>}
+    {crop ? <div style={{position:'absolute',overflow:'hidden',
+      width:crop.w*scale,height:crop.h*scale,left:(width-crop.w*scale)/2,
+      top:(pictureHeight-crop.h*scale)/2}}>{content}</div> : content}
   </div>{label && <div style={{position:'absolute',left:56,top:5,fontFamily:'Film Inter',
     fontSize:26,fontWeight:600,color:'white'}}>{label}</div>}</>;
 }
