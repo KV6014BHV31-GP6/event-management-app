@@ -38,12 +38,15 @@ function MovingPicture({shot, src, style}) {
 function Picture({shot}) {
   const style = {width:'100%', height:'100%', objectFit:'contain', display:'block'};
   const src = staticFile(shot.src);
+  const label = shot.id === 'opening' ? 'Benjamin · Registration and review' :
+    shot.id === 'technicalRetest' ? 'Technical retest · Mobile viewport (desktop Chromium)' :
+    shot.caseLabel?.split('  ·  ')[0];
   // Keep the burned captions clear of both the hand release and the source controls.
-  return <><div style={{position:'absolute', inset:shot.caseLabel?'42px 0 142px':'0 0 142px'}}>
+  return <><div style={{position:'absolute', inset:label?'42px 0 142px':'0 0 142px'}}>
     {shot.kind==='still' ? <Img src={src} style={style}/> :
       <MovingPicture shot={shot} src={src} style={style}/>}
-  </div>{shot.caseLabel && <div style={{position:'absolute',left:56,top:5,fontFamily:'Film Inter',
-    fontSize:26,fontWeight:600,color:'white'}}>{shot.caseLabel}</div>}</>;
+  </div>{label && <div style={{position:'absolute',left:56,top:5,fontFamily:'Film Inter',
+    fontSize:26,fontWeight:600,color:'white'}}>{label}</div>}</>;
 }
 
 function Film({cut, shots, takes, foley, captions}) {
