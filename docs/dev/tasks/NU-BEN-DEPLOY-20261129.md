@@ -45,7 +45,9 @@ The release evidence must identify the candidate, CI run, merge commit, Railway 
 
 ## Recovery and remaining work
 
-Retain the previous deployment ID, source configuration and mounted storage. A web rollback must restore the matching source variable. Keep the additive attachment table and its records; do not restore a whole database snapshot over later writes.
+Retain the previous deployment ID, source configuration and both volumes. Restore the previous web image with its matching `NU_PRODUCT_SOURCE_SHA` only after verifying that the new client has reached no user and no offline attachment has committed.
+
+If either event may have occurred, preserve browser storage, PostgreSQL and both volumes. Recover with a corrected build that reads IndexedDB v2 and database-backed attachment bytes stored with `offline:` file keys. An empty attachment table does not prove that no browser has upgraded. Do not clear or downgrade browser storage, drop the additive table or receipt ledger, or restore a whole database snapshot over later writes.
 
 Physical iPhone file/camera checks, a new human trial, the final 75-second film, its complete audiovisual review and the full official MLO1 rubric remain outside this deployment's completed claims. Existing informal peer feedback remains informal feedback.
 

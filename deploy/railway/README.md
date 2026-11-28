@@ -139,8 +139,17 @@ boundaries and document behavior. The gateway continues to deny `/nu-source.json
 no additional public endpoint is required. Validate the actual hosted build,
 which has presenter controls disabled.
 
-Retain the previous deployment ID, source settings and both volumes. If recovery
-is needed, roll back only the web image with its matching source variable. Keep
-the additive attachment table, receipt ledger and all later records. Do not
-restore a whole database snapshot over subsequent writes. After a verified
-migration, the explicit trigger may be removed; the installed schema remains.
+Retain the previous deployment ID, source settings and both volumes. For this
+Ben release, the following recovery limits take precedence over earlier rollback
+guidance. Restore the previous web image and its matching `NU_PRODUCT_SOURCE_SHA`
+only after verifying that the new client has reached no user and no offline
+attachment has committed.
+
+If any user may have received the new client, or any offline attachment may have
+committed, preserve browser storage, PostgreSQL and both volumes. Deploy a
+corrected build that can read IndexedDB v2 and database-backed attachment bytes
+stored with `offline:` file keys. An empty attachment table cannot prove that no
+browser has upgraded. Do not clear or downgrade browser storage, drop the additive
+table or receipt ledger, or restore a whole database snapshot over later writes.
+After a verified migration, the explicit trigger may be removed; the installed
+schema remains.

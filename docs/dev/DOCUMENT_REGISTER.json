@@ -1,8 +1,8 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-11-28T23:31:29.866658+00:00",
-  "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits",
+  "reviewed_at": "2026-11-28T23:39:16.201224+00:00",
+  "reason": "Clarify safe recovery after IndexedDB v2 or database-backed attachment state exists",
   "document_count": 492,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
   "documents": [
@@ -10107,7 +10107,7 @@
     {
       "document_id": "PUB-WEB-20261116-4D23DD24FFB31466",
       "path": "deploy/railway/README.md",
-      "revision": 5,
+      "revision": 6,
       "owner": "NU Web release Astra integration",
       "status": "working-baseline",
       "revision_history": [
@@ -10138,13 +10138,20 @@
           "size_bytes": 6955,
           "superseded_at": "2026-11-28T23:28:37.441529+00:00",
           "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        },
+        {
+          "revision": 5,
+          "sha256": "f15e5ed61ac4a8b60cb944b1e82822f9b02fff2cd1329fd04a1be3081244fca3",
+          "size_bytes": 9171,
+          "superseded_at": "2026-11-28T23:39:16.201224+00:00",
+          "reason": "Clarify safe recovery after IndexedDB v2 or database-backed attachment state exists"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "f15e5ed61ac4a8b60cb944b1e82822f9b02fff2cd1329fd04a1be3081244fca3",
-      "size_bytes": 9171
+      "sha256": "1611f54bd59aec412df881e7b0f98654885401f159c6dfb1a9d140f7dafea32a",
+      "size_bytes": 9701
     },
     {
       "document_id": "PUB-WEB-20261116-78E669006797B772",
@@ -11007,7 +11014,7 @@
     {
       "document_id": "NU-BEN-20261129-5f51e9ad2660",
       "path": "docs/dev/tasks/NU-BEN-DEPLOY-20261129.md",
-      "revision": 2,
+      "revision": 3,
       "owner": "Benjamin Developer",
       "status": "working-baseline",
       "revision_history": [
@@ -11017,11 +11024,18 @@
           "size_bytes": 4797,
           "superseded_at": "2026-11-28T23:28:37.441529+00:00",
           "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        },
+        {
+          "revision": 2,
+          "sha256": "1582dddef049420140cc1b8a88b816fddda6de8430ed7b3100a542a0496a55e1",
+          "size_bytes": 5036,
+          "superseded_at": "2026-11-28T23:39:16.201224+00:00",
+          "reason": "Clarify safe recovery after IndexedDB v2 or database-backed attachment state exists"
         }
       ],
       "dependencies": [],
-      "sha256": "1582dddef049420140cc1b8a88b816fddda6de8430ed7b3100a542a0496a55e1",
-      "size_bytes": 5036,
+      "sha256": "ee0c2bf729b2b092f0ae3225f971cc0ea6ab226d232b6bcd131c003cba479d0d",
+      "size_bytes": 5468,
       "registration_scope": "Release task; publication requires actual provider receipts.",
       "source_commit": null
     },
