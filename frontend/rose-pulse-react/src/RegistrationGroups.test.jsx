@@ -1,7 +1,7 @@
 import React from 'react';
 import { it, expect, vi } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import { RegistrationGroups } from './RegistrationGroups.jsx';
+import { RegistrationGroups, storedIncomeLabel } from './RegistrationGroups.jsx';
 import { demoTransport } from './demo-transport.js';
 import { changeLanguage } from './i18n/index.js';
 
@@ -45,4 +45,10 @@ it('localizes only the exact staging fixture label and submits its existing code
   expect(screen.getByRole('option',{name:'Kumpulan pendapatan contoh A'})).toBeInTheDocument();
   fireEvent.change(container.querySelector('[name=age_group_code]'),{target:{value:'18_29'}});
   expect(Object.fromEntries(new FormData(container.querySelector('form')))).toEqual({age_group_code:'18_29',income_band_code:''});
+});
+
+it('preserves the stored income code and distinguishes an omitted read field from a stored null', () => {
+  expect(storedIncomeLabel({income_band_code: 'demo_income_a'})).toBe('demo_income_a');
+  expect(storedIncomeLabel({income_band_code: null})).toBe('Not provided');
+  expect(storedIncomeLabel({})).toBe('Unavailable');
 });

@@ -1,4 +1,4 @@
-import { RegistrationGroups } from './RegistrationGroups.jsx';
+import { RegistrationGroups, storedIncomeLabel } from './RegistrationGroups.jsx';
 import {downloadApprovedFlyer, flyerSchedule} from "./flyer.js";
 import AttendanceWorkspace from "./AttendanceWorkspace.jsx";
 import {createAttendanceStore} from "./offline/attendance.js";
@@ -135,10 +135,26 @@ function JourneySession({
   const staffActor=auth.user||auth.offlineActor;
   const owner = staffActor?.role === 'organizer',
     staff = owner || staffActor?.role === 'leader';
+  const referral = loaded.referral?.event_public_id === eventId && loaded.referral?.active === true
+    ? loaded.referral : null;
   const root = `/events/${eventId}`;
   const eventVersion = loaded.event?.workflow?.version;
   useEffect(()=>{if(staff||!eventId||!runtime.api?.getEvent)return;let current=true;runtime.api.getEvent(eventId).then(value=>{if(current&&active.current)setLoaded(old=>({...old,publicEvent:eventPresentation(value)}));}).catch(e=>{if(current&&active.current)setError(e.message);});return()=>{current=false;};},[runtime,staff,eventId]);
-  useEffect(()=>{if(!initialRef)return;let current=true;client.publicGet('/referrals/'+encodeURIComponent(initialRef)).then(value=>{if(current&&active.current){if(!value.active||value.event_public_id!==eventId)throw new Error('This referral is inactive or does not match this event.');setLoaded(old=>({...old,referral:value}));}}).catch(e=>{if(current&&active.current)setError(e.message);});return()=>{current=false;};},[client,initialRef,eventId]);
+  useEffect(() => {
+    if (!initialRef) return;
+    let currentRequest = true;
+    setLoaded(previous => ({...previous, referral: null}));
+    client.publicGet('/referrals/' + encodeURIComponent(initialRef)).then(value => {
+      if (!currentRequest) return;
+      if (value.active !== true || value.attribution_kind !== 'leader_referral' ||
+          !value.leader_display_name || value.event_public_id !== eventId)
+        throw new Error('This referral is inactive or does not match this event.');
+      setLoaded(previous => ({...previous, referral: value}));
+    }).catch(error => {
+      if (currentRequest) setError(error.message);
+    });
+    return () => { currentRequest = false; };
+  }, [client, initialRef, eventId]);
   const run = async (fn, {focusApplicationResult = false} = {}) => {
     const operationEpoch=recordEpoch.current;
     if (lock.current) return;
@@ -355,7 +371,7 @@ function JourneySession({
       <button className="button button-quiet" disabled={busy} onClick={() => recoverOperation(null)}>
         {tr('Check saved offer receipts')}
       </button>
-    )}{registration && <><h3>{registration.registration.first_name} {registration.registration.last_name}</h3><p>{tr('Booking')}: <strong>{tr(registration.booking_state)}</strong></p><p>{tr('Review')}: {tr(registration.review.state)} · {registration.review.reason}</p>{registration.offer && <p>{tr('Offer expires')}: {registration.offer.expires_at}</p>}<PrivateDocuments runtime={runtime} recordId={registrationId} files={registration.registration.supporting_documents || []} />{owner && registration.allowed_actions?.some(a => ['approve', 'reject', 'request_correction'].includes(a)) && <ActionForm title="Review application" busy={busy} fields={[field('decision', 'Decision', 'text', {
+    )}{registration && <><h3>{registration.registration.first_name} {registration.registration.last_name}</h3><p>{tr('Application reference')}: {registration.registration.id}</p><p>{tr('Income group (optional)')}: {storedIncomeLabel(registration.registration)}</p><p>{tr('Booking')}: <strong>{tr(registration.booking_state)}</strong></p><p>{tr('Review')}: {tr(registration.review.state)} · {registration.review.reason}</p>{registration.offer && <p>{tr('Offer expires')}: {registration.offer.expires_at}</p>}<PrivateDocuments runtime={runtime} recordId={registrationId} files={registration.registration.supporting_documents || []} />{owner && registration.allowed_actions?.some(a => ['approve', 'reject', 'request_correction'].includes(a)) && <ActionForm title="Review application" busy={busy} fields={[field('decision', 'Decision', 'text', {
           options: ['approve', 'reject', 'request_correction'].filter(a => registration.allowed_actions.includes(a))
         }), field('reason', 'Review reason', 'textarea', {
           required: false
@@ -601,11 +617,12 @@ function JourneySession({
         })]} submit={v => mutate(root + '/instruction', v, eventVersion)} /><button className="button button-quiet" disabled={busy} onClick={() => mutate(root + '/alerts', {}, eventVersion)}>{tr('Process demand alerts')}</button></>}</details>}
  <details className="journey-section application-primary" open={!staff}>
    <summary>{tr('Your application')}</summary>
+   {auth.user?.role === 'user' && <p className="notice">{tr('Applying with your verified participant account: {{username}}', {username: auth.user.username})}</p>}
    {guestAllowed && <p className="notice">
      {tr('Guest application — no account will be created.')}{' '}
-     <button className="text-button" onClick={() => navigate('login', {event: eventId})}>{tr('Log in')}</button>
+     <button className="button button-quiet" onClick={() => navigate('login', {event: eventId})}>{tr('Log in as a participant')}</button>
    </p>}
-   <p>{tr('Pending applications do not confirm a place. Supporting documents are optional and require an authenticated connection.')}</p>
+   <p>{tr('Pending means the organizer has received your application for review. No place is reserved.')}</p>
    {loaded.applicationReceipt ? (
      staff && <button type="button" className="button button-quiet" disabled={busy} onClick={() => {
        setLoaded(old => ({...old, applicationReceipt: null}));
@@ -617,12 +634,12 @@ function JourneySession({
        key={applicationForm}
        title="Submit application"
        busy={busy || !eventId || !applicationEvent || attachmentBlocked ||
-         (!!initialRef && !loaded.referral) || (!auth.user && !auth.offlineActor && !guestAllowed)}
+         (!!initialRef && !referral) || (!auth.user && !auth.offlineActor && !guestAllowed)}
        submit={(values, form) => {
          const picker = applicationPicker.current;
          if (picker?.hasDemoUpload && !form.reportValidity()) return;
          return mutate(root + '/applications', async () => {
-           const application = appCopy(values);
+           const application = appCopy({...values, income_band_code: values.income_band_code || null});
            const files = picker ? await picker.prepareSubmission() : [];
            if (!files || !form.isConnected) return null;
            if (files.length) application.file_ids = files.map(file => file.id);
@@ -630,7 +647,8 @@ function JourneySession({
              files,
              payload: {
                application,
-               source: {kind: initialRef ? 'leader_referral' : values.source_kind, referral_code: initialRef || null},
+               source: referral ? {kind: 'leader_referral', referral_code: initialRef}
+                 : {kind: staff && values.source_kind === 'direct' ? 'direct' : 'unknown', referral_code: null},
              },
            };
          });
@@ -638,15 +656,13 @@ function JourneySession({
      >
        <fieldset className="application-fields-group" disabled={busy}>
          <ParticipantFields preserveNationalId={auth.user?.role === 'user'} account={auth.user} />
-           {initialRef ? (
-           loaded.referral && <p>{tr('Referred by')}: {loaded.referral.leader_display_name}</p>
-         ) : (
-           <ApplicationOptions label="Source" name="source_kind" choices={applicationSources} defaultValue="direct" />
-         )}
+         {referral && <p>{tr('Referred by')}: {referral.leader_display_name}</p>}
+         {staff && !initialRef && <ApplicationOptions label="Source" name="source_kind" choices={applicationSources} defaultValue="unknown" />}
+         {guestAllowed && <p className="small">{tr('Sign in before applying to attach optional documents, or continue as a guest without files.')}</p>}
          {auth.user && <FilePicker runtime={runtime} purpose="supporting_document" allowDemoSample ref={applicationPicker}
            onChange={applicationChanged} onBlocked={attachmentChanged} disabled={busy} />}
          <ApplicationSummary runtime={auth.user ? runtime : undefined} files={applicationFiles}
-           source={loaded.referral ? loaded.referral.leader_display_name : undefined} />
+           source={referral?.leader_display_name} />
        </fieldset>
      </ActionForm>
    )}

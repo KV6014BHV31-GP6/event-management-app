@@ -28,7 +28,7 @@ export function DemoImage(props) {
   return <img {...props} />;
 }
 export function DemoControls({
-  navigate
+  onOpenDrafts
 }) {
   const actions = useContext(DemoToolsContext)?.actions || {};
   const s = useSyncExternalStore(demoTransport.subscribe, demoTransport.getSnapshot);
@@ -48,9 +48,9 @@ export function DemoControls({
         <button className="button button-quiet button-small" disabled={s.loseAck} onClick={() => demoTransport.loseNextAck()}>
           {tr(s.loseAck ? 'Next sync ACK will be lost' : 'Lose next sync acknowledgement')}
         </button>
-        <button className="button button-quiet button-small" onClick={() => navigate('offline')}>
+        {onOpenDrafts && <button className="button button-quiet button-small" onClick={onOpenDrafts}>
           {tr('Reconcile')}
-        </button>
+        </button>}
         {Object.entries(actions).map(([label, action]) => action && (
           <button key={label} className="button button-quiet button-small" type="button" onClick={action}>
             {tr(label)}

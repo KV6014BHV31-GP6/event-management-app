@@ -18,6 +18,11 @@ const optionLabel = row => {
   return entry && entry[0] === row.name ? tr(entry[1]) : row.name;
 };
 
+export function storedIncomeLabel(record) {
+  if (record.income_band_code === null) return tr('Not provided');
+  return record.income_band_code || tr('Unavailable');
+}
+
 let cachedOptions;
 export async function loadRegistrationOptions() {
   const response = await demoTransport.fetch('/api/v1/registration-options');
