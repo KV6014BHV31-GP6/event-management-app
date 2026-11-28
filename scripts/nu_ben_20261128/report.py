@@ -18,7 +18,7 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def summarize(run,sha):
+def summarize(run,sha,candidate=False):
     if Path(run).name!=run:
         raise ValueError("Use the run directory name")
     work=OUT/"runs"/run
@@ -107,7 +107,9 @@ def summarize(run,sha):
                  technical_findings=findings,technical_gates=technical_gates,coverage=coverage,all_attempts=attempts,media=media,
                  rubric="Only MLO1 excerpt and source map available. Full official rubric and weights unverified.",
                  reporting_time_harness_sha256={p.name:digest(p) for p in HERE.iterdir() if p.suffix in {".py",".cjs",".mjs"}},
-                 historical_study="REAL_USER_STUDY_NOT_RUN",frozen_integrated_candidate="NOT_RUN")
+                 historical_study="REAL_USER_STUDY_NOT_RUN",
+                 source_stage="controller-designated frozen candidate" if candidate else "worker baseline",
+                 frozen_integrated_candidate="See observed technical gates and coverage" if candidate else "NOT_RUN")
     save(work/"evaluation-pack.json",package)
     print(work/"evaluation-pack.json")
     return all(g["met"] for g in technical_gates) and all(c.get("state")=="LOCAL_VERIFIED" for c in coverage if not c["case"].startswith("T4"))
@@ -117,5 +119,6 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run")
     parser.add_argument("sha")
+    parser.add_argument("--candidate",action="store_true",help="Controller has designated this exact SHA for candidate evaluation")
     args=parser.parse_args()
-    raise SystemExit(0 if summarize(args.run,args.sha) else 1)
+    raise SystemExit(0 if summarize(args.run,args.sha,args.candidate) else 1)

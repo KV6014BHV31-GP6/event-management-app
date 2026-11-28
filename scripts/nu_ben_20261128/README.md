@@ -17,7 +17,7 @@ Use a second terminal from the same worktree.
 ```powershell
 & E:/NU_DOB_GROUPS_20261117_env/Scripts/python.exe -B scripts/nu_ben_20261128/evaluate.py $candidate all
 $run = (Get-Content -Raw .nu-ben-evidence/evaluation/active.json | ConvertFrom-Json).run
-D:/Python312/python.exe -B scripts/nu_ben_20261128/report.py $run $candidate
+D:/Python312/python.exe -B scripts/nu_ben_20261128/report.py $run $candidate --candidate
 ```
 
 Each case issues uniquely identified operations against new synthetic events. Each attempt writes its own directory. A nonzero exit indicates a failure or a recorded coverage gap. An uncertain operation requires inspection of the existing attempt, receipt and database before any further action. Running a case again creates a new experiment. To repeat one case, replace `all` with its name below.
