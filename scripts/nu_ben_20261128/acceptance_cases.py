@@ -1,6 +1,7 @@
 """Additional acceptance cases using synthetic product operations and read-only SQL."""
 import hashlib
 import os
+import secrets
 import subprocess
 from uuid import uuid4
 
@@ -154,4 +155,80 @@ def formats(e):
     assert result.returncode==0,"See browser.json for selection and validation evidence"
 
 
-EXTRA={fn.__name__:fn for fn in (assisted_first,roles,income_referral,attendance,formats)}
+def guest_status(e):
+    event=e.event("guest-status")
+    body=envelope(dict(application=e.form("guest-"+e.root.name[-8:]),source=dict(kind="direct",referral_code=None)))
+    response=e.http.post("http://127.0.0.1:8758/api/v2/operations/events/"+event+"/applications",
+        headers={"X-Application-Key":secrets.token_urlsafe(32)},json=body,timeout=15)
+    assert response.status_code==200
+    rid=response.json()["resource_id"]
+    rows=e.records(event)
+    assert len(rows)==1 and rows[0]["id"]==rid and rows[0]["status"]=="pending"
+    e.note("Account-free original Guest application and SQL",event=event,operation=body["operation_id"],registration=rid,rows=rows)
+    run=subprocess.run(["node",HERE/"access-controls.cjs","guest",e.root,rid],env=e.browser_env,creationflags=HIDDEN)
+    assert run.returncode==0,"See access.json"
+
+
+def local_access(e):
+    event=e.event("local-access",leader=True)
+    run=subprocess.run(["node",HERE/"access-controls.cjs","local",e.root,event],env=e.browser_env,creationflags=HIDDEN)
+    rows=e.records(event)
+    assert not rows
+    e.note("Read-only SQL after local access controls",event=event,rows=rows)
+    assert run.returncode==0,"See access.json"
+
+
+def shared_phone(e):
+    event=e.event("shared-phone",2,leader=True)
+    before=e.counts(event)
+    online=e.application(event,"cross")
+    request=batch(e.form("local-"+e.root.name[-8:]))
+    assisted=e.req("POST",f"/api/v2/events/{event}/offline-batches","leader",json=request).json()["items"][0]
+    assert assisted["outcome"]=="accepted" and assisted["client_submission_id"]!=online["operation_id"]
+    assert e.counts(event)==before
+    for rid in (online["resource_id"],assisted["registration_id"]):
+        v=e.view(rid)
+        assert v["booking_state"]=="pending" and v["review"]["state"]=="awaiting_review"
+        body=envelope(dict(decision="approve",reason="Eligible synthetic case"))
+        body["expected_version"]=v["version"]
+        path=f"/api/v2/operations/registrations/{rid}/review"
+        receipt=e.req("POST",path,"owner",json=body).json()
+        assert e.req("POST",path,"owner",json=body).json()==receipt
+        assert e.view(rid)["review"]["state"]=="eligible"
+        e.note("Confirmed on eligible review; original review operation returned identical receipt",registration=rid,operation=body["operation_id"])
+    stats=e.counts(event)
+    assert all(before[pool]["available"]-stats[pool]["available"]==1 for pool in ("online","offline"))
+    db=e.sql("""SELECT count(DISTINCT r.phone) phones,count(DISTINCT r.national_id) people,
+               count(*) FILTER (WHERE r.status::text='approved') approved FROM registrations r
+               JOIN events e ON e.id=r.event_id WHERE e.public_id=$1""",event)
+    assert db==[dict(phones=1,people=2,approved=2)]
+    attribution=e.view(assisted["registration_id"])["attribution"]
+    leader=e.req("GET","/api/v1/users/me","leader").json()["id"]
+    source=e.sql("""SELECT r.channel::text route, r.income_band_code income, j.data->>'source_kind' source,
+                  (j.data->>'entry_operator_id')=$2 operator_matches, j.data->>'attributed_leader_id' referral
+                  FROM registrations r JOIN journey_state j ON j.key='registration:'||r.id WHERE r.id=$1""",
+                  assisted["registration_id"],leader)
+    assert source==[dict(route="offline",income=None,source="unknown",operator_matches=True,referral=None)]
+    assert attribution["entry_operator_id"]==leader and attribution["attributed_leader_id"] is None
+    e.note("Shared phone with distinct online and assisted identities; unknown referral stayed separate from operator",
+           online=online["operation_id"],assisted=assisted["client_submission_id"],sql=db,assisted_source=source,before=before,after=stats)
+
+
+def revoked(e,action):
+    name="ben_gate_"+e.root.name[-8:]
+    account=e.op("/accounts","owner",dict(username=name,password=e.secret["seed"],role="leader",synthetic=True))
+    event=e.event("revoked")
+    workflow=e.req("GET","/api/v2/operations/events/"+event,"owner").json()["workflow"]
+    e.op(f"/events/{event}/leaders","owner",dict(leader_id=account["resource_id"],active=True,reserved_quota=1),workflow["version"])
+    e.note("Dedicated managed synthetic staff fixture",event=event,create_operation=account["operation_id"])
+    run=subprocess.run(["node",HERE/"access-controls.cjs","revoked",e.root,event,name,account["resource_id"],
+        str(account["resource_version"]),action],env=e.browser_env,creationflags=HIDDEN)
+    rows=e.records(event)
+    uploads=e.sql("SELECT d.operation_id FROM phase2_offline_documents d JOIN events e ON e.id=d.event_id WHERE e.public_id=$1",event)
+    e.note("Read-only SQL following fresh verification refusal",rows=rows,uploads=uploads)
+    assert not rows and not uploads and run.returncode==0,"See access.json"
+
+
+EXTRA={fn.__name__:fn for fn in (assisted_first,roles,income_referral,attendance,formats,guest_status,local_access,shared_phone)}
+EXTRA.update(revoked_sync=lambda e:revoked(e,"Manually sync selected event"),
+             revoked_download=lambda e:revoked(e,"Download selected event"))

@@ -115,8 +115,11 @@ async function main() {
   await open(true);
   try {await page.goto(workspace); evidence.cold='opened offline';}
   catch (err) {
-    evidence.cold=err.message.split('\n')[0];save();
-    await context.setOffline(false);await page.goto(workspace);await context.setOffline(true);
+    evidence.cold=err.message.split('\n')[0];
+    evidence.retainedProfile=profile;
+    evidence.workers=context.serviceWorkers().map(worker=>worker.url());
+    save();
+    throw err;
   }
   const unlock=page.getByRole('button',{name:'Unlock local synthetic drafts'});
   await page.getByRole('heading',{name:'Offline registration drafts'}).waitFor();
@@ -187,6 +190,6 @@ main().catch(error=>{
 }).finally(async()=>{
   if(context) await context.close();
   save();
-  if(path.dirname(fs.realpathSync(profile))===fs.realpathSync(os.tmpdir()) && path.basename(profile).startsWith('nu-ben-browser-'))
+  if(!process.exitCode && path.dirname(fs.realpathSync(profile))===fs.realpathSync(os.tmpdir()) && path.basename(profile).startsWith('nu-ben-browser-'))
     fs.rmSync(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200});
 });

@@ -37,7 +37,7 @@ Each case issues uniquely identified operations against new synthetic events or 
 | `browser`, `browser-full` | Actual participant file replacement, submit, Pending reference, selected organizer detail position/focus, file download, authorized decision, participant reload and SQL |
 | `lost-ack` | Browser request forwarded to the real server, its successful response deliberately withheld, original receipt recovered by GET, one registration and file association |
 | `peer-detail` | Phone and desktop viewports open a known row in the actual list. The test checks the reference position, detail focus, document download hash and restored focus after Back. |
-| `offline` | Assigned leader, disconnected capture, full Chromium process restart, cold shell availability, draft identity, reconnect POST count and real batch recovery. When the shell needs connectivity, the runner records the failure and recovers the stored draft. A visible offline file input triggers a Sample B byte-readback check after sync. |
+| `offline_sandbox`, `offline_bundled` | Assigned leader, disconnected capture, full browser process restart, draft identity, automatic reconnect traffic, manual batch recovery and organizer byte readback. A cold navigation failure preserves the profile and ends the attempt. |
 | `cold_shell` | Four independently warmed profiles on the same proxy. Capture the active controller and cached URLs, HTTP statuses and hashes. Compare offline reload and full offline restart on Chrome and bundled Chromium at both shell paths. |
 | `offline_recovery` | IndexedDB byte/identity snapshots, controlled storage rejection, manual-only reconnect, one rejected file, one lost upload ACK and one lost batch ACK. After local deletion, compare receipt IDs and file hashes with PostgreSQL and organizer downloads. |
 | `assisted_first`, `roles` | Reverse intake order using a fresh ordinary participant signup. Check both quota pools, role/event refusals and stored row counts. |
@@ -52,7 +52,26 @@ The read-only report indexes the latest attempt per case and retains previous fa
 
 The browser cases use the installed Chrome and release Playwright. The small WebM samples a live file picker at four frames per second. The PNGs show selected application elements at their actual rendered size. These are baseline capture materials for the editor. A final filmed build requires its own run.
 
-## Release the ports
+## Independent final acceptance on Windows
+
+Use the active root runtime and the frozen product SHA. Run these commands from the acceptance worktree. Each attempt gets a fresh event or identifies the preceding browser fixture it reads. The runtime readback checks the Git archive, the embedded SHA, the served public shell, the API listener or its launcher parent, and read-only SQL for any incomplete attempts.
+
+```powershell
+$product = '202ad3bc2a47e81dc7c5170984e4b207ab910708'
+$controller = 'E:/NU_BEN_EXEC_20261128/integration'
+$results = '.nu-ben-evidence/final-acceptance'
+$py = 'E:/NU_DOB_GROUPS_20261117_env/Scripts/python.exe'
+& $py -B scripts/nu_ben_20261128/verify_runtime.py $product --runtime-root $controller --evidence $results
+& $py -B scripts/nu_ben_20261128/evaluate.py $product all --runtime-root $controller --evidence $results --short-profile
+```
+
+The normal suite uses sandboxed installed Chrome and bundled Chromium. The short, unique profile directory sits directly under the evidence root on the same volume. Long nested Windows profiles showed an empty public cache before disconnect on the tested host. Successful profiles are disposable. Failed profiles stay private on the machine. Keep them out of indexes and delivery packages.
+
+The historical `offline` launch is a named diagnostic. It runs only when explicitly selected. Compare `offline_sandbox` without switches, then with `--cache-readback`, then with both `--cache-readback --short-profile`. Read and preserve the prior event's result and SQL before each new attempt. A failed main navigation ends that attempt before any online fallback. The normal suite also verifies Guest recovery, pre-repair tab compatibility, expiry, explicit logout, account switches, revoked staff sync/download and distinct people sharing a phone across intake routes.
+
+`cold_shell` queues a real attachment in four fresh profiles, observes draft-store reads at warm reload, exercises consent, compares bytes, verifies fresh staff identity for download and sync, and reopens the browser offline. It compares each public cache response and offline ROSE mark with the frozen distribution. `offline_recovery` exercises interrupted real responses and partial uploads. The injected conditions represent browser storage rejection and lost acknowledgments.
+
+## Runtime supervisor shutdown
 
 The supervisor watches the current run's `stop.request`. Verify the expected SHA and run directory, then signal that supervisor. It closes only its own child handles and named data directory. Evidence remains available.
 

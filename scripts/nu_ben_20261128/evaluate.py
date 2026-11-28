@@ -80,7 +80,9 @@ class Evaluation:
         require(identity==[dict(db=DB,role=ROLE,port=5459)],"Unexpected database")
         self.result=dict(start=now(),source_sha=sha,runtime=self.work.name,case=case,listeners=pids,
                          db_identity=identity[0],observations=[],complete_UAT=False)
-        self.result["harness_commit"]=subprocess.check_output(["git","rev-parse","HEAD"],cwd=HERE,text=True).strip()
+        head=subprocess.check_output(["git","rev-parse","HEAD"],cwd=HERE,text=True).strip()
+        dirty=subprocess.check_output(["git","status","--porcelain","--","."],cwd=HERE,text=True).strip()
+        self.result.update(harness_commit=None if dirty else head,harness_checkout=head,harness_dirty=bool(dirty))
         self.result["harness_files_sha256"]={p.name:hashlib.sha256(p.read_bytes()).hexdigest()
             for p in sorted(HERE.iterdir()) if p.is_file() and p.suffix in (".py",".cjs",".heic")}
         self.result["command"]=[sys.executable,"-B",*sys.argv]
@@ -275,18 +277,23 @@ class Evaluation:
                     self.note("Mobile organizer inspected recorded fixture",original_case=path.parent.name)
                     return
             raise ValueError("Run a successful browser case on this instance first")
-        event=self.event(mode,leader=(mode=="offline"))
+        offline_mode=mode in ("offline","offline_sandbox","offline_bundled")
+        event=self.event(mode,leader=offline_mode)
         if mode=="browser-full":
             self.approve(self.application(event,"filler")["resource_id"])
         before=self.counts(event)
         args=["node",str(HERE/"browser.cjs"),mode,str(self.root),event]
         result=subprocess.run(args,creationflags=HIDDEN,env=self.browser_env)
+        if result.returncode and offline_mode:
+            self.note("Read-only reconciliation after incomplete browser flow",event=event,rows=self.records(event),
+                batches=self.sql("SELECT batch_id FROM phase2_sync_batches b JOIN events e ON e.id=b.event_id WHERE e.public_id=$1",event),
+                documents=self.sql("SELECT operation_id FROM phase2_offline_documents d JOIN events e ON e.id=d.event_id WHERE e.public_id=$1",event))
         require(result.returncode==0,"See browser.json for last observed step")
         log=json.loads((self.root/"browser.json").read_text())
         rows=self.records(event)
         after=self.counts(event)
         self.note("Independent browser case SQL readback",event=event,rows=rows,before=before,after=after)
-        if mode=="offline":
+        if offline_mode:
             require(len(rows)==1 and rows[0]["id"]==log["registration"],"Expected one reconciled offline application")
             gaps=[]
             if log["offline_file_inputs"]:
@@ -311,7 +318,20 @@ class Evaluation:
     def cold_shell(self):
         event=self.event("cold-shell",leader=True)
         result=subprocess.run(["node",HERE/"cold-shell.cjs",self.root,event],env=self.browser_env,creationflags=HIDDEN)
+        log=json.loads((self.root/"cold-shell.json").read_text(encoding="utf-8"))
+        rows=self.records(event)
+        self.note("Read-only reconciliation of four independent warm sessions",event=event,rows=rows)
         require(result.returncode==0,"See independently warmed profiles in cold-shell.json")
+        require(len(rows)==len(log["tests"])==4,"Warm session count")
+        for item in log["tests"]:
+            row=next(r for r in rows if r["id"]==item["registration"])
+            require(row["status"]=="pending" and len(row["files"])==1,"Warm sync association")
+            doc=self.sql("""SELECT operation_id,sha256,encode(sha256(content),'hex') byte_hash
+                         FROM phase2_offline_documents WHERE file_id=$1 AND submission_id=$2""",
+                         row["files"][0],item["local"]["submission"])
+            assert doc==[dict(operation_id=item["local"]["fileOperation"],sha256=item["local"]["sha256"],byte_hash=item["local"]["sha256"])]
+            self.note("Warm sync document matched queued bytes, submission and persisted pending registration",
+                      flavor=item["flavor"],path=item["pathname"],registration=row["id"],document=doc[0])
 
     def offline_recovery(self):
         event=self.event("recovery",leader=True)
@@ -350,17 +370,22 @@ if __name__=="__main__":
     parser.add_argument("sha")
     parser.add_argument("--runtime-root",type=Path)
     parser.add_argument("--evidence",type=Path)
-    cases=("branches","reviewer","duplicate","race","browser","browser-full","peer-detail","lost-ack","offline","cold_shell","offline_recovery")
+    parser.add_argument("--cache-readback",action="store_true",help="Hash public cache responses before disconnect in the full offline case")
+    parser.add_argument("--short-profile",action="store_true",help="Use a shorter profile path under the same evidence root and volume")
+    cases=("branches","reviewer","duplicate","race","browser","browser-full","peer-detail","lost-ack","offline","offline_sandbox","offline_bundled","cold_shell","offline_recovery")
     cases+=tuple(EXTRA)
     parser.add_argument("case",choices=(*cases,"all"))
     args=parser.parse_args()
     failures=0
-    for case in cases if args.case=="all" else (args.case,):
+    selected=[case for case in cases if case!="offline"] if args.case=="all" else [args.case]
+    for case in selected:
         e=Evaluation(args.sha,case,args.runtime_root,args.evidence)
+        short_profile=args.short_profile or args.case=="all"
+        e.browser_env.update(NU_OFFLINE_CACHE_READ=str(int(args.cache_readback)),NU_OFFLINE_SHORT_PROFILE=str(int(short_profile)))
         try:
             if case in EXTRA:
                 EXTRA[case](e)
-            elif case in ("browser","browser-full","peer-detail","offline","lost-ack"):
+            elif case in ("browser","browser-full","peer-detail","offline","offline_sandbox","offline_bundled","lost-ack"):
                 e.browser(case)
             else:
                 getattr(e,case)()

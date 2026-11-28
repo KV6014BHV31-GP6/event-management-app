@@ -21,6 +21,9 @@ function mark(action,facts={}) {
 }
 const executablePath = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const options = {headless:true, executablePath};
+// The named baseline retains the previously recorded Playwright defaults.
+if (mode !== 'offline') options.chromiumSandbox = true;
+if (mode === 'offline_bundled') delete options.executablePath;
 let context, browser;
 const button = (page,name) => page.getByRole('button',{name,exact:true});
 const formSelect = (page,label) => page.locator('label').filter({hasText:new RegExp('^'+label)}).locator('select');
@@ -219,7 +222,9 @@ async function localIds(page){
   });
 }
 async function offline() {
-  const profile=path.resolve(out,'ephemeral-profile');
+  const shortProfile=process.env.NU_OFFLINE_SHORT_PROFILE==='1';
+  const cacheBarrier=process.env.NU_OFFLINE_CACHE_READ==='1';
+  const profile=shortProfile ? path.resolve(out,'../..','p-'+path.basename(out).slice(-8)) : path.resolve(out,'ephemeral-profile');
   assert(!fs.existsSync(profile));
   disposableProfile=profile;
   const launch=(offline=false)=>chromium.launchPersistentContext(profile,{...options,offline,viewport:{width:1024,height:880}});
@@ -236,6 +241,21 @@ async function offline() {
   await button(page,'Download selected event').click();
   await formSelect(page,'Downloaded event').selectOption(event);
   await page.waitForFunction(async()=>Boolean(navigator.serviceWorker.controller && (await navigator.serviceWorker.getRegistration())?.active),{},{timeout:8000});
+  if(cacheBarrier) {
+    const entries=await page.evaluate(async()=>{
+      const result=[];
+      for (const name of await caches.keys()) {
+        const cache=await caches.open(name);
+        for (const request of await cache.keys()) {
+          const response=await cache.match(request);
+          const digest=await crypto.subtle.digest('SHA-256',await response.arrayBuffer());
+          result.push({path:new URL(request.url).pathname,name,sha256:Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')});
+        }
+      }
+      return result;
+    });
+    mark('Pre-disconnect cache readback',{entries});
+  }
   // Offline capture and cold launch both use Chromium's actual disconnected network.
   await context.setOffline(true);
   const localFileInputs=await page.locator('input[type=file]').count();
@@ -258,21 +278,34 @@ async function offline() {
   assert.equal(before.length,1);
   assert.equal(before[0].state,'pending_sync');
   mark('Disconnected draft queued',{before});
+  report.launch={browser:options.executablePath?'installed':'bundled',sandbox:options.chromiumSandbox??'historical default',
+    offlineAtRelaunch:true,cacheReadBarrier:cacheBarrier,profilePathLength:profile.length,shortProfile,viewport:[1024,880],newPage:true};
   await context.close();
   context=await launch(true);
   page=await context.newPage();
   page.setDefaultTimeout(9000);
+  const traffic=[];
+  page.on('requestfailed',r=>traffic.push({path:new URL(r.url()).pathname,main:r.isNavigationRequest(),error:r.failure()?.errorText}));
+  page.on('response',r=>{if(r.request().isNavigationRequest())traffic.push({path:new URL(r.url()).pathname,status:r.status(),worker:r.fromServiceWorker()})});
   report.disconnected_cold_launch=true;
   try {
     await page.goto(url);
   } catch(error) {
-    if(!String(error).includes('ERR_INTERNET_DISCONNECTED'))throw error;
     report.disconnected_cold_launch=false;
-    mark('Disconnected cold navigation failed; loading shell online to inspect durable draft',{error:'ERR_INTERNET_DISCONNECTED'});
-    await context.setOffline(false);
-    await page.goto(url);
-    await context.setOffline(true);
+    const diagnostics={traffic,workers:context.serviceWorkers().map(w=>w.url()),profile:path.relative(out,profile),onlineFallback:false};
+    try {
+      const devtools=await context.newCDPSession(page);
+      const {caches}=await devtools.send('CacheStorage.requestCacheNames',{securityOrigin:base});
+      diagnostics.caches=[];
+      for(const cache of caches){
+        const {cacheDataEntries}=await devtools.send('CacheStorage.requestEntries',{cacheId:cache.cacheId,skipCount:0,pageSize:50});
+        diagnostics.caches.push({name:cache.cacheName,entries:cacheDataEntries.map(e=>({path:new URL(e.requestURL).pathname,status:e.responseStatus}))});
+      }
+    } catch(err) {diagnostics.inspectionError=err.message.split('\n')[0];}
+    mark('Cold navigation failed before application recovery',diagnostics);
+    throw error;
   }
+  mark('Disconnected main navigation', {traffic});
   const unlock=button(page,'Unlock local synthetic drafts');
   await page.locator('button').filter({hasText:/Unlock local synthetic drafts|Save draft on this device/}).first().waitFor();
   if(await unlock.count()){
@@ -465,7 +498,7 @@ async function pickerErrors() {
       browser=await chromium.launch(options);
       for(const viewport of [{width:390,height:844},{width:1440,height:960}]) await peerDetail(viewport);
     }
-    else if(mode==='offline')await offline();
+    else if(['offline','offline_sandbox','offline_bundled'].includes(mode))await offline();
     else await application();
     mark('Browser assertions completed');
   } catch(err) {
@@ -476,11 +509,12 @@ async function pickerErrors() {
   } finally {
     if(context)await context.close();
     if(browser)await browser.close();
-    if(disposableProfile){
+    if(disposableProfile && !process.exitCode){
       const resolved=fs.realpathSync(disposableProfile);
-      const parent=fs.realpathSync(out);
+      const short=process.env.NU_OFFLINE_SHORT_PROFILE==='1';
+      const parent=fs.realpathSync(short ? path.resolve(out,'../..') : out);
       assert.equal(path.dirname(resolved),parent);
-      assert.equal(path.basename(resolved),'ephemeral-profile');
+      assert.equal(path.basename(resolved),short ? 'p-'+path.basename(out).slice(-8) : 'ephemeral-profile');
       fs.rmSync(resolved,{recursive:true,maxRetries:3,retryDelay:300});
     }
   }
