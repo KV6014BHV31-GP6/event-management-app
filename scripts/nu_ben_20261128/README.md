@@ -20,7 +20,13 @@ $run = (Get-Content -Raw .nu-ben-evidence/evaluation/active.json | ConvertFrom-J
 D:/Python312/python.exe -B scripts/nu_ben_20261128/report.py $run $candidate --candidate
 ```
 
-Each case issues uniquely identified operations against new synthetic events. Each attempt writes its own directory. A nonzero exit indicates a failure or a recorded coverage gap. An uncertain operation requires inspection of the existing attempt, receipt and database before any further action. Running a case again creates a new experiment. To repeat one case, replace `all` with its name below.
+For an independently supervised controller, run only the evaluator. Pass the full SHA from its frozen-candidate record and a separate acceptance directory. The evaluator checks the active run, served bundle hashes, OpenAPI hash, pool listeners and SQL database identity. Browser traffic and application operations use the frontend proxy. Each named attempt records the harness revision and script hashes.
+
+```powershell
+& E:/NU_DOB_GROUPS_20261117_env/Scripts/python.exe -B scripts/nu_ben_20261128/evaluate.py $candidate all --runtime-root E:/NU_BEN_EXEC_20261128/integration --evidence .nu-ben-evidence/acceptance
+```
+
+Each case issues uniquely identified operations against new synthetic events or reads a named preceding fixture. Each attempt writes its own directory. A nonzero exit indicates a failure or a recorded coverage gap. An uncertain operation requires inspection of the existing attempt, receipt and database before any further action. Running a case again creates a new experiment. To repeat one case, replace `all` with its name below.
 
 | Case | Evidence |
 | --- | --- |
@@ -30,8 +36,17 @@ Each case issues uniquely identified operations against new synthetic events. Ea
 | `race` | Two distinct applicants and concurrent organizer approvals on a one-place event |
 | `browser`, `browser-full` | Actual participant file replacement, submit, Pending reference, selected organizer detail position/focus, file download, authorized decision, participant reload and SQL |
 | `lost-ack` | Browser request forwarded to the real server, its successful response deliberately withheld, original receipt recovered by GET, one registration and file association |
-| `peer-detail` | A phone-sized organizer viewport reopens an existing browser fixture. Screenshots show the list before View, the immediate result and the matched detail after manual scrolling. |
+| `peer-detail` | Phone and desktop viewports open a known row in the actual list. The test checks the reference position, detail focus, document download hash and restored focus after Back. |
 | `offline` | Assigned leader, disconnected capture, full Chromium process restart, cold shell availability, draft identity, reconnect POST count and real batch recovery. When the shell needs connectivity, the runner records the failure and recovers the stored draft. A visible offline file input triggers a Sample B byte-readback check after sync. |
+| `cold_shell` | Four independently warmed profiles on the same proxy. Capture the active controller and cached URLs, HTTP statuses and hashes. Compare offline reload and full offline restart on Chrome and bundled Chromium at both shell paths. |
+| `offline_recovery` | IndexedDB byte/identity snapshots, controlled storage rejection, manual-only reconnect, one rejected file, one lost upload ACK and one lost batch ACK. After local deletion, compare receipt IDs and file hashes with PostgreSQL and organizer downloads. |
+| `assisted_first`, `roles` | Reverse intake order using a fresh ordinary participant signup. Check both quota pools, role/event refusals and stored row counts. |
+| `income_referral`, `attendance` | Verify optional income in both role views, attribution and refusal on a different event, local Share and authorized connected check-in. |
+| `formats` | Encode five supported formats, exercise the exact 8 MiB boundary and file count limit, compare recovered bytes and check picker errors, previews and removal. Set `NU_FIXTURE_PYTHON` to a host Python with Pillow if needed. |
+
+The cold-shell and recovery comparisons use Chromium's sandbox and need a Windows session that can create browser renderer processes. The API worker's staged two-document experiment supplies the basis for `offline-recovery.cjs`; this version drives the production bundle through port 8758 and reconciles the controller database. Inspect `cold-shell.json` and `recovery.json` for per-stage results. For a worker using `--evidence`, case results and browser artifacts live under `<evidence>/<run>/<case>-<random>/`. Give the controller only the appropriate reports and case files.
+
+`synthetic.heic` is a 32 × 24 RGB swatch (38, 100, 160), encoded and decoded locally with pillow-heif 1.9.0 at quality 70. Its SHA-256 is `fb15379bd12cfc44f85cf8a9352f30eb313524ec4c81166008953f83e4d144b5`. The runner sends those bytes to test HEIC refusal.
 
 The read-only report indexes the latest attempt per case and retains previous failures. Inspect the menu items, selected-detail coordinates and focus fields in `evaluation-pack.json` alongside the functional result. A completed booking flow can coexist with a navigation or detail-placement finding. The actual source hashes for the peer feedback transcriptions and protocol are included. Human study and physical-device evidence need their own records. A changed interface or wire format requires rechecking selectors and contracts on the frozen revision.
 

@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const {chromium} = require('E:/NU_ROSE_RELEASE_20261118/runtime-rose-20261118/browser-tools/node_modules/playwright');
 const [mode,out,event] = process.argv.slice(2);
 const base = 'http://127.0.0.1:8758';
-const work = path.dirname(out);
+const work = process.env.NU_EVAL_RUN || path.dirname(out);
 let disposableProfile;
 const secret = JSON.parse(fs.readFileSync(path.join(work,'private','fixtures.json'))).seed;
 const bytes = fs.readFileSync(path.join(out,'Sample-B.png'));
@@ -219,10 +219,10 @@ async function localIds(page){
   });
 }
 async function offline() {
-  const profile=path.join(work,'private',path.basename(out)+'-profile');
+  const profile=path.resolve(out,'ephemeral-profile');
   assert(!fs.existsSync(profile));
   disposableProfile=profile;
-  const launch=()=>chromium.launchPersistentContext(profile,{...options,viewport:{width:1024,height:880}});
+  const launch=(offline=false)=>chromium.launchPersistentContext(profile,{...options,offline,viewport:{width:1024,height:880}});
   context=await launch();
   report.browser=context.browser().version();
   const url=base+'/?view=offline&event='+event;
@@ -235,7 +235,7 @@ async function offline() {
   await formSelect(page,'Online event').selectOption(event);
   await button(page,'Download selected event').click();
   await formSelect(page,'Downloaded event').selectOption(event);
-  await page.waitForFunction(async()=>Boolean((await navigator.serviceWorker.getRegistration())?.active),{},{timeout:8000});
+  await page.waitForFunction(async()=>Boolean(navigator.serviceWorker.controller && (await navigator.serviceWorker.getRegistration())?.active),{},{timeout:8000});
   // Offline capture and cold launch both use Chromium's actual disconnected network.
   await context.setOffline(true);
   const localFileInputs=await page.locator('input[type=file]').count();
@@ -259,8 +259,7 @@ async function offline() {
   assert.equal(before[0].state,'pending_sync');
   mark('Disconnected draft queued',{before});
   await context.close();
-  context=await launch();
-  await context.setOffline(true);
+  context=await launch(true);
   page=await context.newPage();
   page.setDefaultTimeout(9000);
   report.disconnected_cold_launch=true;
@@ -317,12 +316,10 @@ async function offline() {
     submission:before[0].id,batch_posts:1,receipt_status:recovered.status(),offline_file_selected:!!localFileInputs});
 }
 
-async function peerDetail() {
-  // Read the same previously recorded application on a phone-sized organizer viewport.
+async function peerDetail(viewport) {
   const rid=process.argv[5];
   assert(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/.test(rid));
-  browser=await chromium.launch(options);
-  context=await browser.newContext({viewport:{width:390,height:844}});
+  context=await browser.newContext({viewport});
   const page=await context.newPage();
   page.setDefaultTimeout(9000);
   report.browser=browser.version();
@@ -332,23 +329,142 @@ async function peerDetail() {
   const row=page.locator('article.registration-row').filter({hasText:rid});
   const view=button(row,'View');
   await view.scrollIntoViewIfNeeded();
+  const listCount=await page.locator('article.registration-row').count();
+  assert(listCount>=2);
   const mask=[page.getByText('demo_organizer',{exact:true})];
-  await page.screenshot({path:path.join(out,'before-view.png'),mask});
+  await page.screenshot({path:path.join(out,viewport.width+'-before-view.png'),mask});
   await view.click();
   const ref=page.getByText(rid,{exact:true}).and(page.locator('dd, [role=dialog] *, main dl *')).first();
   await ref.waitFor();
   const box=await ref.boundingBox();
-  mark('Organizer View at phone-sized viewport',{rows:await page.locator('article.registration-row').count(),
-    reference:rid,viewport:[390,844],reference_y:box?.y,ref_in_viewport:!!box && box.y>=0 && box.y+box.height<=844,
+  mark('Organizer View without manual scroll',{rows_before:listCount,rows:await page.locator('article.registration-row').count(),
+    reference:rid,viewport,reference_y:box?.y,ref_in_viewport:!!box && box.y>=0 && box.y+box.height<=viewport.height,
     focus_in_detail:await ref.evaluate(el=>el.closest('section, [role=dialog]')?.contains(document.activeElement))});
-  await page.screenshot({path:path.join(out,'after-view-no-scroll.png'),mask});
-  await ref.scrollIntoViewIfNeeded();
-  await page.screenshot({path:path.join(out,'after-manual-scroll.png'),mask});
+  await page.screenshot({path:path.join(out,viewport.width+'-after-view-no-scroll.png'),mask});
+  assert(box && box.y>=0 && box.y+box.height<=viewport.height);
+  assert(await page.locator('.record-detail').evaluate(el=>el.contains(document.activeElement)));
+  await button(page,'Preview Sample-B.png').click();
+  const dialog=page.getByRole('dialog',{name:'Sample-B.png',exact:true});
+  const download=page.waitForEvent('download');
+  await dialog.getByRole('link',{name:'Download',exact:true}).click();
+  assert.equal(hash(fs.readFileSync(await (await download).path())),hash(bytes));
+  await page.keyboard.press('Escape');
+  await button(page,'Back to applications').click();
+  await view.waitFor();
+  await page.waitForFunction(id=>document.activeElement?.dataset.viewRegistration===id,rid);
+  mark('Matched document bytes; Back restored the matching View button',{rows_before:listCount,viewport,sha256:hash(bytes),restored_focus:true});
+  await context.close();
+  context=undefined;
+}
+
+async function staffCheckin() {
+  const rid=process.argv[5];
+  browser=await chromium.launch(options);
+  context=await browser.newContext();
+  const page=await context.newPage();
+  page.setDefaultTimeout(9000);
+  report.browser=browser.version();
+  await login(page,'ben_leader');
+  await page.goto(base+'/?view=operations&event='+event);
+  const roster=button(page,'Load approved roster');
+  await button(page,'Check in').click();
+  await roster.click();
+  await page.getByLabel('Find approved participant').fill(rid);
+  await button(page,'Save check-in on this device').click();
+  await page.getByText('Attendance action saved locally. Arrival is not yet confirmed.',{exact:true}).waitFor();
+  await button(page,'Send saved check-ins').click();
+  await page.getByText(/Arrival confirmed by server/).first().waitFor();
+  mark('Assigned leader searched approved roster and manually synced arrival',{registration:rid,event});
+}
+
+async function incomeUI() {
+  const [band,missing]=process.argv.slice(5);
+  browser=await chromium.launch(options);
+  context=await browser.newContext({viewport:{width:390,height:844}});
+  const page=await context.newPage();
+  page.setDefaultTimeout(8000);
+  report.browser=browser.version();
+  for(const actor of ['guest','ben_open']){
+    if(actor!=='guest')await login(page,actor);
+    await page.goto(base+'/?view=offline');
+    await page.getByText('Staff access required for this workspace.',{exact:true}).waitFor();
+    const menu=await navigation(page);
+    assert(!menu.includes('Offline drafts') && menu.includes('My registrations'));
+    assert.equal(await button(page,'Save draft on this device').count(),0);
+    mark('Offline menu and direct page gated; status entry visible',{actor,menu});
+  }
+  await page.goto(base+'/?view=event&event='+event);
+  const share=page.locator('.event-share');
+  await share.getByRole('heading',{name:'Share this event'}).waitFor();
+  const link=new URL(await share.getByLabel('Local demo link').inputValue());
+  assert.equal(link.searchParams.get('event'),event);
+  await button(share,'Copy demo link').click();
+  const feedback=await share.getByRole('status').innerText();
+  assert(/copied|Copy is unavailable/.test(feedback));
+  mark('Share panel and local event copy action',{correct_event:true,feedback});
+  await page.goto(base+'/?view=registrations');
+  await page.reload();
+  for(const [id,expected] of [[band,'SYNTH_TEST_ONLY'],[missing,'Not provided']]){
+    const row=page.locator('article.registration-row').filter({hasText:id});
+    await row.getByText('Income group (optional) · '+expected,{exact:true}).waitFor();
+    mark('Participant saved income after reload',{id,expected});
+  }
+  await context.close();
+  context=await browser.newContext({viewport:{width:1440,height:960}});
+  const staff=await context.newPage();
+  await login(staff,'demo_organizer');
+  for(const [id,expected] of [[band,'SYNTH_TEST_ONLY'],[missing,'Not provided']]){
+    await staff.goto(base+'/?view=manage&registration='+id);
+    const detail=staff.locator('.record-detail');
+    await detail.getByText(id,{exact:true}).waitFor();
+    assert.equal(await detail.locator('dt').filter({hasText:'Income group (optional)'}).locator('+ dd').innerText(),expected);
+    mark('Organizer matched registration income',{id,expected});
+  }
+}
+
+async function pickerErrors() {
+  browser=await chromium.launch(options);
+  context=await browser.newContext();
+  const page=await context.newPage();
+  page.setDefaultTimeout(8000);
+  report.browser=browser.version();
+  await login(page,'ben_open');
+  await page.goto(base+'/?view=apply&event='+event);
+  const picker=page.locator('.supporting-file-picker');
+  const input=picker.locator('input[type=file][multiple]');
+  await picker.getByText(/If the organizer asks for evidence/).waitFor();
+  for(const [name,mimeType,buffer,message] of [
+    ['unsupported.heic','image/heic',fs.readFileSync(path.join(__dirname,'synthetic.heic')),/HEIC and HEIF are unsupported/],
+    ['large.pdf','application/pdf',Buffer.alloc(8*1024*1024+1,32),/Maximum 8 MiB/],
+    ['empty.pdf','application/pdf',Buffer.alloc(0),/This file is empty/],
+  ]) {
+    await input.setInputFiles({name,mimeType,buffer});
+    await picker.getByRole('alert').filter({hasText:message}).waitFor();
+    assert.equal(await picker.locator('.file-preview').count(),0);
+    mark('Picker rejected selection',{name,size:buffer.length,feedback:await picker.getByRole('alert').innerText()});
+  }
+  await input.setInputFiles(['png','jpg','gif','webp'].map(ext=>path.join(out,'sample.'+ext)));
+  await picker.getByRole('alert').filter({hasText:'Choose no more than three files.'}).waitFor();
+  await input.setInputFiles(['sample.png','sample.jpg','sample.pdf'].map(name=>path.join(out,name)));
+  assert.equal(await picker.locator('.file-preview').count(),3);
+  assert(await input.isDisabled());
+  await picker.getByRole('img',{name:'Selected document image 1'}).evaluate(img=>img.decode());
+  assert(await picker.getByRole('link',{name:'Download to view PDF'}).isVisible());
+  await button(picker,'Remove file 1').click();
+  assert.equal(await picker.locator('.file-preview').count(),2);
+  assert(await input.isEnabled());
+  mark('Four refused; three previews; image decoded, PDF link present, removal reopened picker');
 }
 
 (async()=>{
   try {
-    if(mode==='peer-detail')await peerDetail();
+    if(mode==='income-ui')await incomeUI();
+    else if(mode==='picker-errors')await pickerErrors();
+    else if(mode==='staff-checkin')await staffCheckin();
+    else if(mode==='peer-detail'){
+      browser=await chromium.launch(options);
+      for(const viewport of [{width:390,height:844},{width:1440,height:960}]) await peerDetail(viewport);
+    }
     else if(mode==='offline')await offline();
     else await application();
     mark('Browser assertions completed');
@@ -362,9 +478,9 @@ async function peerDetail() {
     if(browser)await browser.close();
     if(disposableProfile){
       const resolved=fs.realpathSync(disposableProfile);
-      const parent=fs.realpathSync(path.join(work,'private'));
+      const parent=fs.realpathSync(out);
       assert.equal(path.dirname(resolved),parent);
-      assert.match(path.basename(resolved),/^offline-[a-f0-9]{8}-profile$/);
+      assert.equal(path.basename(resolved),'ephemeral-profile');
       fs.rmSync(resolved,{recursive:true,maxRetries:3,retryDelay:300});
     }
   }

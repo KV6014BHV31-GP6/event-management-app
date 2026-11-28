@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import secrets
@@ -49,14 +50,18 @@ def doc(letter):
 
 
 class Evaluation:
-    def __init__(self, sha, case):
-        active=json.loads((OUT/"active.json").read_text())
-        self.work=OUT/"runs"/active["run"]
+    def __init__(self, sha, case, runtime_root=None, evidence=None):
+        runtime_out=runtime_root/".nu-ben-evidence/evaluation" if runtime_root else OUT
+        active=json.loads((runtime_out/"active.json").read_text())
+        require(active["state"]=="READY" and active["source_sha"]==sha,"Active controller mismatch")
+        self.work=runtime_out/"runs"/active["run"]
         state=json.loads((self.work/"runtime.json").read_text())
         require(state["status"]=="READY" and state["source_sha"]==sha,"Runtime SHA/readiness mismatch")
         self.secret=json.loads((self.work/"private/fixtures.json").read_text())
-        self.root=self.work/(case+"-"+secrets.token_hex(4))
-        self.root.mkdir()
+        self.attempts=evidence/active["run"] if evidence else self.work
+        self.root=self.attempts/(case+"-"+secrets.token_hex(4))
+        self.root.mkdir(parents=True)
+        self.browser_env={**os.environ,"NU_EVAL_RUN":str(self.work)}
         self.http=requests.Session()
         self.http.trust_env=False
         self.auth={}
@@ -75,6 +80,10 @@ class Evaluation:
         require(identity==[dict(db=DB,role=ROLE,port=5459)],"Unexpected database")
         self.result=dict(start=now(),source_sha=sha,runtime=self.work.name,case=case,listeners=pids,
                          db_identity=identity[0],observations=[],complete_UAT=False)
+        self.result["harness_commit"]=subprocess.check_output(["git","rev-parse","HEAD"],cwd=HERE,text=True).strip()
+        self.result["harness_files_sha256"]={p.name:hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(HERE.iterdir()) if p.is_file() and p.suffix in (".py",".cjs",".heic")}
+        self.result["command"]=[sys.executable,"-B",*sys.argv]
         self.note("fixture scope and runtime verified")
         for label in ("A","B"):
             (self.root/f"Sample-{label}.png").write_bytes(doc(label))
@@ -112,7 +121,7 @@ class Evaluation:
             body["expected_version"]=version
         return self.req("POST",OPS+path,user,json=body).json()
 
-    def event(self,label,places=1,leader=False):
+    def event(self,label,places=1,leader=False,checkin_now=False):
         image=self.req("POST","/api/v2/files","owner",201,data={"purpose":"event_image"},
                        files={"file":("event.png",doc("A"),"image/png")}).json()["id"]
         t=datetime.now(timezone.utc)
@@ -123,13 +132,14 @@ class Evaluation:
             location="Synthetic hall",start_time=ts(24),end_time=ts(27),online_quota=places,offline_quota=2,
             image_file_ids=[image]),timezone="Asia/Hong_Kong",registration_opens_at=ts(-4),registration_closes_at=ts(22),
             policy=dict(allocation_mode="separate_pools_offer",offer_minutes=30,walkin_pool="offline",
-                        checkin_opens_at=ts(23),checkin_closes_at=ts(28),reminder_hours=1,low_demand_ratio=.5)))
+                        checkin_opens_at=ts(-1 if checkin_now else 23),checkin_closes_at=ts(28),reminder_hours=1,low_demand_ratio=.5)))
         event=create["resource_id"]
         published=self.op(f"/events/{event}/publish","owner",{},create["resource_version"])
         if leader:
             actor=self.req("GET","/api/v1/users/me","leader").json()
-            self.op(f"/events/{event}/leaders","owner",dict(leader_id=actor["id"],active=True,reserved_quota=1),
-                    published["resource_version"])
+            assignment=self.op(f"/events/{event}/leaders","owner",dict(leader_id=actor["id"],active=True,reserved_quota=1),
+                               published["resource_version"])
+            self.referral=assignment["effects"]["referral_code"]
         self.events[label]=event
         self.note("new published synthetic event",label=label,event=event,online_capacity=places,assigned_leader=leader)
         return event
@@ -255,11 +265,12 @@ class Evaluation:
 
     def browser(self,mode):
         if mode=="peer-detail":
-            prior=sorted(self.work.glob("browser-*/browser.json"),key=lambda p:p.stat().st_mtime,reverse=True)
+            prior=sorted(self.attempts.glob("browser-*/browser.json"),key=lambda p:p.stat().st_mtime,reverse=True)
             for path in prior:
-                if json.loads((path.parent/"result.json").read_text()).get("status")=="LOCAL_VERIFIED":
+                previous=json.loads((path.parent/"result.json").read_text())
+                if previous.get("status")=="LOCAL_VERIFIED" and previous["case"]=="browser" and previous["source_sha"]==self.result["source_sha"]:
                     original=json.loads(path.read_text())
-                    result=subprocess.run(["node",HERE/"browser.cjs",mode,self.root,original["event"],original["registration"]],creationflags=HIDDEN)
+                    result=subprocess.run(["node",HERE/"browser.cjs",mode,self.root,original["event"],original["registration"]],creationflags=HIDDEN,env=self.browser_env)
                     require(result.returncode==0,"Phone-sized organizer observation incomplete")
                     self.note("Mobile organizer inspected recorded fixture",original_case=path.parent.name)
                     return
@@ -269,7 +280,7 @@ class Evaluation:
             self.approve(self.application(event,"filler")["resource_id"])
         before=self.counts(event)
         args=["node",str(HERE/"browser.cjs"),mode,str(self.root),event]
-        result=subprocess.run(args,creationflags=HIDDEN)
+        result=subprocess.run(args,creationflags=HIDDEN,env=self.browser_env)
         require(result.returncode==0,"See browser.json for last observed step")
         log=json.loads((self.root/"browser.json").read_text())
         rows=self.records(event)
@@ -297,18 +308,62 @@ class Evaluation:
                     after["online"]["approved"]-before["online"]["approved"]==int(mode=="browser"),
                     "Browser registration or quota readback mismatch")
 
+    def cold_shell(self):
+        event=self.event("cold-shell",leader=True)
+        result=subprocess.run(["node",HERE/"cold-shell.cjs",self.root,event],env=self.browser_env,creationflags=HIDDEN)
+        require(result.returncode==0,"See independently warmed profiles in cold-shell.json")
+
+    def offline_recovery(self):
+        event=self.event("recovery",leader=True)
+        run=subprocess.run(["node",HERE/"offline-recovery.cjs",self.root,event],env=self.browser_env,creationflags=HIDDEN)
+        require(run.returncode==0,"See recovery.json for observed client state")
+        log=json.loads((self.root/"recovery.json").read_text())
+        if log["cold"]!="opened offline":
+            self.result["gaps"]=["Disconnected cold shell failed before online-assisted inspection: "+log["cold"]]
+        docs=self.sql("""SELECT d.operation_id,d.file_id,d.sha256,encode(sha256(d.content),'hex') AS byte_hash,
+                          r.registration_id FROM phase2_offline_documents d JOIN events e ON e.id=d.event_id
+                          JOIN phase2_registration_documents r USING(file_id)
+                          WHERE e.public_id=$1 AND d.submission_id=$2 ORDER BY r.position""",event,log["submission"])
+        before=self.records(event)
+        batch=self.sql("""SELECT batch_id, receipt FROM phase2_sync_batches b JOIN events e ON e.id=b.event_id
+                        WHERE e.public_id=$1""",event)
+        submissions=self.sql("""SELECT client_submission_id FROM phase2_sync_submissions s JOIN events e ON e.id=s.event_id
+                              WHERE e.public_id=$1""",event)
+        self.note("SQL after client cleared local data",rows=before,documents=docs,batches=[b["batch_id"] for b in batch],submissions=submissions)
+        require(len(before)==1 and before[0]["status"]=="pending" and len(docs)==2 and
+                [b["batch_id"] for b in batch]==[log["batch"]] and
+                submissions==[{"client_submission_id":log["submission"]}],"Receipt or row cardinality mismatch")
+        receipt=json.loads(batch[0]["receipt"])["items"][0]
+        require(receipt["registration_id"]==before[0]["id"] and receipt["client_submission_id"]==log["submission"],"Batch receipt association")
+        for db,local in zip(docs,log["reopenedFiles"]):
+            content=self.req("GET",f"/api/v2/files/{db['file_id']}/content","owner").content
+            require(db["operation_id"]==local["id"] and db["registration_id"]==before[0]["id"] and
+                    hashlib.sha256(content).hexdigest()==db["sha256"]==db["byte_hash"]==local["sha256"],"Byte association mismatch")
+        decision=self.approve(before[0]["id"])
+        require(self.records(event)[0]["status"]=="approved","Assisted eligibility decision")
+        self.note("Authorized organizer decision on reconciled application",decision=decision["operation_id"])
+
 
 if __name__=="__main__":
+    from acceptance_cases import EXTRA
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sha")
-    cases=("branches","reviewer","duplicate","race","browser","browser-full","peer-detail","lost-ack","offline")
+    parser.add_argument("--runtime-root",type=Path)
+    parser.add_argument("--evidence",type=Path)
+    cases=("branches","reviewer","duplicate","race","browser","browser-full","peer-detail","lost-ack","offline","cold_shell","offline_recovery")
+    cases+=tuple(EXTRA)
     parser.add_argument("case",choices=(*cases,"all"))
     args=parser.parse_args()
     failures=0
     for case in cases if args.case=="all" else (args.case,):
-        e=Evaluation(args.sha,case)
+        e=Evaluation(args.sha,case,args.runtime_root,args.evidence)
         try:
-            e.browser(case) if case in ("browser","browser-full","peer-detail","offline","lost-ack") else getattr(e,case)()
+            if case in EXTRA:
+                EXTRA[case](e)
+            elif case in ("browser","browser-full","peer-detail","offline","lost-ack"):
+                e.browser(case)
+            else:
+                getattr(e,case)()
             e.result["status"]="OBSERVED" if e.result.get("gaps") else "LOCAL_VERIFIED"
             failures+=int(bool(e.result.get("gaps")))
         except Exception as error:
