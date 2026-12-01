@@ -34,7 +34,39 @@ self.addEventListener("activate", (event) => {
   );
 });
 self.addEventListener("message", (event) => {
-  if (event.data?.type === "ACTIVATE_PUBLIC_SHELL") self.skipWaiting();
+  if (event.data?.type === "ACTIVATE_PUBLIC_SHELL") {
+    const port = event.ports?.[0];
+    const requestId = event.data.request_id;
+    if (!port || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(requestId || "")) return;
+    const reply = (status, reason) => port.postMessage({
+      type: "PUBLIC_SHELL_ACTIVATION_RESULT", request_id: requestId, status,
+      ...(reason ? { reason } : {}),
+    });
+    event.waitUntil((async () => {
+      try {
+        const scope = new URL(self.registration.scope);
+        const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+        const inScope = windows.filter(client => {
+          const url = new URL(client.url);
+          return url.origin === scope.origin && url.pathname.startsWith(scope.pathname);
+        });
+        if (!event.source?.id || !inScope.some(client => client.id === event.source.id)) {
+          reply("blocked", "check_failed");
+          return;
+        }
+        if (inScope.some(client => client.id !== event.source.id)) {
+          reply("blocked", "other_windows");
+          return;
+        }
+      } catch {
+        reply("blocked", "check_failed");
+        return;
+      }
+      // No cached/private records, tab URLs or account data enter the reply.
+      reply("activating");
+      await self.skipWaiting();
+    })());
+  }
   if (event.data?.type === "PUBLIC_SHELL_REVISION")
     event.ports[0]?.postMessage({ revision: CACHE.slice("rose-public-shell-".length) });
 });

@@ -4,7 +4,11 @@ Build the hosted synthetic app with `VITE_DEMO_PROFILE=synthetic` and `VITE_DEMO
 
 The service worker caches the versioned public shell assets. On a visible tab the app checks for a newer version when it returns to the foreground and every 15 minutes. A waiting worker offers **Later** and **Apply update**. The current build identifier comes from `VITE_DEMO_BUILD_SHA` or `VITE_RELEASE_SHA` when provided, with the loaded bundle filename as a production fallback. The available shell revision comes from the waiting worker.
 
-Finish or save open forms before choosing **Reload app** and confirming. Applying the update leaves the current document open. Unsaved application drafts held in tab memory can survive re-verification in that document. A full reload releases that memory. Files that have only been selected on the device must be selected again.
+Finish or save open forms before choosing **Apply update**. Reload consent is requested before the waiting worker activates. Declining preserves the current worker and document. After consent, the waiting worker checks all open window clients in this app's scope, including uncontrolled windows. If another app tab is open, it refuses activation and asks the initiating page to save and close the other tabs first. Closing a tab never causes an automatic retry; choose **Apply update** again when ready. If the window check fails, the worker stays waiting. The correlated reply contains only the request reference and public outcome, without account data or tab URLs.
+
+With only the requesting app window open, the worker activates and that consenting page reloads once it takes control. An external controller change still requires this page's own consent to reload. This guard checks the currently open windows; avoid opening another app tab during the brief update handoff. Separate browser contexts or profiles have separate service-worker state. The public asset allowlist and private API/upload/write exclusions are unchanged; no historical asset cache is added.
+
+Unsaved application drafts held in tab memory can survive re-verification in that document. A full reload releases that memory. Files that have only been selected on the device must be selected again.
 
 ## Entry points for a rehearsal
 

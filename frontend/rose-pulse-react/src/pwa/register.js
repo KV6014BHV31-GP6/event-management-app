@@ -59,3 +59,39 @@ export function watchPublicShell(registration, serviceWorker, onUpdate) {
     serviceWorker.removeEventListener("controllerchange", controllerChanged);
   };
 }
+
+/** One explicit update request. The worker replies only with a public outcome. */
+export function requestPublicShellActivation(worker, onReply) {
+  let channel;
+  let requestId;
+  try {
+    channel = new MessageChannel();
+    requestId = crypto.randomUUID();
+  } catch {
+    onReply({ status: "blocked", reason: "request_not_sent" });
+    return () => {};
+  }
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    channel.port1.onmessage = null;
+    channel.port1.close();
+    channel.port2.close();
+  };
+  channel.port1.onmessage = ({ data }) => {
+    if (closed || data?.type !== "PUBLIC_SHELL_ACTIVATION_RESULT" ||
+        data.request_id !== requestId) return;
+    if (data.status !== "activating" && !(data.status === "blocked" &&
+        ["other_windows", "check_failed"].includes(data.reason))) return;
+    try { onReply({ status: data.status, reason: data.reason }); }
+    finally { close(); }
+  };
+  try {
+    worker.postMessage({ type: "ACTIVATE_PUBLIC_SHELL", request_id: requestId }, [channel.port2]);
+  } catch {
+    close();
+    onReply({ status: "blocked", reason: "request_not_sent" });
+  }
+  return close;
+}

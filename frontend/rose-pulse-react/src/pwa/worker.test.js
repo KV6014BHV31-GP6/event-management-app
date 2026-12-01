@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 import { registerPublicShell, watchPublicShell } from "./register.js";
-function harness() {
+function harness({windows = [{id: "initiator", url: "http://127.0.0.1:5205/"}],
+  scope = "http://127.0.0.1:5205/"} = {}) {
   const handlers = {};
   const cache = {
     addAll: vi.fn().mockResolvedValue(undefined),
@@ -19,7 +20,9 @@ function harness() {
       addEventListener: (name, callback) => {
         handlers[name] = callback;
       },
-      clients: { claim: vi.fn() },
+      registration: { scope },
+      clients: { claim: vi.fn(), matchAll: vi.fn().mockResolvedValue(windows) },
+      skipWaiting: vi.fn().mockResolvedValue(undefined),
     },
     caches,
     URL,
@@ -147,5 +150,114 @@ describe("production public AppShell boundary", () => {
     expect(await (await response).text()).toBe("public static shell");
     expect(cache.match).toHaveBeenCalledWith("/index.html");
     expect(context.fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+const activationId = "00000000-0000-4000-8000-000000000001";
+async function requestActivation(h, {source = {id: "initiator"}, requestId = activationId, withPort = true} = {}) {
+  const port = {postMessage: vi.fn()};
+  let work;
+  h.handlers.message({
+    data: {type: "ACTIVATE_PUBLIC_SHELL", request_id: requestId},
+    source, ports: withPort ? [port] : [],
+    waitUntil: promise => { work = promise; },
+  });
+  await work;
+  return port;
+}
+
+describe("explicit multi-window update guard", () => {
+  it("keeps the waiting worker and public caches intact while another app window exists", async () => {
+    const h = harness({windows: [
+      {id: "initiator", url: "http://127.0.0.1:5205/?view=leader"},
+      {id: "other", url: "http://127.0.0.1:5205/?view=apply&event=synthetic", visibilityState: "hidden"},
+    ]});
+    const port = await requestActivation(h);
+    expect(h.context.self.clients.matchAll).toHaveBeenCalledExactlyOnceWith({type: "window", includeUncontrolled: true});
+    expect(port.postMessage).toHaveBeenCalledExactlyOnceWith({
+      type: "PUBLIC_SHELL_ACTIVATION_RESULT", request_id: activationId, status: "blocked", reason: "other_windows",
+    });
+    expect(h.context.self.skipWaiting).not.toHaveBeenCalled();
+    expect(h.context.self.clients.claim).not.toHaveBeenCalled();
+    expect(h.caches.delete).not.toHaveBeenCalled();
+    expect(h.cache.addAll).not.toHaveBeenCalled();
+    expect(JSON.stringify(port.postMessage.mock.calls)).not.toContain("synthetic");
+  });
+
+  it("does not retry when a tab closes and accepts a later explicit request from the remaining tab", async () => {
+    const h = harness();
+    h.context.self.clients.matchAll.mockResolvedValueOnce([
+      {id: "initiator", url: "http://127.0.0.1:5205/"},
+      {id: "other", url: "http://127.0.0.1:5205/?view=manage"},
+    ]);
+    await requestActivation(h);
+    expect(h.context.self.skipWaiting).not.toHaveBeenCalled();
+    expect(h.context.self.clients.matchAll).toHaveBeenCalledTimes(1);
+    const port = await requestActivation(h, {requestId: "00000000-0000-4000-8000-000000000002"});
+    expect(port.postMessage).toHaveBeenCalledExactlyOnceWith({
+      type: "PUBLIC_SHELL_ACTIVATION_RESULT", request_id: "00000000-0000-4000-8000-000000000002", status: "activating",
+    });
+    expect(h.context.self.skipWaiting).toHaveBeenCalledTimes(1);
+    expect(h.caches.delete).not.toHaveBeenCalled();
+  });
+
+  it("counts only windows in the current app scope", async () => {
+    const h = harness({scope: "http://127.0.0.1:5205/app/", windows: [
+      {id: "initiator", url: "http://127.0.0.1:5205/app/?view=leader"},
+      {id: "outside", url: "http://127.0.0.1:5205/another-app/"},
+      {id: "origin", url: "https://example.invalid/app/"},
+    ]});
+    const port = await requestActivation(h);
+    expect(port.postMessage.mock.calls[0][0].status).toBe("activating");
+    expect(h.context.self.skipWaiting).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses activation when the requesting window cannot be identified", async () => {
+    const h = harness();
+    const port = await requestActivation(h, {source: {id: "unknown"}});
+    expect(port.postMessage.mock.calls[0][0]).toEqual({
+      type: "PUBLIC_SHELL_ACTIVATION_RESULT", request_id: activationId, status: "blocked", reason: "check_failed",
+    });
+    expect(h.context.self.skipWaiting).not.toHaveBeenCalled();
+  });
+
+  it("fails closed on a window inventory error without exposing its details", async () => {
+    const h = harness();
+    h.context.self.clients.matchAll.mockRejectedValue(new Error("private diagnostic"));
+    const port = await requestActivation(h);
+    expect(port.postMessage.mock.calls[0][0]).toEqual({
+      type: "PUBLIC_SHELL_ACTIVATION_RESULT", request_id: activationId, status: "blocked", reason: "check_failed",
+    });
+    expect(JSON.stringify(port.postMessage.mock.calls)).not.toContain("private diagnostic");
+    expect(h.context.self.skipWaiting).not.toHaveBeenCalled();
+    expect(h.caches.delete).not.toHaveBeenCalled();
+  });
+
+  it.each([{withPort: false}, {requestId: "unbound-message"}])("does not activate from an uncorrelated message: %j", async options => {
+    const h = harness();
+    await requestActivation(h, options);
+    expect(h.context.self.clients.matchAll).not.toHaveBeenCalled();
+    expect(h.context.self.skipWaiting).not.toHaveBeenCalled();
+  });
+
+  it("keeps the existing cache cleanup limited to old public shell versions on actual activation", async () => {
+    const h = harness();
+    h.caches.keys.mockResolvedValue(["rose-public-shell-old", "rose-public-shell-synthetic-test", "unrelated-private-cache"]);
+    let work;
+    h.handlers.activate({waitUntil: promise => { work = promise; }});
+    await work;
+    expect(h.caches.delete).toHaveBeenCalledExactlyOnceWith("rose-public-shell-old");
+    expect(h.context.self.clients.claim).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not expand the static allowlist to old or arbitrary assets", () => {
+    const h = harness();
+    for (const pathname of ["/assets/old-build.js", "/private-document.pdf"]) {
+      const respondWith = vi.fn();
+      h.handlers.fetch({request: {
+        method: "GET", url: "http://127.0.0.1:5205" + pathname, headers: new Headers(), mode: "cors",
+      }, respondWith});
+      expect(respondWith).not.toHaveBeenCalled();
+    }
   });
 });
