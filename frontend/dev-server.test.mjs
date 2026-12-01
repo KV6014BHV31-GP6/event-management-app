@@ -458,3 +458,39 @@ test('local images reject an external symlink or Windows junction', async t => {
     assert.notDeepEqual(Buffer.from(await response.arrayBuffer()), PNG);
   } finally { if (server) await close(server); await fixture.remove(); }
 });
+
+test('upload receipt proxy preserves the original operation and exact read boundary', async (t) => {
+  const received = [];
+  const upstream = http.createServer(async (req, res) => {
+    for await (const part of req) {};
+    received.push({method:req.method,path:req.url,operation:req.headers['x-upload-operation-id'],auth:req.headers.authorization});
+    res.writeHead(req.method==='POST'?201:403, {'Content-Type':'application/json'});
+    res.end(JSON.stringify({detail:'synthetic scoped response'}));
+  });
+  const upstreamUrl=await listen(upstream);
+  t.after(() => close(upstream));
+  for (const trusted of [null,TRUSTED_HTTPS_ORIGIN]) {
+    const server=createDevServer({upstream:upstreamUrl,trustedHttpsOrigin:trusted});
+    const base=await listen(server), start=received.length;
+    const headers={'Content-Type':'multipart/form-data; boundary=demo','Authorization':'Bearer synthetic-scope','X-Upload-Operation-Id':OPERATION_ID,
+      ...(trusted?{Host:new URL(trusted).host,Origin:trusted}:{})};
+    try {
+      const upload=await requestRaw(base,'/api/v2/files','POST',headers,'--demo--');
+      assert.equal(upload.status,201);
+      assert.equal(received.at(-1).operation,OPERATION_ID);
+      const path='/api/v2/files/receipts/'+OPERATION_ID;
+      const receipt=await requestRaw(base,path,'GET',headers);
+      assert.equal(receipt.status,403);
+      assert.equal(receipt.headers['cache-control'],'no-store');
+      assert.equal(received.at(-1).path,path);
+      assert.equal(received.at(-1).auth,'Bearer synthetic-scope');
+      assert.equal(received.at(-1).operation,undefined);
+      for (const [method,bad] of [['POST',path],['HEAD',path],['GET',path+'/content'],['GET','/api/v2/files/receipts/not-a-uuid']]) {
+        assert.equal((await requestRaw(base,bad,method,headers)).status,405,method+' '+bad);
+      }
+      assert.equal(received.length,start+2);
+      await requestRaw(base,'/api/v1/events','GET',headers);
+      assert.equal(received.at(-1).operation,undefined);
+    } finally {await close(server);}
+  }
+});
