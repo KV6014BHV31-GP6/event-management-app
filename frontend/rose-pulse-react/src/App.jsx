@@ -1766,6 +1766,7 @@ function EventEditorForm({ edit, onAnother }) {
               <FilePicker
                 runtime={runtime}
                 purpose="event_image"
+                operationScope={"legacy-event:" + (original?.public_id || "new")}
                 initialFiles={original?.image_files || []}
                 onChange={setGalleryFiles}
                 onBlocked={setMediaBlocked}
@@ -1877,6 +1878,7 @@ function Application({ event }) {
   const { auth, runtime, navigate } = useApp();
   const [guest, setGuest] = useState(false);
   const [applicationModal, setApplicationModal] = useState(false);
+  const submittedName = useRef("");
   const receiptHeading = useRef(null);
   const dismissApplication = () => {
     setApplicationModal(false);
@@ -1964,7 +1966,10 @@ function Application({ event }) {
       await controller.submit(values);
       if (["success", "uncertain"].includes(controller.state.status))
         runtime.clearFormDraft?.(draftKey, identity.revision);
-      if (controller.state.status === "success" && controller.state.receipt?.status === "pending") setApplicationModal(true);
+      if (controller.state.status === "success" && controller.state.receipt?.status === "pending") {
+        submittedName.current = [values.first_name, values.last_name].filter(Boolean).join(" ");
+        setApplicationModal(true);
+      }
     } finally {
       submission.current = false;
       setPreparingDocuments(false);
@@ -2077,7 +2082,8 @@ function Application({ event }) {
                     eventTitle={event.title}
                     reference={state.receipt.id}
                     status={state.receipt.status}
-                    displayName={guest ? undefined : auth.profile?.display_name || auth.user?.username}
+                    participantName={[state.receipt.first_name, state.receipt.last_name].filter(Boolean).join(" ") || undefined}
+                    submittedName={submittedName.current}
                     canViewDocuments={!guest && Boolean(state.receipt.supporting_documents?.length)}
                     runtime={guest ? undefined : runtime}
                     files={guest ? [] : state.receipt.supporting_documents}
@@ -2138,6 +2144,7 @@ function Application({ event }) {
                     <FilePicker
                       runtime={runtime}
                       purpose="supporting_document"
+                      operationScope={draftKey}
                       initialFiles={draft?.files || []}
                       ref={documentPicker}
                       allowDemoSample
@@ -2521,7 +2528,7 @@ export default function App({ runtime }) {
       break;
     case "leader":
       content = <RoleGate role="leader">
-        <JourneyWorkspace runtime={runtime} auth={auth} initialEvent={route.event} navigate={navigate} openEventWorkspace />
+        <JourneyWorkspace runtime={runtime} auth={auth} initialEvent={route.event} initialRegistration={route.registration} navigate={navigate} openEventWorkspace />
       </RoleGate>;
       break;
     case "offline":

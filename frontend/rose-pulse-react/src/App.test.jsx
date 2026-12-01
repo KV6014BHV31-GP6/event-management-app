@@ -482,6 +482,9 @@ describe("React application workflows (controlled API fixtures)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Application submitted successfully" });
     expect(dialog).toHaveTextContent(record.id);
     expect(dialog).toHaveTextContent("Pending");
+    expect(dialog).toHaveTextContent("Submitted name");
+    expect(dialog).toHaveTextContent("Synthetic Example");
+    expect(dialog).not.toHaveTextContent("Name unavailable");
     await user.click(within(dialog).getByRole("button", { name: "Close" }));
     expect(screen.getByRole("heading", { name: "Your application is pending." })).toHaveFocus();
     expect(registerGuestForEvent).toHaveBeenCalledTimes(1);
@@ -777,14 +780,15 @@ it('primary Apply opens the managed Guest form and hands the confirmed reference
   fireEvent.change(within(form).getByLabelText('Age group'), {target: {value: '18_29'}});
   expect(within(form).getByRole('radio', {name: 'Female'})).not.toBeChecked();
   await user.click(within(form).getByRole('radio', {name: 'Female'}));
-  await user.click(within(form).getByText('Review your application'));
+  const reviewSummary = within(form).getByText('Review your application');
+  if (!reviewSummary.closest('details').open) await user.click(reviewSummary);
   expect(await within(form).findByText('SIM-0001')).toBeVisible();
   await user.click(within(form).getByRole('button', {name: 'Edit application details'}));
   expect(within(form).getByLabelText('First name')).toHaveFocus();
   await user.click(within(form).getByRole('button', {name: 'Submit application'}));
   const dialog = await screen.findByRole('dialog', {name: 'Application submitted successfully'});
   expect(dialog).toHaveTextContent(ID);
-  await user.click(within(dialog).getByRole('button', {name: 'Check my application'}));
+  await user.click(within(dialog).getByRole('button', {name: 'View application'}));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(fetch.mock.calls[0][0]).toBe('/api/v2/operations/events/' + event.public_id + '/applications');
   expect(fetch.mock.calls[0][1].headers['X-Application-Key']).toMatch(/^[A-Za-z0-9_-]{43}$/);
@@ -820,7 +824,8 @@ it('keeps all six source events and an unknown listing, with correct public page
 it.each([
   [undefined,'apply'], ['user','apply'], ['leader','leader'], ['organizer','operations'],
 ])('R2 routes a %s event selection to %s with the same event', async (role,destination) => {
-  const catalogue={page:1,page_size:24,total_pages:1,total_count:1,data:[event]};
+  const managedEvent={...event,workflow:{state:'published',version:1,timezone:'Asia/Kuala_Lumpur',registration_opens_at:event.created_at,registration_closes_at:event.start_time}};
+  const catalogue={page:1,page_size:24,total_pages:1,total_count:1,data:[managedEvent]};
   const pool={available:1,approved:0,capacity:1,offer_holds:0};
   vi.spyOn(globalThis,'fetch').mockImplementation(async path => ({
     ok:true, status:200, json:async()=>path.endsWith('/stats') ? {
@@ -833,6 +838,7 @@ it.each([
     },
   }));
   const {user}=await setup({view:'operations',role,methods:{
+    getEvents:vi.fn(async()=>catalogue), getEvent:vi.fn(async()=>managedEvent),
     getOrganizerEvents:vi.fn(async()=>catalogue),
     getOrganizerRegistrations:vi.fn(async()=>[]),
   }});
@@ -843,7 +849,7 @@ it.each([
   expect(query.get('view')).toBe(destination);
   expect(query.get('event')).toBe(event.public_id);
   if(destination==='apply') {
-    expect(await screen.findByRole('heading',{name:'Join this event'})).toBeVisible();
+    expect(await screen.findByRole('heading',{name:'Apply for this event'})).toBeVisible();
     expect(screen.queryByRole('heading',{name:'Log in to continue'})).not.toBeInTheDocument();
   }
 });
@@ -938,4 +944,39 @@ it("shows only reported allocatable places and distinguishes configured capacity
   expect(screen.getByText("15 total places · Subject to approval")).toBeInTheDocument();
   expect(screen.getByText(/Available to allocate: 2/)).toBeInTheDocument();
   expect(screen.queryByText(/Available to allocate: (4|7)/)).toBeNull();
+});
+
+
+it("keeps an assigned leader's exact application route and returns to the same event", async () => {
+  const managed = {...event, workflow: {version: 1, state: 'published', timezone: 'Asia/Kuala_Lumpur'}};
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async url => {
+    const path = new URL(url, window.location.origin).pathname;
+    const body = path.endsWith('/registrations/' + ID)
+      ? {registration: {...record, first_name: 'Synthetic', last_name: 'LeaderEntry',
+          event_public_id: event.public_id}, event_public_id: event.public_id,
+          version: 1, booking_state: 'pending', review: {state: 'awaiting_review'}, allowed_actions: []}
+      : path.endsWith('/events/' + event.public_id)
+        ? {event: managed, workflow: managed.workflow}
+        : path.endsWith('/leaders')
+          ? {leaders: [{leader_id: ID, active: true, reserved_quota: 1, version: 1}]}
+          : path.endsWith('/outreach')
+            ? {reports: []}
+            : path.endsWith('/promotion')
+              ? {state: 'draft', version: 1, paused: false, text: ''}
+              : [];
+    return {ok: true, status: 200, json: async () => body};
+  });
+  const {user} = await setup({view: 'leader', role: 'leader',
+    params: '&event=' + event.public_id + '&registration=' + ID,
+    methods: {getEvent: async () => managed}});
+  expect(await screen.findByRole('heading', {name: 'View application', exact: true})).toBeVisible();
+  expect(await screen.findByText('Application reference: ' + ID)).toBeVisible();
+  expect(fetch.mock.calls.some(([url]) => url.endsWith('/registrations/' + ID))).toBe(true);
+  expect(screen.queryByRole('form', {name: 'Review application'})).toBeNull();
+  await user.click(screen.getByRole('button', {name: 'Leader event workspace', exact: true}));
+  expect(new URLSearchParams(window.location.search).get('view')).toBe('leader');
+  expect(new URLSearchParams(window.location.search).get('event')).toBe(event.public_id);
+  expect(new URLSearchParams(window.location.search).has('registration')).toBe(false);
+  expect(await screen.findByText('No outreach reports yet.')).toBeVisible();
+  expect(fetch.mock.calls.every(([, options]) => !options?.method || options.method === 'GET')).toBe(true);
 });
