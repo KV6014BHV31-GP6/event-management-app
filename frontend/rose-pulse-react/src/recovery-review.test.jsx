@@ -17,10 +17,11 @@ it('ignores a late review A receipt after a programmatic switch to B and then us
  const review=within(details);
  fireEvent.click(review.getByRole('button',{name:'Choose a registration'}));
  const participant=review.getByLabelText('Participant');
- await within(participant).findByRole('option',{name:'Alpha Synthetic · pending'});
+ await within(participant).findByRole('option',{name:/Alpha Synthetic · pending ·\s*#reg-A$/});
  fireEvent.change(participant,{target:{value:'reg-A'}});
  fireEvent.click(review.getByRole('button',{name:'Read registration'}));
  let form=await review.findByRole('form',{name:'Review application'});
+ fireEvent.change(within(form).getByLabelText('Decision'),{target:{value:'reject'}});
  fireEvent.change(within(form).getByLabelText('Review reason'),{target:{value:'Synthetic reason'}});
  fireEvent.submit(form);
  await waitFor(()=>expect(fetch.mock.calls.some(([,o])=>o?.method==='POST')).toBe(true));
@@ -34,6 +35,7 @@ it('ignores a late review A receipt after a programmatic switch to B and then us
  fireEvent.click(review.getByRole('button',{name:'Read registration'}));
  await review.findByRole('heading',{name:'Beta Synthetic'});
  form=review.getByRole('form',{name:'Review application'});
+ fireEvent.change(within(form).getByLabelText('Decision'),{target:{value:'reject'}});
  fireEvent.change(within(form).getByLabelText('Review reason'),{target:{value:'Synthetic B reason'}});
  fireEvent.submit(form);
  await waitFor(()=>expect(fetch.mock.calls.filter(([,o])=>o?.method==='POST')).toHaveLength(2));

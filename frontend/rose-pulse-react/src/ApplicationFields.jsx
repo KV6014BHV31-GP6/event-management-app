@@ -13,12 +13,15 @@ const participantFields = [
 ];
 
 const genderChoices = [["male", "Male"], ["female", "Female"]];
-export const applicationSources = [["direct", "Direct"], ["unknown", "Unknown"]];
+export const applicationSources = [
+  ["direct", "Came directly, for example from the event listing"],
+  ["unknown", "Source unknown, for example the participant cannot recall"],
+];
 
 export function ApplicationOptions({ label, name, choices, defaultValue }) {
   return (
     <fieldset className="application-options">
-      <legend>{tr(label)}</legend>
+      <legend aria-label={tr(label)}>{tr(label)} <span className="muted">{tr("(required)")}</span></legend>
       <div className="application-options-row">
         {choices.map(([value, text]) => (
           <label key={value}>
@@ -65,6 +68,7 @@ export function DemoFormTemplate({ preserveNationalId = false, account, disabled
       if (!field || current.get(name) || field.matches?.(":disabled")) continue;
       field.value = value;
       field.setCustomValidity?.("");
+      if (field instanceof HTMLInputElement) field.dispatchEvent(new Event("input", { bubbles: true }));
     }
     form.dispatchEvent(new Event("input", { bubbles: true }));
   };
@@ -86,6 +90,7 @@ export function DemoFormTemplate({ preserveNationalId = false, account, disabled
 
 export function ParticipantFields({ preserveNationalId = false, account }) {
   const prefix = useId();
+  const [lengths, setLengths] = useState({});
   return (
     <>
       <DemoFormTemplate preserveNationalId={preserveNationalId} account={account} />
@@ -94,17 +99,25 @@ export function ParticipantFields({ preserveNationalId = false, account }) {
           const id = prefix + name;
           return (
             <div className="field" key={name}>
-              <label htmlFor={id}>{tr(label)}</label>
+              <label htmlFor={id}>{tr(label)} <span className="muted">{tr("(required)")}</span></label>
               <input
                 id={id}
                 name={name}
                 type={type}
+                aria-label={tr(label)}
                 autoComplete={autoComplete || "off"}
                 aria-describedby={maxLength ? id + "-limit" : undefined}
                 pattern={maxLength ? `(?=.*\\S).{1,${maxLength}}` : undefined}
+                onInput={(event) => {
+                  const length = [...event.currentTarget.value].length;
+                  setLengths(previous => ({ ...previous, [name]: length }));
+                }}
                 required
               />
-              {maxLength && <small id={id + "-limit"}>{tr("Up to {{number}} characters", { number: maxLength })}</small>}
+              {maxLength && <small id={id + "-limit"}>
+                {tr("{{count}} of {{limit}} characters", { count: lengths[name] || 0, limit: maxLength })}
+                {type === "tel" && <> · {tr("Synthetic example: 000012345678")}</>}
+              </small>}
             </div>
           );
         })}
@@ -115,53 +128,81 @@ export function ParticipantFields({ preserveNationalId = false, account }) {
   );
 }
 
-export function ApplicationSummary({ files = [], runtime, source }) {
+export function ApplicationSummary({ files = [], runtime, source, defaultOpen = false }) {
   const section = useRef(null);
   const [review, setReview] = useState(null);
   const update = () => {
-    if (section.current?.open)
-      setReview(Object.fromEntries(new FormData(section.current.closest("form"))));
-    else
+    const form = section.current?.closest("form");
+    if (!section.current?.open || !form) {
       setReview(null);
+      return;
+    }
+    const values = new FormData(form);
+    const option = (name, empty) => {
+      if (!values.get(name)) return empty;
+      return form.elements.namedItem(name)?.selectedOptions?.[0]?.textContent?.trim() || tr("Unavailable");
+    };
+    setReview({
+      ...Object.fromEntries(values),
+      ageLabel: option("age_group_code", "—"),
+      incomeLabel: option("income_band_code", tr("Not provided")),
+    });
   };
   useEffect(() => {
-    const form = section.current.closest("form");
-    const refresh = () => {
-      if (section.current?.open) update();
-    };
-    form.addEventListener("input", refresh);
-    form.addEventListener("change", refresh);
+    const form = section.current?.closest("form");
+    if (!form) return;
+    form.addEventListener("input", update);
+    form.addEventListener("change", update);
+    update();
     return () => {
-      form.removeEventListener("input", refresh);
-      form.removeEventListener("change", refresh);
+      form.removeEventListener("input", update);
+      form.removeEventListener("change", update);
     };
   }, []);
   const gender = genderChoices.find(([value]) => value === review?.gender);
   const attribution = applicationSources.find(([value]) => value === review?.source_kind);
+  const edit = (name) => {
+    const form = section.current.closest("form");
+    const field = name === "supporting_documents"
+      ? form.querySelector(".supporting-file-picker input[type='file']:not([hidden]):not(:disabled)")
+      : form.elements.namedItem(name);
+    const target = field?.focus ? field : Array.from(field || []).find(input => input.checked && !input.matches(":disabled"))
+      || Array.from(field || []).find(input => !input.matches(":disabled"));
+    if (target && !target.matches(":disabled")) {
+      section.current.open = false;
+      target.focus();
+    }
+  };
+  const editButton = (name, label) => (
+    <button className="text-button" type="button" aria-label={tr("Edit {{field}}", { field: tr(label) })} onClick={() => edit(name)}>
+      {tr("Edit")}
+    </button>
+  );
   return (
-    <details ref={section} className="application-summary" onToggle={update}>
-      <summary>{tr("Review your application")}</summary>
+    <details ref={section} className="application-summary" open={defaultOpen || undefined} onToggle={update}>
+      <summary><strong>{tr("Review your application")}</strong>{" "}
+        <span className="small muted">{tr("Check your details before submitting.")}</span>
+      </summary>
       {review && (
         <dl className="receipt">
           {participantFields.map(({ name, label }) => (
             <React.Fragment key={name}>
-              <dt>{tr(label)}</dt><dd>{review[name] || "—"}</dd>
+              <dt>{tr(label)}</dt><dd>{review[name] || "—"} {editButton(name, label)}</dd>
             </React.Fragment>
           ))}
-          <dt>{tr("Age group")}</dt><dd>{review.age_group_code || "—"}</dd>
-          <dt>{tr("Income group (optional)")}</dt><dd>{review.income_band_code || tr("Not provided")}</dd>
-          <dt>{tr("Gender")}</dt><dd>{gender ? tr(gender[1]) : "—"}</dd>
-          {(source || attribution) && <><dt>{tr("Source")}</dt><dd>{source || tr(attribution[1])}</dd></>}
+          <dt>{tr("Age group")}</dt><dd>{review.ageLabel} {editButton("age_group_code", "Age group")}</dd>
+          <dt>{tr("Income group (optional)")}</dt><dd>{review.incomeLabel} {editButton("income_band_code", "Income group")}</dd>
+          <dt>{tr("Gender")}</dt><dd>{gender ? tr(gender[1]) : "—"} {editButton("gender", "Gender")}</dd>
+          {(source || attribution) && <><dt>{tr("Source")}</dt><dd>{source || tr(attribution[1])} {!source && editButton("source_kind", "Source")}</dd></>}
           <dt>{tr("Supporting documents")}</dt>
           <dd>{runtime && files.length
             ? <PrivateDocuments runtime={runtime} files={files} thumbnailOnly />
-            : tr("No uploaded files")}</dd>
+            : tr("No uploaded files")}
+            {runtime && editButton("supporting_documents", "Supporting documents")}
+          </dd>
         </dl>
       )}
-      <button className="text-button" type="button" onClick={() => {
-        section.current.open = false;
-        section.current.closest("form").querySelector("input[name=first_name]")?.focus();
-      }}>
+      <button className="text-button" type="button" onClick={() => edit("first_name")}>
         {tr("Edit application details")}
       </button>
     </details>
