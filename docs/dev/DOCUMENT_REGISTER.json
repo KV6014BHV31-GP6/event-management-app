@@ -1,9 +1,9 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-01T15:50:55.324429+00:00",
-  "reason": "Record the Demo backend lifecycle, scoped receipts, isolated retake fixture and regression tests",
-  "document_count": 496,
+  "reviewed_at": "2026-12-01T16:44:40.904495+00:00",
+  "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries",
+  "document_count": 515,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
   "documents": [
     {
@@ -330,7 +330,7 @@
     {
       "document_id": "DOC-01",
       "path": "docs/dev/CURRENT.md",
-      "revision": 60,
+      "revision": 61,
       "owner": "Benjamin Dev workflow",
       "status": "working-baseline",
       "revision_history": [
@@ -716,6 +716,13 @@
           "size_bytes": 52005,
           "superseded_at": "2026-11-28T23:28:37.441529+00:00",
           "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        },
+        {
+          "revision": 60,
+          "sha256": "77e1c3e3db85e3b39e944e72164e8549435a9839888dc1758cedf4ddfcc5485c",
+          "size_bytes": 53636,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "import_lineage": {
@@ -728,8 +735,8 @@
         "USER-NATIVE-ACCEPTANCE-20261014",
         "USER-PR3-MERGE-20261014"
       ],
-      "sha256": "77e1c3e3db85e3b39e944e72164e8549435a9839888dc1758cedf4ddfcc5485c",
-      "size_bytes": 53636,
+      "sha256": "4454ac0d7fc932efaa284dc09ec5ddaed2a6dec11e069e4a2c46e3a82d6385a6",
+      "size_bytes": 55156,
       "upstream_revision_lineage": {
         "source_commit": "46e77c023d72426859e587aff7afa4db8b4c0027",
         "entry": {
@@ -1384,7 +1391,7 @@
     {
       "document_id": "DOC-19",
       "path": "docs/dev/SOURCE_REGISTER.json",
-      "revision": 17,
+      "revision": 18,
       "owner": "Benjamin Dev workflow",
       "status": "working-baseline",
       "revision_history": [
@@ -1476,6 +1483,13 @@
           "size_bytes": 15492,
           "superseded_at": "2026-11-15T03:33:43.047557+00:00",
           "reason": "Register the owner-authorized Railway staging source, scoped deployment adapters, runtime checks and tests; preserve product baseline"
+        },
+        {
+          "revision": 17,
+          "sha256": "99e9af6fefcf7b0244546efd3b59e1508c73e8664d56f80b9f060da8d209a469",
+          "size_bytes": 16542,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "import_lineage": {
@@ -1486,8 +1500,8 @@
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "99e9af6fefcf7b0244546efd3b59e1508c73e8664d56f80b9f060da8d209a469",
-      "size_bytes": 16542
+      "sha256": "81363d3593cb64e99c115d6635f7e6b822d794fa2d9069d09faa51745a2d875a",
+      "size_bytes": 17473
     },
     {
       "document_id": "PUB-DOC-SPLIT-008",
@@ -1746,7 +1760,7 @@
     {
       "document_id": "PUB-DOC-SPLIT-001",
       "path": "frontend/README.md",
-      "revision": 22,
+      "revision": 23,
       "owner": "Benjamin Dev workflow",
       "status": "working-baseline",
       "revision_history": [
@@ -1896,13 +1910,20 @@
           "size_bytes": 23991,
           "superseded_at": "2026-11-10T10:07:01.943892+00:00",
           "reason": "Record bounded Demo V2 form, accepted receipt Modal, private document UX and collapsed tools; retain local and phone gate boundaries"
+        },
+        {
+          "revision": 22,
+          "sha256": "412ce94b50a01bc643051360f1d740977d341a4d0e7acc7dccbf80890e76cebf",
+          "size_bytes": 25140,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "412ce94b50a01bc643051360f1d740977d341a4d0e7acc7dccbf80890e76cebf",
-      "size_bytes": 25140,
+      "sha256": "dd39025d929a1e2c1847f76c13c57ca73cf15ce2c583c1760f1b0865b65828de",
+      "size_bytes": 25671,
       "upstream_revision_lineage": {
         "source_commit": "46e77c023d72426859e587aff7afa4db8b4c0027",
         "entry": {
@@ -3419,7 +3440,7 @@
     {
       "document_id": "FE-LIVE-20261014-043",
       "path": "frontend/dev-server.mjs",
-      "revision": 7,
+      "revision": 8,
       "owner": "Benjamin frontend",
       "status": "working-baseline",
       "revision_history": [
@@ -3464,19 +3485,26 @@
           "size_bytes": 14185,
           "superseded_at": "2026-11-28T23:28:37.441529+00:00",
           "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        },
+        {
+          "revision": 7,
+          "sha256": "594441daa0e2f8c84dbbaf0ae91449669aee42a2110df32d6fcca94f45101ed6",
+          "size_bytes": 14543,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-FE-LIVE-20261014",
         "BACKEND-CODE-20261013"
       ],
-      "sha256": "594441daa0e2f8c84dbbaf0ae91449669aee42a2110df32d6fcca94f45101ed6",
-      "size_bytes": 14543
+      "sha256": "4ce2fb8622e9c066e2204a138a300f6d31266d3d7b8d28fb81021c75e2d4b793",
+      "size_bytes": 14835
     },
     {
       "document_id": "FE-LIVE-20261014-044",
       "path": "frontend/dev-server.test.mjs",
-      "revision": 7,
+      "revision": 8,
       "owner": "Benjamin frontend",
       "status": "working-baseline",
       "revision_history": [
@@ -3521,14 +3549,21 @@
           "size_bytes": 24811,
           "superseded_at": "2026-11-28T23:28:37.441529+00:00",
           "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        },
+        {
+          "revision": 7,
+          "sha256": "5acf977c3b68e2b3ec93a118df549ba6511aa75700a764f39de8c5a88c64e03b",
+          "size_bytes": 30281,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-FE-LIVE-20261014",
         "BACKEND-CODE-20261013"
       ],
-      "sha256": "5acf977c3b68e2b3ec93a118df549ba6511aa75700a764f39de8c5a88c64e03b",
-      "size_bytes": 30281
+      "sha256": "42db81ee1a8b7e44b67776afd749f6541c4fe7453c16c3692ad59dc04978103f",
+      "size_bytes": 32321
     },
     {
       "document_id": "FE-LIVE-20261014-045",
@@ -3728,7 +3763,7 @@
     {
       "document_id": "FE-LIVE-20261014-051",
       "path": "frontend/live/session.mjs",
-      "revision": 5,
+      "revision": 6,
       "owner": "Benjamin frontend",
       "status": "working-baseline",
       "revision_history": [
@@ -3759,14 +3794,21 @@
           "size_bytes": 4404,
           "superseded_at": "2026-10-27T02:46:10.262483+00:00",
           "reason": "Record authorized Austin-only Frontend integration, native successes and Backend blockers; retain UI_ONLY history and reviewed merged payload"
+        },
+        {
+          "revision": 5,
+          "sha256": "33d596b3eff9676f3db694c471e3185ff0322b2e150fe19603c677b2eb20880b",
+          "size_bytes": 7437,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-FE-LIVE-20261014",
         "BACKEND-CODE-20261013"
       ],
-      "sha256": "33d596b3eff9676f3db694c471e3185ff0322b2e150fe19603c677b2eb20880b",
-      "size_bytes": 7437
+      "sha256": "0d6d3b3b69520c9b44b98a27402b43d07e1d3d1f84f4cb686cbd22cd4b8d8c9a",
+      "size_bytes": 7735
     },
     {
       "document_id": "FE-LIVE-20261014-052",
@@ -5197,7 +5239,7 @@
     {
       "document_id": "ROSE-V2-90611dc6391e",
       "path": "frontend/rose-pulse-react/README.md",
-      "revision": 17,
+      "revision": 18,
       "owner": "NU ROSE PULSE V2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -5312,13 +5354,20 @@
           "size_bytes": 50266,
           "superseded_at": "2026-11-17T21:45:28.214042+00:00",
           "reason": "ROSE Challenge 5 public presentation, role workflows and verified source additions"
+        },
+        {
+          "revision": 17,
+          "sha256": "d1403c317d0c508b0a69fe5d25579cff9c743c793ef47875daeb76921aa46ffc",
+          "size_bytes": 51317,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PULSE-V2-20261102"
       ],
-      "sha256": "d1403c317d0c508b0a69fe5d25579cff9c743c793ef47875daeb76921aa46ffc",
-      "size_bytes": 51317
+      "sha256": "6c8130b810372a209092c3d0e9f09f016ba83967ca21564dfc379e0509cfa119",
+      "size_bytes": 53138
     },
     {
       "document_id": "ROSE-V2-2e86f1b3e705",
@@ -5399,7 +5448,7 @@
     {
       "document_id": "ROSE-V2-7bae697b5dd8",
       "path": "frontend/rose-pulse-react/src/App.jsx",
-      "revision": 14,
+      "revision": 15,
       "owner": "NU ROSE PULSE V2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -5493,18 +5542,25 @@
           "size_bytes": 94491,
           "superseded_at": "2026-11-28T23:28:37.441529+00:00",
           "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        },
+        {
+          "revision": 14,
+          "sha256": "896c98cf962d300a925da25b7feb575c72bfd1f1097ec48f490f281b6680d83f",
+          "size_bytes": 97025,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PULSE-V2-20261102"
       ],
-      "sha256": "896c98cf962d300a925da25b7feb575c72bfd1f1097ec48f490f281b6680d83f",
-      "size_bytes": 97025
+      "sha256": "9f02a580ffdc11afd9aa1c193645ef3799584ba246c1e394f87b1bef26d834b0",
+      "size_bytes": 98898
     },
     {
       "document_id": "ROSE-V2-9d5b331fb52d",
       "path": "frontend/rose-pulse-react/src/App.test.jsx",
-      "revision": 11,
+      "revision": 12,
       "owner": "NU ROSE PULSE V2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -5577,18 +5633,25 @@
           "size_bytes": 41725,
           "superseded_at": "2026-11-28T23:28:37.441529+00:00",
           "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        },
+        {
+          "revision": 11,
+          "sha256": "96257aea05cd515e1de858cee0f94ea0d61568be8b823e576353eccf3e5182cb",
+          "size_bytes": 43671,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PULSE-V2-20261102"
       ],
-      "sha256": "96257aea05cd515e1de858cee0f94ea0d61568be8b823e576353eccf3e5182cb",
-      "size_bytes": 43671
+      "sha256": "a501a0c66342ee3cf1b9a5d9d7e230c487c40ca70a80734b9352400505b97020",
+      "size_bytes": 52534
     },
     {
       "document_id": "ROSE-V2-180cd65ab8ee",
       "path": "frontend/rose-pulse-react/src/main.jsx",
-      "revision": 2,
+      "revision": 3,
       "owner": "NU ROSE PULSE V2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -5598,18 +5661,25 @@
           "size_bytes": 265,
           "superseded_at": "2026-11-01T22:32:46.225801+00:00",
           "reason": "Record Phase2 native acceptance, repaired findings, evaluation packages and exact source/evidence boundaries"
+        },
+        {
+          "revision": 2,
+          "sha256": "f1b8f311c5b1bad4871efdf16f5085f958cd6c038f50633ce2111c8ce1526dc1",
+          "size_bytes": 345,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PULSE-V2-20261102"
       ],
-      "sha256": "f1b8f311c5b1bad4871efdf16f5085f958cd6c038f50633ce2111c8ce1526dc1",
-      "size_bytes": 345
+      "sha256": "38be3adff363d91e77c8741a66d0c4a8b2deb2f57af26dff9646d8337f926eb2",
+      "size_bytes": 265
     },
     {
       "document_id": "ROSE-V2-f3d8228e1767",
       "path": "frontend/rose-pulse-react/src/service.js",
-      "revision": 5,
+      "revision": 6,
       "owner": "NU ROSE PULSE V2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -5640,18 +5710,25 @@
           "size_bytes": 15883,
           "superseded_at": "2026-11-28T23:28:37.441529+00:00",
           "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        },
+        {
+          "revision": 5,
+          "sha256": "deb402fc69b5e5e36c8f71c1f0279e48a976927d63b1b157a392dc832a19451e",
+          "size_bytes": 18656,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PULSE-V2-20261102"
       ],
-      "sha256": "deb402fc69b5e5e36c8f71c1f0279e48a976927d63b1b157a392dc832a19451e",
-      "size_bytes": 18656
+      "sha256": "a49b5b705745027d5efdbd1e10f170043050b936cc0092e3566302d8abbfe625",
+      "size_bytes": 23254
     },
     {
       "document_id": "ROSE-V2-8b91d6743535",
       "path": "frontend/rose-pulse-react/src/service.test.js",
-      "revision": 4,
+      "revision": 5,
       "owner": "NU ROSE PULSE V2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -5675,18 +5752,25 @@
           "size_bytes": 35749,
           "superseded_at": "2026-11-17T07:50:18.008318+00:00",
           "reason": "按 Owner 明示改 DOB 為必填 Age Group、保持 Income optional，保留歷史資料與 receipt 並加入受影響驗證"
+        },
+        {
+          "revision": 4,
+          "sha256": "91a5da70a02cfbf1e5c6c560922492df5cbb2c1b8159006b31916c1e0f3bd621",
+          "size_bytes": 35745,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PULSE-V2-20261102"
       ],
-      "sha256": "91a5da70a02cfbf1e5c6c560922492df5cbb2c1b8159006b31916c1e0f3bd621",
-      "size_bytes": 35745
+      "sha256": "2220afdd8543c8f5b363add9296beb5decdec1cc95f7289cb31d4f70327d187a",
+      "size_bytes": 41164
     },
     {
       "document_id": "ROSE-V2-592e6fa111ee",
       "path": "frontend/rose-pulse-react/src/styles.css",
-      "revision": 11,
+      "revision": 12,
       "owner": "NU ROSE PULSE V2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -5759,13 +5843,20 @@
           "size_bytes": 67320,
           "superseded_at": "2026-11-17T22:28:34.941036+00:00",
           "reason": "Correct the five independent Draft PR 72 review findings and record verification scope"
+        },
+        {
+          "revision": 11,
+          "sha256": "5e215e3b8e86931083c69c67d1caf253ab2f8b875ee4b01293ecc687e2f9d7f8",
+          "size_bytes": 67648,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PULSE-V2-20261102"
       ],
-      "sha256": "5e215e3b8e86931083c69c67d1caf253ab2f8b875ee4b01293ecc687e2f9d7f8",
-      "size_bytes": 67648
+      "sha256": "b5d4405d1a0a28a333afe0b3637f9d82aeccc274bafcbb44153b218fe7f11e96",
+      "size_bytes": 71268
     },
     {
       "document_id": "ROSE-V2-227b578be09b",
@@ -6765,7 +6856,7 @@
     {
       "document_id": "ROSE-P2-370e9c1895ba",
       "path": "frontend/rose-pulse-react/src/EventShare.jsx",
-      "revision": 4,
+      "revision": 5,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -6789,18 +6880,25 @@
           "size_bytes": 8467,
           "superseded_at": "2026-11-17T21:45:28.214042+00:00",
           "reason": "ROSE Challenge 5 public presentation, role workflows and verified source additions"
+        },
+        {
+          "revision": 4,
+          "sha256": "9b2c4836df6696ba26f3280446f0b9fb554af5fee83cadf20b7c5a4f8723d30d",
+          "size_bytes": 8981,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "9b2c4836df6696ba26f3280446f0b9fb554af5fee83cadf20b7c5a4f8723d30d",
-      "size_bytes": 8981
+      "sha256": "4633d190ccd06591be2b9479a7a95a9f5303f0a79fe11b218c40947addabfdb6",
+      "size_bytes": 8689
     },
     {
       "document_id": "ROSE-P2-8d511394a1a5",
       "path": "frontend/rose-pulse-react/src/EventShare.test.jsx",
-      "revision": 4,
+      "revision": 5,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -6824,18 +6922,25 @@
           "size_bytes": 8478,
           "superseded_at": "2026-11-17T21:45:28.214042+00:00",
           "reason": "ROSE Challenge 5 public presentation, role workflows and verified source additions"
+        },
+        {
+          "revision": 4,
+          "sha256": "cee81c365a040bc111c814954cf7c080e3b84bdce384cbbe197c2b411aaaf664",
+          "size_bytes": 8754,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "cee81c365a040bc111c814954cf7c080e3b84bdce384cbbe197c2b411aaaf664",
-      "size_bytes": 8754
+      "sha256": "aa962c58bb83e356b868243b6f6e3c79702942962b00bc2281183e78495ed9d0",
+      "size_bytes": 9423
     },
     {
       "document_id": "ROSE-P2-650d560abc95",
       "path": "frontend/rose-pulse-react/src/FilePicker.jsx",
-      "revision": 6,
+      "revision": 7,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -6873,18 +6978,25 @@
           "size_bytes": 13074,
           "superseded_at": "2026-11-28T23:28:37.441529+00:00",
           "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        },
+        {
+          "revision": 6,
+          "sha256": "e28756334455d814fb13e365a363a76e1d4b047f149233f321aea0f8bad690a6",
+          "size_bytes": 13555,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "e28756334455d814fb13e365a363a76e1d4b047f149233f321aea0f8bad690a6",
-      "size_bytes": 13555
+      "sha256": "c10a5a459d828a23c3db27219e2e703463d651dd6ee37e54e873c380442377ab",
+      "size_bytes": 26625
     },
     {
       "document_id": "ROSE-P2-78e229b4c24d",
       "path": "frontend/rose-pulse-react/src/FilePicker.test.jsx",
-      "revision": 4,
+      "revision": 5,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -6908,18 +7020,25 @@
           "size_bytes": 7844,
           "superseded_at": "2026-11-17T21:45:28.214042+00:00",
           "reason": "ROSE Challenge 5 public presentation, role workflows and verified source additions"
+        },
+        {
+          "revision": 4,
+          "sha256": "0052e7c38fb96616bed13bceb5d02224168acf069ba0e13cc63cdae06903a2ac",
+          "size_bytes": 7850,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "0052e7c38fb96616bed13bceb5d02224168acf069ba0e13cc63cdae06903a2ac",
-      "size_bytes": 7850
+      "sha256": "d282e99ce2541d89bac619ee5ebeaff5d4e1cc779331d8abf0d9f571ebec96bc",
+      "size_bytes": 22154
     },
     {
       "document_id": "ROSE-P2-28e512608732",
       "path": "frontend/rose-pulse-react/src/OrganizerWorkspace.jsx",
-      "revision": 3,
+      "revision": 4,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -6936,13 +7055,20 @@
           "size_bytes": 10331,
           "superseded_at": "2026-11-17T21:45:28.214042+00:00",
           "reason": "ROSE Challenge 5 public presentation, role workflows and verified source additions"
+        },
+        {
+          "revision": 3,
+          "sha256": "f34228a17913b01f73285867195dee3e54ac4d198a15b53cb39b25ff881a225a",
+          "size_bytes": 10340,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "f34228a17913b01f73285867195dee3e54ac4d198a15b53cb39b25ff881a225a",
-      "size_bytes": 10340
+      "sha256": "7b3e76c91bdc12058a319c7c1d8177914190858bb486d8fd1b79636b3b5eba5b",
+      "size_bytes": 13001
     },
     {
       "document_id": "ROSE-P2-3f53d6ed49f4",
@@ -6960,7 +7086,7 @@
     {
       "document_id": "ROSE-P2-7132da30064e",
       "path": "frontend/rose-pulse-react/src/i18n/en.json",
-      "revision": 20,
+      "revision": 21,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7096,18 +7222,25 @@
           "size_bytes": 88769,
           "superseded_at": "2026-11-28T23:28:37.441529+00:00",
           "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        },
+        {
+          "revision": 20,
+          "sha256": "65222b34702ff1b8798f2a990c94cb9966183a353e55869336f02fa76ef6b5df",
+          "size_bytes": 90207,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "65222b34702ff1b8798f2a990c94cb9966183a353e55869336f02fa76ef6b5df",
-      "size_bytes": 90207
+      "sha256": "7f76ddc04db28b97d96e53609b0f7be161418fd3e85c4cd25ca2ff57a00fe471",
+      "size_bytes": 112827
     },
     {
       "document_id": "ROSE-P2-79c57f8a6fe4",
       "path": "frontend/rose-pulse-react/src/i18n/i18n.test.jsx",
-      "revision": 4,
+      "revision": 5,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7131,31 +7264,46 @@
           "size_bytes": 4777,
           "superseded_at": "2026-11-10T10:07:01.943892+00:00",
           "reason": "Record bounded Demo V2 form, accepted receipt Modal, private document UX and collapsed tools; retain local and phone gate boundaries"
+        },
+        {
+          "revision": 4,
+          "sha256": "c0310527e59b8a3f1c2c5f06388fc1cdf24792da343e9ae015cd611f291d3614",
+          "size_bytes": 4848,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "c0310527e59b8a3f1c2c5f06388fc1cdf24792da343e9ae015cd611f291d3614",
-      "size_bytes": 4848
+      "sha256": "f35bc07107740c4d3cc062355242041759c537bf3e98fc1ad6dce8da7cc7e6d9",
+      "size_bytes": 5590
     },
     {
       "document_id": "ROSE-P2-0b9828150d85",
       "path": "frontend/rose-pulse-react/src/i18n/index.js",
-      "revision": 1,
+      "revision": 2,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
-      "revision_history": [],
+      "revision_history": [
+        {
+          "revision": 1,
+          "sha256": "17e0b110c28f4a3a74890d8017c56c91e8c63e31d1a5a8387b507146367db814",
+          "size_bytes": 2591,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
+        }
+      ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "17e0b110c28f4a3a74890d8017c56c91e8c63e31d1a5a8387b507146367db814",
-      "size_bytes": 2591
+      "sha256": "5369bd64e081de0548eb6b4360fcf2f557c553331ba4c23f4690a63a0b16553e",
+      "size_bytes": 3376
     },
     {
       "document_id": "ROSE-P2-c434e275cd26",
       "path": "frontend/rose-pulse-react/src/i18n/ms.json",
-      "revision": 20,
+      "revision": 21,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7291,13 +7439,20 @@
           "size_bytes": 91857,
           "superseded_at": "2026-11-28T23:28:37.441529+00:00",
           "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        },
+        {
+          "revision": 20,
+          "sha256": "abcf3a62b96aac3f637a65fc83f5d1961df99001bf9a257831ade612738defbb",
+          "size_bytes": 93357,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "abcf3a62b96aac3f637a65fc83f5d1961df99001bf9a257831ade612738defbb",
-      "size_bytes": 93357
+      "sha256": "d315ca7fbabfac303de9587f7acba2316e911f7c602cf8c57e3e81a77ad3002d",
+      "size_bytes": 117733
     },
     {
       "document_id": "ROSE-P2-cc4c1302c538",
@@ -7344,7 +7499,7 @@
     {
       "document_id": "ROSE-P2-4d5ba300321d",
       "path": "frontend/rose-pulse-react/src/offline/OfflineWorkspace.jsx",
-      "revision": 8,
+      "revision": 9,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7396,18 +7551,25 @@
           "size_bytes": 28818,
           "superseded_at": "2026-11-28T23:28:37.441529+00:00",
           "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        },
+        {
+          "revision": 8,
+          "sha256": "222e4a0ca3caf2448f62441833f246d26f3fa0844aefafae37c32b70fe2b1548",
+          "size_bytes": 31103,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "222e4a0ca3caf2448f62441833f246d26f3fa0844aefafae37c32b70fe2b1548",
-      "size_bytes": 31103
+      "sha256": "316b7923b5ce1d61aea68b35f927ee4febefd319ea23f8b7984e38e21b632bb3",
+      "size_bytes": 40208
     },
     {
       "document_id": "ROSE-P2-a74207d91712",
       "path": "frontend/rose-pulse-react/src/offline/OfflineWorkspace.test.jsx",
-      "revision": 6,
+      "revision": 7,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7445,13 +7607,20 @@
           "size_bytes": 10160,
           "superseded_at": "2026-11-28T23:28:37.441529+00:00",
           "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        },
+        {
+          "revision": 6,
+          "sha256": "79b29d64f7896126ac1e9f88b464010a5e9d55f61af0fd11593c3eb647b99708",
+          "size_bytes": 10295,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "79b29d64f7896126ac1e9f88b464010a5e9d55f61af0fd11593c3eb647b99708",
-      "size_bytes": 10295
+      "sha256": "ccb92ce915cb70b826c4902586e6427427a0444558aefadac17fe5d02b5e4ee8",
+      "size_bytes": 18415
     },
     {
       "document_id": "ROSE-P2-7d0ca7caa536",
@@ -7490,7 +7659,7 @@
     {
       "document_id": "ROSE-P2-86fc1a8cec1e",
       "path": "frontend/rose-pulse-react/src/offline/queue.js",
-      "revision": 4,
+      "revision": 5,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7514,18 +7683,25 @@
           "size_bytes": 17325,
           "superseded_at": "2026-11-28T23:28:37.441529+00:00",
           "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        },
+        {
+          "revision": 4,
+          "sha256": "2d36463c9e8dd1e48f8f467d7e54da2ed41f3757a358624172745d44e094125b",
+          "size_bytes": 23648,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "2d36463c9e8dd1e48f8f467d7e54da2ed41f3757a358624172745d44e094125b",
-      "size_bytes": 23648
+      "sha256": "537b8df27604d76f5ceaf42ba30443e6799ecf9097c014f681f7f2be788a502f",
+      "size_bytes": 25369
     },
     {
       "document_id": "ROSE-P2-94b0d36b0565",
       "path": "frontend/rose-pulse-react/src/offline/queue.test.js",
-      "revision": 2,
+      "revision": 3,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7535,18 +7711,25 @@
           "size_bytes": 7625,
           "superseded_at": "2026-11-17T07:50:18.008318+00:00",
           "reason": "按 Owner 明示改 DOB 為必填 Age Group、保持 Income optional，保留歷史資料與 receipt 並加入受影響驗證"
+        },
+        {
+          "revision": 2,
+          "sha256": "0821bed0f5df9a7bb2526128743700fb49e8f04132ff88d5c8d2cfe4028e05c6",
+          "size_bytes": 7621,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "0821bed0f5df9a7bb2526128743700fb49e8f04132ff88d5c8d2cfe4028e05c6",
-      "size_bytes": 7621
+      "sha256": "cbdd8f8659d27867b048db30cb6845dc4223b9e820ab421e3a4e0f69cc5e40fd",
+      "size_bytes": 8808
     },
     {
       "document_id": "ROSE-P2-b7b597a64062",
       "path": "frontend/rose-pulse-react/src/offline/sync.js",
-      "revision": 2,
+      "revision": 3,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7556,13 +7739,20 @@
           "size_bytes": 3464,
           "superseded_at": "2026-11-28T23:28:37.441529+00:00",
           "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        },
+        {
+          "revision": 2,
+          "sha256": "2d3ce5d353ca1cc73161c0cd220b2d85bd4855073a70511afe21292f658dc171",
+          "size_bytes": 5414,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "2d3ce5d353ca1cc73161c0cd220b2d85bd4855073a70511afe21292f658dc171",
-      "size_bytes": 5414
+      "sha256": "0f29922a3fc8a0948355919d26159543dcfd4b0ec8785ce73e844ecfa7844244",
+      "size_bytes": 5592
     },
     {
       "document_id": "ROSE-P2-7797bb26b032",
@@ -7580,7 +7770,7 @@
     {
       "document_id": "ROSE-P2-43290066b2df",
       "path": "frontend/rose-pulse-react/src/phase2-api.js",
-      "revision": 5,
+      "revision": 6,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7611,18 +7801,25 @@
           "size_bytes": 18983,
           "superseded_at": "2026-11-28T23:28:37.441529+00:00",
           "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        },
+        {
+          "revision": 5,
+          "sha256": "4b76c37a3f03eb45b5bc0bbc1db6f2c2bfc2364f7a347abcc9c2aad3e016fd18",
+          "size_bytes": 20497,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "4b76c37a3f03eb45b5bc0bbc1db6f2c2bfc2364f7a347abcc9c2aad3e016fd18",
-      "size_bytes": 20497
+      "sha256": "6fd4410cbdc413bbcf7161e12b581ebd46fe72168fbc56006bcf4a64fca221ff",
+      "size_bytes": 24659
     },
     {
       "document_id": "ROSE-P2-b56089bda207",
       "path": "frontend/rose-pulse-react/src/phase2-api.test.js",
-      "revision": 2,
+      "revision": 3,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7632,52 +7829,83 @@
           "size_bytes": 5559,
           "superseded_at": "2026-11-17T07:50:18.008318+00:00",
           "reason": "按 Owner 明示改 DOB 為必填 Age Group、保持 Income optional，保留歷史資料與 receipt 並加入受影響驗證"
+        },
+        {
+          "revision": 2,
+          "sha256": "d137b962af22c696654704313f4346d31694332aa4599a0150f82d51241f6030",
+          "size_bytes": 5555,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "d137b962af22c696654704313f4346d31694332aa4599a0150f82d51241f6030",
-      "size_bytes": 5555
+      "sha256": "e9db956bb92076c1241fe2243b5748d85a95cd4ac379fd6f8e755860634e60e7",
+      "size_bytes": 11508
     },
     {
       "document_id": "ROSE-P2-fb47741f4205",
       "path": "frontend/rose-pulse-react/src/pwa/register.js",
-      "revision": 1,
+      "revision": 2,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
-      "revision_history": [],
+      "revision_history": [
+        {
+          "revision": 1,
+          "sha256": "46e5fd12d62b27b0b98a10e43392a02e0a24910503de35fe25400ed344f10563",
+          "size_bytes": 549,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
+        }
+      ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "46e5fd12d62b27b0b98a10e43392a02e0a24910503de35fe25400ed344f10563",
-      "size_bytes": 549
+      "sha256": "59d1c9f7589507738984bc589302bbe885f5c67d5525cbcac0a746ea795e1688",
+      "size_bytes": 3278
     },
     {
       "document_id": "ROSE-P2-0dd0b00d4982",
       "path": "frontend/rose-pulse-react/src/pwa/sw-template.js",
-      "revision": 1,
+      "revision": 2,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
-      "revision_history": [],
+      "revision_history": [
+        {
+          "revision": 1,
+          "sha256": "943512a9d46ca84b495452025ab7e6a0b21e04b165b79e8fae7f5b6d8650009a",
+          "size_bytes": 1794,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
+        }
+      ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "943512a9d46ca84b495452025ab7e6a0b21e04b165b79e8fae7f5b6d8650009a",
-      "size_bytes": 1794
+      "sha256": "e4b9c40251eaf5228e0f6ff65777a9179453ca5375579b3ea54c3d2a318ca17a",
+      "size_bytes": 3235
     },
     {
       "document_id": "ROSE-P2-f008b7cca8d5",
       "path": "frontend/rose-pulse-react/src/pwa/worker.test.js",
-      "revision": 1,
+      "revision": 2,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
-      "revision_history": [],
+      "revision_history": [
+        {
+          "revision": 1,
+          "sha256": "b15affb88b9dddd85be3ef5c2e636ff852c690087297a1467fedb9f3df103b90",
+          "size_bytes": 3801,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
+        }
+      ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "b15affb88b9dddd85be3ef5c2e636ff852c690087297a1467fedb9f3df103b90",
-      "size_bytes": 3801
+      "sha256": "18a81c726e23f6bc912cdd09a2c4306bf1e31ec4abd30488cfda5ed06beacc14",
+      "size_bytes": 10548
     },
     {
       "document_id": "ROSE-P2-0a434015aad3",
@@ -8411,7 +8639,7 @@
     {
       "document_id": "DEMO-DOC-221BA25A62E6FB8E",
       "path": "frontend/rose-pulse-react/src/AttendanceWorkspace.jsx",
-      "revision": 3,
+      "revision": 4,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -8428,18 +8656,25 @@
           "size_bytes": 4502,
           "superseded_at": "2026-11-17T21:45:28.214042+00:00",
           "reason": "ROSE Challenge 5 public presentation, role workflows and verified source additions"
+        },
+        {
+          "revision": 3,
+          "sha256": "db849ef6542728ec3e8feb694884e749780e681ca0698d3b9967dbc40dc57306",
+          "size_bytes": 5901,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "db849ef6542728ec3e8feb694884e749780e681ca0698d3b9967dbc40dc57306",
-      "size_bytes": 5901
+      "sha256": "1e5ba1f753c3ce2bb26f558e23725e0edc8ac87ed2042704757379125a10834e",
+      "size_bytes": 9637
     },
     {
       "document_id": "DEMO-DOC-702C37C02953C5D5",
       "path": "frontend/rose-pulse-react/src/AttendanceWorkspace.test.jsx",
-      "revision": 2,
+      "revision": 3,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -8449,18 +8684,25 @@
           "size_bytes": 1670,
           "superseded_at": "2026-11-17T21:45:28.214042+00:00",
           "reason": "ROSE Challenge 5 public presentation, role workflows and verified source additions"
+        },
+        {
+          "revision": 2,
+          "sha256": "2d1339bac256c5b25a311339ba4145966ff4ddb31d128825b25ac3d65d48c3f1",
+          "size_bytes": 1776,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "2d1339bac256c5b25a311339ba4145966ff4ddb31d128825b25ac3d65d48c3f1",
-      "size_bytes": 1776
+      "sha256": "3dfe290a63f7d0a1df0a67f15cf0b813e7bf28294114b6044998b908d3f1a7f3",
+      "size_bytes": 5906
     },
     {
       "document_id": "DEMO-DOC-E44721AB8360969D",
       "path": "frontend/rose-pulse-react/src/DemoControls.jsx",
-      "revision": 5,
+      "revision": 6,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -8491,18 +8733,25 @@
           "size_bytes": 3296,
           "superseded_at": "2026-11-28T23:28:37.441529+00:00",
           "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        },
+        {
+          "revision": 5,
+          "sha256": "d2e6ce270a827d4e0847e917d2e808cd80e9f9786ca23fd4d71769ebcaad8ee6",
+          "size_bytes": 3305,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "d2e6ce270a827d4e0847e917d2e808cd80e9f9786ca23fd4d71769ebcaad8ee6",
-      "size_bytes": 3305
+      "sha256": "8aaea4d07cf055f7f1e1f0f376c8b896f158b85d9384f73012633919da0ab697",
+      "size_bytes": 4711
     },
     {
       "document_id": "DEMO-DOC-8E02567F21C1D730",
       "path": "frontend/rose-pulse-react/src/JourneyWorkspace.jsx",
-      "revision": 16,
+      "revision": 17,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -8610,18 +8859,25 @@
           "size_bytes": 56816,
           "superseded_at": "2026-11-28T23:28:37.441529+00:00",
           "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        },
+        {
+          "revision": 16,
+          "sha256": "4e21347da3f567fd3c5f5bc8f53ded132cf8fdabe09ff9b81ea7d46410410afb",
+          "size_bytes": 57763,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "4e21347da3f567fd3c5f5bc8f53ded132cf8fdabe09ff9b81ea7d46410410afb",
-      "size_bytes": 57763
+      "sha256": "4e9f61a1c868453f2a8effb38fc99cb36bd7a9e4098f70c259f7fd3d62884837",
+      "size_bytes": 82826
     },
     {
       "document_id": "DEMO-DOC-8067F1FBADF70CC3",
       "path": "frontend/rose-pulse-react/src/JourneyWorkspace.test.jsx",
-      "revision": 12,
+      "revision": 13,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -8701,18 +8957,25 @@
           "size_bytes": 49251,
           "superseded_at": "2026-11-28T23:28:37.441529+00:00",
           "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        },
+        {
+          "revision": 12,
+          "sha256": "a3dc7756c433565c113db06fefde815d33b2fc1e0f57e06f89dbe4ecbc118ac5",
+          "size_bytes": 50313,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "a3dc7756c433565c113db06fefde815d33b2fc1e0f57e06f89dbe4ecbc118ac5",
-      "size_bytes": 50313
+      "sha256": "0d8eaaba6674bb61827b0565faf4cd23adafe9760c4908cbc8531a1e8884ad0e",
+      "size_bytes": 50421
     },
     {
       "document_id": "DEMO-DOC-0BE31B8D84278C30",
       "path": "frontend/rose-pulse-react/src/PrivateDocuments.jsx",
-      "revision": 3,
+      "revision": 4,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -8729,18 +8992,25 @@
           "size_bytes": 7374,
           "superseded_at": "2026-11-17T21:45:28.214042+00:00",
           "reason": "ROSE Challenge 5 public presentation, role workflows and verified source additions"
+        },
+        {
+          "revision": 3,
+          "sha256": "378101b8026b0c77a2f8a6069cf987da375a0f31c03337736e3e87b40647e719",
+          "size_bytes": 7557,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "378101b8026b0c77a2f8a6069cf987da375a0f31c03337736e3e87b40647e719",
-      "size_bytes": 7557
+      "sha256": "fa222a10c161bf630773d37cfef5c01a08d498a5d75db05aa874234bfca46dcb",
+      "size_bytes": 9807
     },
     {
       "document_id": "DEMO-DOC-84C1EC662C97296B",
       "path": "frontend/rose-pulse-react/src/PrivateDocuments.test.jsx",
-      "revision": 2,
+      "revision": 3,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -8750,18 +9020,25 @@
           "size_bytes": 4154,
           "superseded_at": "2026-11-14T17:01:07.198594+00:00",
           "reason": "Integrate nine retained synthetic Demo V2 commits with the verified dev_demo baseline, bounded CI branch trigger and generated fictional PDF; preserve original acceptance limits"
+        },
+        {
+          "revision": 2,
+          "sha256": "8c0f2a606173bd4ea8ddc665aac7fecd65fa34e175ec093369d7219127f560ef",
+          "size_bytes": 6747,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "8c0f2a606173bd4ea8ddc665aac7fecd65fa34e175ec093369d7219127f560ef",
-      "size_bytes": 6747
+      "sha256": "36995cfeac5d8af10b7f82ff63c386ce4903db2b53724249d440faac4af35716",
+      "size_bytes": 10283
     },
     {
       "document_id": "DEMO-DOC-278A3947E34F49D9",
       "path": "frontend/rose-pulse-react/src/demo-transport.js",
-      "revision": 2,
+      "revision": 3,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -8771,18 +9048,25 @@
           "size_bytes": 2174,
           "superseded_at": "2026-11-17T21:45:28.214042+00:00",
           "reason": "ROSE Challenge 5 public presentation, role workflows and verified source additions"
+        },
+        {
+          "revision": 2,
+          "sha256": "4fd9a83f513b9e826e53745f5ae8dfec34a50fce3e885e739dccf05c6b3805bc",
+          "size_bytes": 2436,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "4fd9a83f513b9e826e53745f5ae8dfec34a50fce3e885e739dccf05c6b3805bc",
-      "size_bytes": 2436
+      "sha256": "67c6fa0eb94b7fe39017fa21cab23fe5677a4dbbffb0d7be623c7b06db76bc5f",
+      "size_bytes": 2589
     },
     {
       "document_id": "DEMO-DOC-3AC9B6710CDD8A4A",
       "path": "frontend/rose-pulse-react/src/demo-transport.test.js",
-      "revision": 2,
+      "revision": 3,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -8792,18 +9076,25 @@
           "size_bytes": 1081,
           "superseded_at": "2026-11-17T21:45:28.214042+00:00",
           "reason": "ROSE Challenge 5 public presentation, role workflows and verified source additions"
+        },
+        {
+          "revision": 2,
+          "sha256": "83e712ece2e9f0e3829554e1da7ba1c445ad8b0f838b214630f2c5755bb8b3e5",
+          "size_bytes": 1707,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "83e712ece2e9f0e3829554e1da7ba1c445ad8b0f838b214630f2c5755bb8b3e5",
-      "size_bytes": 1707
+      "sha256": "2e32363dc28202729a4a72e56ba2c4e7fa4310997fcbd282655f1db6aaca8be6",
+      "size_bytes": 2617
     },
     {
       "document_id": "DEMO-DOC-5A349A419E6B6AE9",
       "path": "frontend/rose-pulse-react/src/flyer.js",
-      "revision": 2,
+      "revision": 3,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -8813,13 +9104,20 @@
           "size_bytes": 2350,
           "superseded_at": "2026-11-17T21:45:28.214042+00:00",
           "reason": "ROSE Challenge 5 public presentation, role workflows and verified source additions"
+        },
+        {
+          "revision": 2,
+          "sha256": "c86225cba2247442846b7ff8d45def0121ce04a6977680475cf8a3c68593d146",
+          "size_bytes": 3282,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "c86225cba2247442846b7ff8d45def0121ce04a6977680475cf8a3c68593d146",
-      "size_bytes": 3282
+      "sha256": "017f3d393616b5556501ad48452733811a70e043bc34b735019c07b8c3c300e8",
+      "size_bytes": 3029
     },
     {
       "document_id": "DEMO-DOC-D40313D98FE269E8",
@@ -8845,7 +9143,7 @@
     {
       "document_id": "DEMO-DOC-5A1D8022DD23E165",
       "path": "frontend/rose-pulse-react/src/journey-api.js",
-      "revision": 5,
+      "revision": 6,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -8876,13 +9174,20 @@
           "size_bytes": 6701,
           "superseded_at": "2026-11-17T22:58:28.830199+00:00",
           "reason": "Correct guest offer receipt recovery following S1 independent review"
+        },
+        {
+          "revision": 5,
+          "sha256": "0ab52de1c41f6d9d452049197c017ea5bc98e1c85a7d44f12c59bfc2d5f6df8c",
+          "size_bytes": 8808,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "0ab52de1c41f6d9d452049197c017ea5bc98e1c85a7d44f12c59bfc2d5f6df8c",
-      "size_bytes": 8808
+      "sha256": "b987d3c00f8335531e4da854464cf8083c83ff0cd9f5a73fa54927af9bc028e3",
+      "size_bytes": 13334
     },
     {
       "document_id": "DEMO-DOC-055E7FEBAF328681",
@@ -8915,7 +9220,7 @@
     {
       "document_id": "DEMO-DOC-AA71BA408012FF59",
       "path": "frontend/rose-pulse-react/src/offline/attendance.js",
-      "revision": 2,
+      "revision": 3,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -8925,18 +9230,25 @@
           "size_bytes": 5696,
           "superseded_at": "2026-11-03T06:57:18.799558+00:00",
           "reason": "R3 整合已保留 FE/BE 反例修正及 CI inventory 修正；未宣稱獨立驗收通過"
+        },
+        {
+          "revision": 2,
+          "sha256": "1c4c63b674f6f0c6cac8e186ac7fcd4984f516f703bba25926a8aba66e0746da",
+          "size_bytes": 10725,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "1c4c63b674f6f0c6cac8e186ac7fcd4984f516f703bba25926a8aba66e0746da",
-      "size_bytes": 10725
+      "sha256": "47ab407322e638ee5b15318877dcc1a6f5e08acfb6cde65ef84457cf64277ab0",
+      "size_bytes": 12910
     },
     {
       "document_id": "DEMO-DOC-C206A22E500FABFC",
       "path": "frontend/rose-pulse-react/src/offline/attendance.test.js",
-      "revision": 2,
+      "revision": 3,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -8946,13 +9258,20 @@
           "size_bytes": 3524,
           "superseded_at": "2026-11-03T06:57:18.799558+00:00",
           "reason": "R3 整合已保留 FE/BE 反例修正及 CI inventory 修正；未宣稱獨立驗收通過"
+        },
+        {
+          "revision": 2,
+          "sha256": "55504c67aacb072d575a33a5c658aa40fa116cda31fbb3176bb8c985e995da26",
+          "size_bytes": 4026,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "55504c67aacb072d575a33a5c658aa40fa116cda31fbb3176bb8c985e995da26",
-      "size_bytes": 4026
+      "sha256": "da3453198bd899d1ce297291ac47e570804c42e19c22a786ded5651748ffd1d9",
+      "size_bytes": 8102
     },
     {
       "document_id": "DEMO-DOC-79FF43A5AC4D0B9B",
@@ -9047,7 +9366,7 @@
     {
       "document_id": "DEMO-DOC-776BA0D7E15572BF",
       "path": "frontend/rose-pulse-react/src/recovery-review.test.jsx",
-      "revision": 2,
+      "revision": 3,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -9057,13 +9376,20 @@
           "size_bytes": 9008,
           "superseded_at": "2026-11-03T13:16:58.174118+00:00",
           "reason": "R3 整合已交權身份隔離、Leader 統計、native fixture及synthetic CI；收斂 review test 查詢，保留40AC及原失敗，記錄 Owner 英文女聲樣本認可"
+        },
+        {
+          "revision": 2,
+          "sha256": "a6e20d34f797779e500c27071071fa904b6ea951d22ca68acda22c7fc2161bf7",
+          "size_bytes": 9402,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "a6e20d34f797779e500c27071071fa904b6ea951d22ca68acda22c7fc2161bf7",
-      "size_bytes": 9402
+      "sha256": "0e891f92c3cc0e7143fc9118104529c3413d73e1a874748ad1ec2b4582fa11b3",
+      "size_bytes": 9587
     },
     {
       "document_id": "DEMO-DOC-8CD5CC5E5514D94C",
@@ -9235,7 +9561,7 @@
     {
       "document_id": "DEMO-DOC-F7809B7EA426E0A6",
       "path": "frontend/rose-pulse-react/src/AccountWorkspace.jsx",
-      "revision": 2,
+      "revision": 3,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -9245,13 +9571,20 @@
           "size_bytes": 18179,
           "superseded_at": "2026-11-03T09:45:18.567483+00:00",
           "reason": "R3 整合已交權帳戶原請求及 receipt 修復、必要 CI Browser E2E，核對來源與 Gate 邊界，Owner 改用英文女聲"
+        },
+        {
+          "revision": 2,
+          "sha256": "de22d9dbbac5fb4b82ef8d34f44cdfee65ec3abd5819ff5f732be3de6641b911",
+          "size_bytes": 23375,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "de22d9dbbac5fb4b82ef8d34f44cdfee65ec3abd5819ff5f732be3de6641b911",
-      "size_bytes": 23375
+      "sha256": "fee3d3d3f65d45570ec7bc1f45122baa5cd691bc73270a32068a63e21bcefd53",
+      "size_bytes": 23530
     },
     {
       "document_id": "DEMO-DOC-A52F37B73B48C016",
@@ -9284,7 +9617,7 @@
     {
       "document_id": "DEMO-DOC-082FDD7FFB632761",
       "path": "frontend/rose-pulse-react/src/account-api.js",
-      "revision": 2,
+      "revision": 3,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -9294,18 +9627,25 @@
           "size_bytes": 16559,
           "superseded_at": "2026-11-03T09:45:18.567483+00:00",
           "reason": "R3 整合已交權帳戶原請求及 receipt 修復、必要 CI Browser E2E，核對來源與 Gate 邊界，Owner 改用英文女聲"
+        },
+        {
+          "revision": 2,
+          "sha256": "d7096f9f9383bca7843d1ab24d5c33406d0af81db7177ff1fba9124662b6140c",
+          "size_bytes": 27093,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "d7096f9f9383bca7843d1ab24d5c33406d0af81db7177ff1fba9124662b6140c",
-      "size_bytes": 27093
+      "sha256": "35791f393ea12070da168dc751fe635ca2ec3f91e973c8db3ba0ccdea71a242c",
+      "size_bytes": 27410
     },
     {
       "document_id": "DEMO-DOC-7FCF7B536245916C",
       "path": "frontend/rose-pulse-react/src/account-api.test.js",
-      "revision": 2,
+      "revision": 3,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -9315,13 +9655,20 @@
           "size_bytes": 16371,
           "superseded_at": "2026-11-03T09:45:18.567483+00:00",
           "reason": "R3 整合已交權帳戶原請求及 receipt 修復、必要 CI Browser E2E，核對來源與 Gate 邊界，Owner 改用英文女聲"
+        },
+        {
+          "revision": 2,
+          "sha256": "d2ac962434b7fc447d189813d4d19db48dbe36a3b27f09620414741210509599",
+          "size_bytes": 40077,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "d2ac962434b7fc447d189813d4d19db48dbe36a3b27f09620414741210509599",
-      "size_bytes": 40077
+      "sha256": "a9f6122bff8c3ee4c5437bd976ff7718124b0b236e1270476b39bb67e8d5fda9",
+      "size_bytes": 40832
     },
     {
       "document_id": "DEMO-DOC-A246709597685A64",
@@ -9361,7 +9708,7 @@
     {
       "document_id": "DEMO-DOC-580A20D516BCA136",
       "path": "scripts/demo_browser_e2e.cjs",
-      "revision": 5,
+      "revision": 6,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -9392,13 +9739,20 @@
           "size_bytes": 21294,
           "superseded_at": "2026-11-17T07:50:18.008318+00:00",
           "reason": "按 Owner 明示改 DOB 為必填 Age Group、保持 Income optional，保留歷史資料與 receipt 並加入受影響驗證"
+        },
+        {
+          "revision": 5,
+          "sha256": "4aa2e51351511b49552e98e20b6e0b5aa8b6eca682da81cdbe494adbbaa66463",
+          "size_bytes": 21316,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "4aa2e51351511b49552e98e20b6e0b5aa8b6eca682da81cdbe494adbbaa66463",
-      "size_bytes": 21316
+      "sha256": "cd629088e2bee9fceb39f164edc4901ff72a5947a0b9b8a53252ea09afb70cd2",
+      "size_bytes": 22774
     },
     {
       "document_id": "DEMO-DOC-E37020DE44D2D004",
@@ -9863,7 +10217,7 @@
     {
       "document_id": "FE-DEMO-V2-APPLICATION-FIELDS",
       "path": "frontend/rose-pulse-react/src/ApplicationFields.jsx",
-      "revision": 4,
+      "revision": 5,
       "owner": "Benjamin Developer",
       "status": "working-baseline",
       "revision_history": [
@@ -9887,18 +10241,25 @@
           "size_bytes": 6694,
           "superseded_at": "2026-11-17T21:45:28.214042+00:00",
           "reason": "ROSE Challenge 5 public presentation, role workflows and verified source additions"
+        },
+        {
+          "revision": 4,
+          "sha256": "24c0256dd1f28886938bd88467a9961bd3c40cd85f9d07adcd778741fa983a42",
+          "size_bytes": 6703,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "24c0256dd1f28886938bd88467a9961bd3c40cd85f9d07adcd778741fa983a42",
-      "size_bytes": 6703
+      "sha256": "21f8be04cf23e3c6ed972da744299fc5a9db1f8b9f7fb7c1ca8324a3a72793c5",
+      "size_bytes": 8939
     },
     {
       "document_id": "FE-DEMO-V2-APPLICATION-SUCCESS",
       "path": "frontend/rose-pulse-react/src/ApplicationSuccess.jsx",
-      "revision": 3,
+      "revision": 4,
       "owner": "Benjamin Developer",
       "status": "working-baseline",
       "revision_history": [
@@ -9915,13 +10276,20 @@
           "size_bytes": 3120,
           "superseded_at": "2026-11-17T21:45:28.214042+00:00",
           "reason": "ROSE Challenge 5 public presentation, role workflows and verified source additions"
+        },
+        {
+          "revision": 3,
+          "sha256": "c33f4f8e4acbc50da922ad7c4905e64e97e5a2276dc69f3617c66cc0f81bf426",
+          "size_bytes": 3217,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "c33f4f8e4acbc50da922ad7c4905e64e97e5a2276dc69f3617c66cc0f81bf426",
-      "size_bytes": 3217
+      "sha256": "c4bf5e9f905752aab6f307c47949b5c877586f33f3c11499db61740a5795ea96",
+      "size_bytes": 5306
     },
     {
       "document_id": "FE-DEMO-V2-CONTROLS-TEST",
@@ -9968,7 +10336,7 @@
     {
       "document_id": "FE-DEMO-V2-APPLICATION-SUCCESS-TEST-20261115",
       "path": "frontend/rose-pulse-react/src/ApplicationSuccess.test.jsx",
-      "revision": 2,
+      "revision": 3,
       "owner": "Benjamin Developer",
       "status": "working-baseline",
       "revision_history": [
@@ -9978,13 +10346,20 @@
           "size_bytes": 2164,
           "superseded_at": "2026-11-17T21:45:28.214042+00:00",
           "reason": "ROSE Challenge 5 public presentation, role workflows and verified source additions"
+        },
+        {
+          "revision": 2,
+          "sha256": "1214965b3932f42f1171662a40b446f3faa26fb53536c23fb5982f8873105d3a",
+          "size_bytes": 1921,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "1214965b3932f42f1171662a40b446f3faa26fb53536c23fb5982f8873105d3a",
-      "size_bytes": 1921
+      "sha256": "ac6970ecf6c296d040861d42225dffba12dfc24e7a455d30c2ac86389f416ae3",
+      "size_bytes": 5053
     },
     {
       "document_id": "FE-DEMO-V2-SYNTHETIC-PDF-GENERATOR-20261115",
@@ -10774,7 +11149,7 @@
     {
       "document_id": "PUB-DOC-V2-EVENT-DISCOVERY",
       "path": "frontend/rose-pulse-react/src/event-discovery.js",
-      "revision": 4,
+      "revision": 5,
       "owner": "NU Frontend / Sol product V2",
       "status": "working-baseline",
       "revision_history": [
@@ -10798,18 +11173,25 @@
           "size_bytes": 3226,
           "superseded_at": "2026-11-17T22:28:34.941036+00:00",
           "reason": "Correct the five independent Draft PR 72 review findings and record verification scope"
+        },
+        {
+          "revision": 4,
+          "sha256": "f0d2eecd62d4282548dce00fd610f492589c09a69d29e5c1ccb15333ccee3ae3",
+          "size_bytes": 3244,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "f0d2eecd62d4282548dce00fd610f492589c09a69d29e5c1ccb15333ccee3ae3",
-      "size_bytes": 3244
+      "sha256": "b26229e0b2ca59e5161c7fd0c25538a1682fbdf3850072a023967bda676dd947",
+      "size_bytes": 4561
     },
     {
       "document_id": "PUB-DOC-V2-EVENT-DISCOVERY-TEST",
       "path": "frontend/rose-pulse-react/src/event-discovery.test.js",
-      "revision": 5,
+      "revision": 6,
       "owner": "NU Frontend / Sol product V2",
       "status": "working-baseline",
       "revision_history": [
@@ -10840,13 +11222,20 @@
           "size_bytes": 4360,
           "superseded_at": "2026-11-17T22:28:34.941036+00:00",
           "reason": "Correct the five independent Draft PR 72 review findings and record verification scope"
+        },
+        {
+          "revision": 5,
+          "sha256": "e2cab635d9483e6ab10ce6f68e7d3738d2f9db07eb87199f3ae2134e28657a9a",
+          "size_bytes": 5665,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "e2cab635d9483e6ab10ce6f68e7d3738d2f9db07eb87199f3ae2134e28657a9a",
-      "size_bytes": 5665
+      "sha256": "cba56129ba03e5ede89e74ad84e12f65ef4fafef28b13cbca054206c7125ccd8",
+      "size_bytes": 7540
     },
     {
       "document_id": "PUB-GROUPS-20261117-8ED9482E90AB2469",
@@ -10952,7 +11341,7 @@
     {
       "document_id": "PUB-GROUPS-20261117-500AD0B0F853EA69",
       "path": "frontend/rose-pulse-react/src/RegistrationGroups.jsx",
-      "revision": 3,
+      "revision": 4,
       "owner": "NU Owner classification successor / sole Sol writer",
       "status": "working-baseline",
       "revision_history": [
@@ -10969,18 +11358,25 @@
           "size_bytes": 3256,
           "superseded_at": "2026-11-28T23:28:37.441529+00:00",
           "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        },
+        {
+          "revision": 3,
+          "sha256": "f7b9a6590be56c2579738d839681950bacdd59c25d6ffdcbcb26f87192f6c32e",
+          "size_bytes": 3425,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "f7b9a6590be56c2579738d839681950bacdd59c25d6ffdcbcb26f87192f6c32e",
-      "size_bytes": 3425
+      "sha256": "6711152abd573b94d064236d2b8602f5d7ad0d551b8d527c815d42722cd630b6",
+      "size_bytes": 4442
     },
     {
       "document_id": "PUB-GROUPS-20261117-B6D6D32D5A23E731",
       "path": "frontend/rose-pulse-react/src/RegistrationGroups.test.jsx",
-      "revision": 3,
+      "revision": 4,
       "owner": "NU Owner classification successor / sole Sol writer",
       "status": "working-baseline",
       "revision_history": [
@@ -10997,13 +11393,20 @@
           "size_bytes": 3090,
           "superseded_at": "2026-11-28T23:28:37.441529+00:00",
           "reason": "Publish Ben registration and durable offline documents with a scoped Railway schema upgrade; preserve prior acceptance limits"
+        },
+        {
+          "revision": 3,
+          "sha256": "03af9a285734c1fab468e0355b61cbb41f62b8254b4cf157e6d45c450aab478c",
+          "size_bytes": 3437,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "03af9a285734c1fab468e0355b61cbb41f62b8254b4cf157e6d45c450aab478c",
-      "size_bytes": 3437
+      "sha256": "8b5ad47150fd6f5b1c178e71bfc580d7f73c592f5d667e06892f6d8dbbca0804",
+      "size_bytes": 3767
     },
     {
       "document_id": "PUB-GROUPS-BROWSER-20261117",
@@ -11242,26 +11645,42 @@
     {
       "document_id": "NU-BEN-20261129-152fb67e7df4",
       "path": "frontend/rose-pulse-react/src/offline/OfflineDocuments.jsx",
-      "revision": 1,
+      "revision": 2,
       "owner": "Benjamin Developer",
       "status": "working-baseline",
-      "revision_history": [],
+      "revision_history": [
+        {
+          "revision": 1,
+          "sha256": "acffe3f5ccafcea2fb859789b10626e1442c993d54879d8edadcb2c5f24c9433",
+          "size_bytes": 1564,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
+        }
+      ],
       "dependencies": [],
-      "sha256": "acffe3f5ccafcea2fb859789b10626e1442c993d54879d8edadcb2c5f24c9433",
-      "size_bytes": 1564,
+      "sha256": "b30d4d6707505f9bef1b17c3fb5b79a536fe1a8da4d5ac8c26ddee034084249d",
+      "size_bytes": 3457,
       "registration_scope": "Retained product implementation or test source; verification recorded separately.",
       "source_commit": "202ad3bc2a47e81dc7c5170984e4b207ab910708"
     },
     {
       "document_id": "NU-BEN-20261129-10126b245d08",
       "path": "frontend/rose-pulse-react/src/offline/OfflineReload.test.jsx",
-      "revision": 1,
+      "revision": 2,
       "owner": "Benjamin Developer",
       "status": "working-baseline",
-      "revision_history": [],
+      "revision_history": [
+        {
+          "revision": 1,
+          "sha256": "40e2965ca57bc5dfc52c92c2a61661e9ad9dc25caba784d0f5ff44bfbc3ac053",
+          "size_bytes": 13309,
+          "superseded_at": "2026-12-01T16:44:40.904495+00:00",
+          "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
+        }
+      ],
       "dependencies": [],
-      "sha256": "40e2965ca57bc5dfc52c92c2a61661e9ad9dc25caba784d0f5ff44bfbc3ac053",
-      "size_bytes": 13309,
+      "sha256": "e1207eda857d0390406936ce064749e63abf67c129a349a2cc9cd2418626c43c",
+      "size_bytes": 13332,
       "registration_scope": "Retained product implementation or test source; verification recorded separately.",
       "source_commit": "202ad3bc2a47e81dc7c5170984e4b207ab910708"
     },
@@ -11780,6 +12199,234 @@
       "dependencies": [],
       "sha256": "074154273ca18dfec80c6d6b47a522f0a3c7312bf9b7607cb019c7fe5bf10ab3",
       "size_bytes": 14250
+    },
+    {
+      "document_id": "NU-DEMO-20261201-REPAIR-TASK",
+      "path": "docs/dev/tasks/NU-DEMO-REPAIR-20261201.md",
+      "revision": 1,
+      "owner": "Benjamin Dev workflow",
+      "status": "draft",
+      "dependencies": [
+        "USER-DEMO-REPAIR-20261201"
+      ],
+      "sha256": "c92d03cbb5c32bb4e7c400d595f8e32cd3e9545c6c74c67a6fc91a14716eaa0c",
+      "size_bytes": 3797
+    },
+    {
+      "document_id": "NU-DEMO-20261201-JOURNEY-REVIEW-FORM-TEST",
+      "path": "frontend/rose-pulse-react/src/ApplicationFields.receipt-form.test.jsx",
+      "revision": 1,
+      "owner": "Benjamin Dev workflow",
+      "status": "draft",
+      "dependencies": [
+        "USER-DEMO-REPAIR-20261201"
+      ],
+      "sha256": "e71cfd64ced2063d2d36bfdb776adbcf08aaabd55d421fb83f18f36e3bf67d04",
+      "size_bytes": 1962
+    },
+    {
+      "document_id": "NU-DEMO-20261201-SHELL-IMAGE-TEST",
+      "path": "frontend/rose-pulse-react/src/DemoImage.test.jsx",
+      "revision": 1,
+      "owner": "Benjamin Dev workflow",
+      "status": "draft",
+      "dependencies": [
+        "USER-DEMO-REPAIR-20261201"
+      ],
+      "sha256": "a198bbf6715e82e09737b891954aaca1d55dd2958f4ff4a455e733cb74fa9db1",
+      "size_bytes": 2153
+    },
+    {
+      "document_id": "NU-DEMO-20261201-SHELL-ORGANIZER-TEST",
+      "path": "frontend/rose-pulse-react/src/OrganizerWorkspace.test.jsx",
+      "revision": 1,
+      "owner": "Benjamin Dev workflow",
+      "status": "draft",
+      "dependencies": [
+        "USER-DEMO-REPAIR-20261201"
+      ],
+      "sha256": "77dc68fb09bbb7114b74a0aeae9407bdd1ff907afe478fb75143068ccea57a5c",
+      "size_bytes": 3276
+    },
+    {
+      "document_id": "NU-DEMO-20261201-SHELL-REGISTRATION-LIST",
+      "path": "frontend/rose-pulse-react/src/ShellRegistrationList.jsx",
+      "revision": 1,
+      "owner": "Benjamin Dev workflow",
+      "status": "draft",
+      "dependencies": [
+        "USER-DEMO-REPAIR-20261201"
+      ],
+      "sha256": "0d6626110a99f69286755d6a8c8b09eb12fd38c18b68f844002b3ec0a836d1a2",
+      "size_bytes": 27381
+    },
+    {
+      "document_id": "NU-DEMO-20261201-SHELL-REGISTRATION-LIST-TEST",
+      "path": "frontend/rose-pulse-react/src/ShellRegistrationList.test.jsx",
+      "revision": 1,
+      "owner": "Benjamin Dev workflow",
+      "status": "draft",
+      "dependencies": [
+        "USER-DEMO-REPAIR-20261201"
+      ],
+      "sha256": "62439d62b26d1b069d06b0d0501973fa8a90ed8d91fc866dfcfbb75e838afba8",
+      "size_bytes": 11212
+    },
+    {
+      "document_id": "NU-DEMO-20261201-SHELL-EVENT-FIXTURE-CONTENT",
+      "path": "frontend/rose-pulse-react/src/event-fixture-content.js",
+      "revision": 1,
+      "owner": "Benjamin Dev workflow",
+      "status": "draft",
+      "dependencies": [
+        "USER-DEMO-REPAIR-20261201"
+      ],
+      "sha256": "f1b9266acdb5f018b204a8dd145d3badbfc7470fa71cb06c708172e155330120",
+      "size_bytes": 3060
+    },
+    {
+      "document_id": "NU-DEMO-20261201-JOURNEY-EVENT-TIME",
+      "path": "frontend/rose-pulse-react/src/event-time.js",
+      "revision": 1,
+      "owner": "Benjamin Dev workflow",
+      "status": "draft",
+      "dependencies": [
+        "USER-DEMO-REPAIR-20261201"
+      ],
+      "sha256": "ae901a80d14489e5e35279bf3f049f2c1842a5cde315bf7b43a2ac1442dcfdda",
+      "size_bytes": 2773
+    },
+    {
+      "document_id": "NU-DEMO-20261201-JOURNEY-DRAFT",
+      "path": "frontend/rose-pulse-react/src/journey-application-draft.jsx",
+      "revision": 1,
+      "owner": "Benjamin Dev workflow",
+      "status": "draft",
+      "dependencies": [
+        "USER-DEMO-REPAIR-20261201"
+      ],
+      "sha256": "fbc2e91e69adfd0f302ecc4f1e334a7f74895d846ecaeeb8b94ac3a7283d80dd",
+      "size_bytes": 6052
+    },
+    {
+      "document_id": "NU-DEMO-20261201-JOURNEY-DRAFT-TEST",
+      "path": "frontend/rose-pulse-react/src/journey-application-draft.test.jsx",
+      "revision": 1,
+      "owner": "Benjamin Dev workflow",
+      "status": "draft",
+      "dependencies": [
+        "USER-DEMO-REPAIR-20261201"
+      ],
+      "sha256": "359bbb681f9b3961c47173164658c49560b125e651de6f3a8e4f099037a2b224",
+      "size_bytes": 4466
+    },
+    {
+      "document_id": "NU-DEMO-20261201-JOURNEY-TIME-TEST",
+      "path": "frontend/rose-pulse-react/src/journey-client-time.test.js",
+      "revision": 1,
+      "owner": "Benjamin Dev workflow",
+      "status": "draft",
+      "dependencies": [
+        "USER-DEMO-REPAIR-20261201"
+      ],
+      "sha256": "9d1439940f1fd3e73afa7106509190029683e7827416103d9567b93519aa2344",
+      "size_bytes": 8650
+    },
+    {
+      "document_id": "NU-DEMO-20261201-JOURNEY-FLOW-TEST",
+      "path": "frontend/rose-pulse-react/src/journey-managed-flow.test.jsx",
+      "revision": 1,
+      "owner": "Benjamin Dev workflow",
+      "status": "draft",
+      "dependencies": [
+        "USER-DEMO-REPAIR-20261201"
+      ],
+      "sha256": "eded9bd717d16934ebb405ddeba1faeecdfc535cddfb529f0742931e5c64fe92",
+      "size_bytes": 23069
+    },
+    {
+      "document_id": "NU-DEMO-20261201-SHELL-LEGACY-TIME",
+      "path": "frontend/rose-pulse-react/src/legacy-event-time.js",
+      "revision": 1,
+      "owner": "Benjamin Dev workflow",
+      "status": "draft",
+      "dependencies": [
+        "USER-DEMO-REPAIR-20261201"
+      ],
+      "sha256": "4b70e70fd30fd198f66fc35c1e39baf4229a817dc5fac9d7db3272670282b6b8",
+      "size_bytes": 2905
+    },
+    {
+      "document_id": "NU-DEMO-20261201-SHELL-LEGACY-TIME-TEST",
+      "path": "frontend/rose-pulse-react/src/legacy-event-time.test.js",
+      "revision": 1,
+      "owner": "Benjamin Dev workflow",
+      "status": "draft",
+      "dependencies": [
+        "USER-DEMO-REPAIR-20261201"
+      ],
+      "sha256": "ec3ade4ec571b80120d82e2208d261eb09d0e599b7b3d8814be6715bc9ce7933",
+      "size_bytes": 1708
+    },
+    {
+      "document_id": "NU-DEMO-20261201-OFFLINE-OPTIONS",
+      "path": "frontend/rose-pulse-react/src/offline/options.js",
+      "revision": 1,
+      "owner": "Benjamin Dev workflow",
+      "status": "draft",
+      "dependencies": [
+        "USER-DEMO-REPAIR-20261201"
+      ],
+      "sha256": "c6d96d305fbe9b8cdb909bc30ed86257809c9cf10eb733489dc99d160b2e7289",
+      "size_bytes": 780
+    },
+    {
+      "document_id": "NU-DEMO-20261201-PWA-GUIDE",
+      "path": "frontend/rose-pulse-react/src/pwa/README.md",
+      "revision": 1,
+      "owner": "Benjamin Dev workflow",
+      "status": "draft",
+      "dependencies": [
+        "USER-DEMO-REPAIR-20261201"
+      ],
+      "sha256": "1d4976221ea67669fae5377fb96e04b7fa7a4f89d16987bc918313ffc132a4c8",
+      "size_bytes": 3246
+    },
+    {
+      "document_id": "NU-DEMO-20261201-PWA-UPDATE-UI",
+      "path": "frontend/rose-pulse-react/src/pwa/ShellUpdate.jsx",
+      "revision": 1,
+      "owner": "Benjamin Dev workflow",
+      "status": "draft",
+      "dependencies": [
+        "USER-DEMO-REPAIR-20261201"
+      ],
+      "sha256": "f6c4995ad300a3be5a426fb2fadb695690992fd7de489b122c7340dbdef4f9f8",
+      "size_bytes": 4533
+    },
+    {
+      "document_id": "NU-DEMO-20261201-PWA-UPDATE-UI-TEST",
+      "path": "frontend/rose-pulse-react/src/pwa/ShellUpdate.test.jsx",
+      "revision": 1,
+      "owner": "Benjamin Dev workflow",
+      "status": "draft",
+      "dependencies": [
+        "USER-DEMO-REPAIR-20261201"
+      ],
+      "sha256": "7efb651064d4ea790fd02281819317a15825271014520b0341e463f82f0e5073",
+      "size_bytes": 7188
+    },
+    {
+      "document_id": "NU-DEMO-20261201-SHELL-EVENT-TIME",
+      "path": "frontend/rose-pulse-react/src/shell-event-time.js",
+      "revision": 1,
+      "owner": "Benjamin Dev workflow",
+      "status": "draft",
+      "dependencies": [
+        "USER-DEMO-REPAIR-20261201"
+      ],
+      "sha256": "eb4a0b3930ca83339705144e0e57d45781f91488a6d53dafd7a68b1df37888db",
+      "size_bytes": 963
     }
   ]
 }
