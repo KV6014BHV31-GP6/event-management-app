@@ -1329,5 +1329,6 @@
   "This older upload record has no file fingerprint. Keep this reference and check again; do not upload a replacement.": "This older upload record has no file fingerprint. Keep this reference and check again; do not upload a replacement.",
   "Retry original upload (same reference)": "Retry original upload (same reference)",
   "Comparing the selected file with the original upload…": "Comparing the selected file with the original upload…",
-  "Retrying the original upload…": "Retrying the original upload…"
+  "Retrying the original upload…": "Retrying the original upload…",
+  "Verify your account or explicitly log out before Guest access.": "Verify your account or explicitly log out before Guest access."
 }

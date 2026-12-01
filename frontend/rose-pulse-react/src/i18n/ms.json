@@ -1329,5 +1329,6 @@
   "This older upload record has no file fingerprint. Keep this reference and check again; do not upload a replacement.": "Rekod muat naik lama ini tiada cap jari fail. Simpan rujukan ini dan semak semula; jangan muat naik fail pengganti.",
   "Retry original upload (same reference)": "Cuba semula muat naik asal (rujukan sama)",
   "Comparing the selected file with the original upload…": "Membandingkan fail yang dipilih dengan muat naik asal…",
-  "Retrying the original upload…": "Mencuba semula muat naik asal…"
+  "Retrying the original upload…": "Mencuba semula muat naik asal…",
+  "Verify your account or explicitly log out before Guest access.": "Sahkan akaun anda atau log keluar secara jelas sebelum menggunakan akses Tetamu."
 }

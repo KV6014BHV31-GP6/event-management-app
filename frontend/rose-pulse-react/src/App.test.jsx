@@ -578,7 +578,7 @@ describe("React application workflows (controlled API fixtures)", () => {
     const submit = within(form).getByRole("button", {name:"Create draft"});
     await user.upload(within(form).getByLabelText(/Event image/), new File(["synthetic"], "synthetic.png", {type:"image/png"}));
     expect(submit).toBeDisabled();
-    await user.click(within(form).getByRole("button", {name:"Clear selection"}));
+    await user.click(within(form).getByRole("button", {name:"Clear unuploaded files"}));
     expect(submit).toBeEnabled();
     for (const [name,value] of Object.entries({
       title:event.title, overview:event.overview, location:event.location, start_time:"2027-03-15T10:00",
