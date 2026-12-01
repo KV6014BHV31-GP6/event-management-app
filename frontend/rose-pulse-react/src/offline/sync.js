@@ -38,6 +38,10 @@ export function createManualSync({
     for (const draft of drafts) {
       for (const document of draft.documents ?? []) {
         if (document.reference) continue;
+        if (document.state === "rejected") {
+          firstFailure ??= new Error("Replace refused files before syncing those drafts again.");
+          continue;
+        }
         const draftId = draft.client_submission_id;
         const operationId = document.operation_id;
         const request = { draftId, document };
@@ -61,7 +65,7 @@ export function createManualSync({
             blockAuth(error.status);
             throw error;
           }
-          if ([413, 422].includes(error.status))
+          if ([413, 415, 422].includes(error.status))
             await store.updateDocument(actor, draftId, operationId, "rejected");
           firstFailure ??= error;
           break;

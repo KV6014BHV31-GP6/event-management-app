@@ -2,7 +2,7 @@ import { PRESENTER_TOOLS } from "./demo-transport.js";
 import { createSyntheticDemoPdfBytes } from "./demo-assets/synthetic-demo-pdf.js";
 import { DemoImage, useDemoTool } from "./DemoControls.jsx";
 import { locale, tr } from "./i18n/index.js";
-import React, { useEffect, useImperativeHandle, useRef, useState, useId } from "react";
+import React, { useEffect, useImperativeHandle, useRef, useState, useId, useSyncExternalStore } from "react";
 import { documentFileAccept, imageFileAccept, uploadFileProblem } from "./phase2-api.js";
 
 const uploadLabels = {
@@ -14,9 +14,36 @@ const uploadLabels = {
   uncertain: "Unknown upload result",
 };
 
-export function FilePicker({
+const noSnapshot = () => null;
+const noSubscription = () => () => {};
+const uploadRoles = {
+  event_image: ["organizer"],
+  supporting_document: ["user", "organizer", "leader"],
+};
+const rejectedUpload = new Set(["validation", "unauthorized", "forbidden", "verification", "rate_limit"]);
+const receiptMissing = "The server has no receipt for this upload yet. Check again before sending another file.";
+const storageUnavailable = "Upload recovery storage is unavailable. Check your browser settings and try again.";
+
+export function FilePicker(props) {
+  const { runtime, purpose, operationScope = "default" } = props;
+  const auth = useSyncExternalStore(runtime.subscribe || noSubscription, runtime.getSnapshot || noSnapshot);
+  const actorId = auth?.user?.id;
+  const storageKey = actorId
+    ? "rose-upload-receipt:" + JSON.stringify([actorId, purpose, operationScope])
+    : null;
+  return <FilePickerSession key={storageKey || JSON.stringify([purpose, operationScope])}
+    {...props} actorId={actorId} storageKey={storageKey} />;
+}
+
+function pendingOperation(storageKey) {
+  return storageKey ? localStorage.getItem(storageKey) : null;
+}
+
+function FilePickerSession({
   runtime,
   purpose,
+  actorId,
+  storageKey,
   initialFiles = [],
   allowDemoSample = false,
   ref,
@@ -34,6 +61,18 @@ export function FilePicker({
     })),
   );
   const [message, setMessage] = useState("");
+  const [notice, setNotice] = useState("");
+  const [selectionErrors, setSelectionErrors] = useState([]);
+  const [progress, setProgress] = useState(null);
+  const [checking, setChecking] = useState(false);
+  const [uncertain, setUncertain] = useState(() => {
+    try {
+      const id = pendingOperation(storageKey);
+      return id ? { id } : null;
+    } catch {
+      return null;
+    }
+  });
   const [synthetic, setSynthetic] = useState(false);
   const picker = useRef(null);
   const replacement = useRef(null);
@@ -41,12 +80,10 @@ export function FilePicker({
   const photo = useRef(null);
   const camera = useRef(null);
   const busy = useRef(false);
-  const uncertain = useRef(false);
+  const receiptRequest = useRef(null);
   const active = useRef(false);
   const objectUrls = useRef(new Set());
-  const locked = entries.some((entry) =>
-    ["uploading", "uncertain"].includes(entry.status),
-  );
+  const locked = !!uncertain || entries.some((entry) => entry.status === "uploading");
   const canChoose = !disabled && !locked && entries.length < 3;
   const useCamera = navigator.maxTouchPoints > 0 && "capture" in HTMLInputElement.prototype;
   const pendingEntries = entries.filter((entry) => !entry.reference);
@@ -59,16 +96,26 @@ export function FilePicker({
 
   useEffect(() => {
     onChange(entries.filter((entry) => entry.reference).map((entry) => entry.reference));
-    onBlocked(locked || (pending && !hasDemoUpload));
+    onBlocked(locked || entries.length > 3 || (pending && !hasDemoUpload));
   }, [entries, locked, pending, hasDemoUpload, onChange, onBlocked]);
   useEffect(() => {
     active.current = true;
     return () => {
       active.current = false;
+      receiptRequest.current?.abort();
       for (const url of objectUrls.current) URL.revokeObjectURL(url);
       objectUrls.current.clear();
     };
   }, []);
+  useEffect(() => {
+    const recoverOtherTabUpload = (event) => {
+      if (storageKey && event.key === storageKey && event.newValue && !busy.current) {
+        setUncertain((current) => current?.id === event.newValue ? current : { id: event.newValue });
+      }
+    };
+    window.addEventListener("storage", recoverOtherTabUpload);
+    return () => window.removeEventListener("storage", recoverOtherTabUpload);
+  }, [storageKey]);
 
   const revoke = (entry) => {
     if (!entry.localUrl) return;
@@ -76,7 +123,7 @@ export function FilePicker({
     objectUrls.current.delete(entry.localUrl);
   };
   const remove = (key) => {
-    if (busy.current || uncertain.current || locked || disabled) return;
+    if (busy.current || locked || disabled) return;
     const entry = entries.find((item) => item.key === key);
     if (!entry) return;
     revoke(entry);
@@ -84,22 +131,26 @@ export function FilePicker({
   };
 
   const selectFiles = (files, key = null, bundledDemo = false) => {
-    if (!files.length || busy.current || uncertain.current || locked || disabled) return;
-    if (files.length + entries.length - (key ? 1 : 0) > 3) {
-      setMessage("Choose no more than three files.");
-      return;
-    }
-    const problem = files.map((file) => uploadFileProblem(file, purpose)).find(Boolean);
-    if (problem) {
-      setMessage(image ? "Choose a supported file up to 8 MiB." : problem);
-      return;
-    }
+    if (!files.length || busy.current || locked || disabled) return;
     setMessage("");
-    const selected = files.map((file) => {
+    setNotice("");
+    const available = key ? 1 : 3 - entries.length;
+    const selected = [];
+    const errors = [];
+    for (const file of files) {
+      const problem = uploadFileProblem(file, purpose) ||
+        (selected.length >= available ? "Choose no more than three files." : "");
+      if (problem) {
+        errors.push({ name: file.name, problem });
+        continue;
+      }
       const localUrl = URL.createObjectURL?.(file);
       if (localUrl) objectUrls.current.add(localUrl);
-      return { key: crypto.randomUUID(), file, localUrl, status: "selected", bundledDemo };
-    });
+      selected.push({ key: crypto.randomUUID(), file, localUrl, status: "selected", bundledDemo });
+    }
+    setSelectionErrors(errors);
+    if (!selected.length) return;
+    if (errors.length) setNotice("Valid files were added to your selection.");
     if (key) {
       const previous = entries.find((entry) => entry.key === key);
       if (previous) revoke(previous);
@@ -128,45 +179,128 @@ export function FilePicker({
   };
   useDemoTool("Select synthetic demo document", chooseDemoDocument, canChooseDemo);
 
-  const upload = async ({ onSubmit = false } = {}) => {
-    if (!active.current || busy.current || uncertain.current || locked || disabled ||
-      (onSubmit ? !hasDemoUpload : !synthetic)) return null;
+  const currentIdentity = () => {
     const identity = runtime.getSnapshot?.();
-    const isCurrent = () => {
+    return () => {
       const current = runtime.getSnapshot?.();
       return active.current && current?.revision === identity?.revision &&
         current?.user?.id === identity?.user?.id;
     };
-    const update = (key, changes) => {
-      setEntries((current) => current.map((item) => item.key === key ? { ...item, ...changes } : item));
-    };
+  };
+  const verifyActor = (actor) => {
+    if (actorId && actor?.id !== actorId) {
+      throw new Error("Your account identity or permissions changed. Log in again.");
+    }
+  };
+  const forgetOperation = (id) => {
+    if (storageKey && pendingOperation(storageKey) === id) localStorage.removeItem(storageKey);
+  };
+  const update = (key, changes) => {
+    setEntries((current) => current.map((item) => item.key === key ? { ...item, ...changes } : item));
+  };
+
+  const checkReceipt = async () => {
+    if (!uncertain || busy.current || disabled) return;
+    const isCurrent = currentIdentity();
+    const { id, entryKey } = uncertain;
+    const controller = new AbortController();
+    receiptRequest.current = controller;
+    busy.current = true;
+    setChecking(true);
+    setMessage("");
+    try {
+      const reference = await runtime.withVerifiedAccount((token, actor) => {
+        if (!isCurrent() || controller.signal.aborted) throw new Error("The selected account or record changed.");
+        verifyActor(actor);
+        return runtime.api.getUploadReceipt(id, purpose, token, { signal: controller.signal });
+      }, { roles: uploadRoles[purpose] });
+      if (!isCurrent()) return;
+      forgetOperation(id);
+      if (entryKey) {
+        update(entryKey, { reference, status: "uploaded" });
+      } else {
+        setEntries((current) => current.some((entry) => entry.reference?.id === reference.id)
+          ? current
+          : [...current, { key: reference.id, reference, status: "uploaded" }]);
+      }
+      setUncertain(null);
+      setNotice("Upload confirmed. The server returned the original file.");
+    } catch (error) {
+      if (isCurrent()) {
+        setMessage(error.status === 404 ? receiptMissing
+          : "The upload result could not be checked. Wait and check again.");
+      }
+    } finally {
+      receiptRequest.current = null;
+      busy.current = false;
+      if (active.current) setChecking(false);
+    }
+  };
+
+  const upload = async ({ onSubmit = false } = {}) => {
+    if (!active.current || busy.current || locked || disabled || entries.length > 3 ||
+      (onSubmit ? !hasDemoUpload : !synthetic)) return null;
+    const isCurrent = currentIdentity();
     const uploaded = new Map();
     let failed = false;
     busy.current = true;
     setMessage("");
+    setNotice("");
     try {
-      for (const entry of pendingEntries) {
+      for (const [index, entry] of pendingEntries.entries()) {
         if (!isCurrent()) return null;
+        setProgress({ current: index + 1, total: pendingEntries.length, done: uploaded.size });
         update(entry.key, { status: "uploading", error: "" });
+        const operationId = crypto.randomUUID();
+        let sent = false;
         try {
-          const reference = await runtime.withVerifiedAccount(
-            (token) => runtime.api.uploadFile(entry.file, purpose, token),
-            { roles: image ? ["organizer"] : ["user", "organizer", "leader"] },
-          );
+          const reference = await runtime.withVerifiedAccount((token, actor) => {
+            const send = () => {
+              if (!isCurrent()) throw new Error("The selected account or record changed.");
+              verifyActor(actor);
+              if (storageKey) {
+                let previousId;
+                try {
+                  previousId = pendingOperation(storageKey);
+                  if (!previousId) localStorage.setItem(storageKey, operationId);
+                } catch {
+                  throw new Error(storageUnavailable);
+                }
+                if (previousId) {
+                  setUncertain({ id: previousId });
+                  throw new Error(receiptMissing);
+                }
+              }
+              sent = true;
+              return runtime.api.uploadFile(entry.file, purpose, token, { operationId });
+            };
+            return storageKey && navigator.locks
+              ? navigator.locks.request(storageKey, send)
+              : send();
+          }, { roles: uploadRoles[purpose] });
           if (!isCurrent()) return null;
+          forgetOperation(operationId);
           uploaded.set(entry.key, reference);
           update(entry.key, { reference, status: "uploaded" });
         } catch (error) {
           if (!isCurrent()) return null;
           failed = true;
-          const known = ["validation", "unauthorized", "forbidden", "verification"].includes(error.kind);
+          const known = !sent || rejectedUpload.has(error.kind);
+          if (sent && known) {
+            try {
+              forgetOperation(operationId);
+            } catch {
+              setUncertain({ id: operationId, entryKey: entry.key });
+            }
+          }
           update(entry.key, {
             status: known ? "error" : "uncertain",
-            error: known ? error.message : "",
+            error: known ? (error.kind === "rate_limit"
+              ? "The server is limiting uploads. Wait and retry this file."
+              : error.message) : "",
           });
           if (!known) {
-            uncertain.current = true;
-            setMessage("The file upload result is unknown. Do not upload it again or save this association until checked.");
+            setUncertain({ id: operationId, entryKey: entry.key });
           }
           if (image || !known || error.kind !== "validation") break;
         }
@@ -174,13 +308,24 @@ export function FilePicker({
       return failed ? null : entries.map((entry) => entry.reference || uploaded.get(entry.key));
     } finally {
       busy.current = false;
+      if (active.current) setProgress(null);
     }
   };
 
   useImperativeHandle(ref, () => ({
     hasDemoUpload,
     prepareSubmission() {
-      if (!active.current || busy.current || uncertain.current || locked || disabled) return null;
+      if (!active.current || busy.current || locked || disabled || entries.length > 3) return null;
+      try {
+        const id = pendingOperation(storageKey);
+        if (id) {
+          setUncertain({ id });
+          return null;
+        }
+      } catch {
+        setMessage(storageUnavailable);
+        return null;
+      }
       return pending ? upload({ onSubmit: true }) : entries.map((entry) => entry.reference);
     },
   }));
@@ -196,7 +341,10 @@ export function FilePicker({
           ? "Up to three event images. Remove an image before selecting a replacement."
           : "If the organizer asks for evidence, attach a synthetic example such as proof of address or income. Choose up to three PNG, JPEG, GIF, WebP or PDF files, up to 8 MiB each.")}
       </p>
-      {!image && pending && !hasDemoUpload && !locked && <p className="small">{tr("Confirm the files are synthetic, then upload them before submitting. You can also remove them to continue without documents.")}</p>}
+      {!image && !hasDemoUpload && !locked && <p className="small">{tr(pending
+        ? "Files selected. Upload them before submitting."
+        : entries.length ? "Uploaded files are ready to attach when you submit."
+        : "Choose files, upload them, then submit your application.")}</p>}
       {hasDemoUpload && <p className="small">{tr("The demo PDF will be uploaded when you submit.")}</p>}
       <div className="file-previews">
         {entries.map((entry, index) => {
@@ -213,12 +361,12 @@ export function FilePicker({
               ) : (
                 <div className="document-symbol">{tr(mime === "application/pdf" ? "PDF document" : "Image")}</div>
               )}
-              <span>{name}</span>
+              <strong className="document-file-name" title={name}>{name}</strong>
               {!image && <small>{mime} · {new Intl.NumberFormat(locale(), {
                 style: "unit", unit: "byte", unitDisplay: "short",
               }).format(size)}</small>}
               <small role={image ? undefined : "status"}>{tr(uploadLabels[entry.status])}</small>
-              {entry.error && <small role="alert">{tr(entry.error)}</small>}
+              {entry.error && <small role="alert">{name} · {tr(entry.error)}</small>}
               {!image && mime === "application/pdf" && entry.localUrl && (
                 <a className="text-link" href={entry.localUrl} download={name}>{tr("Download to view PDF")}</a>
               )}
@@ -227,9 +375,9 @@ export function FilePicker({
                 onClick={() => remove(entry.key)}
                 aria-label={tr("Remove file {{number}}", { number: index + 1 })}
               >
-                {tr("Remove")}
+                {tr(entry.reference ? "Detach file" : "Remove selection")}
               </button>
-              {!image && <button
+              {!image && !entry.reference && <button
                 className="text-button" type="button" disabled={disabled || locked}
                 onClick={() => {
                   replaceKey.current = entry.key;
@@ -280,28 +428,46 @@ export function FilePicker({
       <p className="small muted">
         {tr("Maximum 8 MiB per file. Removing a selection does not delete an uploaded server file.")}
       </p>
-      <label className="checkbox-label">
-        <input
-          type="checkbox" checked={synthetic} disabled={disabled || locked}
-          onChange={(event) => setSynthetic(event.target.checked)}
-        />
-        {tr("I confirm these files contain synthetic test data only.")}
-      </label>
-      <div className="form-inline-actions">
-        <button className="button button-quiet button-small" type="button"
-          disabled={disabled || locked || !synthetic || !pending} onClick={() => upload()}>
-          {tr(!image && entries.some((entry) => entry.status === "error") ? "Retry upload" : "Upload selected files")}
-        </button>
-        <button className="text-button" type="button" disabled={disabled || locked || !pending}
-          onClick={() => {
-            for (const entry of entries.filter((item) => item.file && !item.reference)) remove(entry.key);
-          }}>
-          {tr("Clear selection")}
-        </button>
+      <div className="file-upload-actions">
+        <label className="checkbox-label">
+          <input
+            type="checkbox" checked={synthetic} disabled={disabled || locked}
+            onChange={(event) => setSynthetic(event.target.checked)}
+          />
+          {tr("I confirm these files contain synthetic test data only.")}
+        </label>
+        {pending && !synthetic && !locked && !hasDemoUpload && <p className="small">{tr("Confirm that the selected files are synthetic to enable upload.")}</p>}
+        <div className="form-inline-actions">
+          <button className="button button-quiet button-small" type="button"
+            disabled={disabled || locked || !synthetic || !pending || entries.length > 3} onClick={() => upload()}>
+            {tr("Upload selected files")}
+          </button>
+          <button className="text-button" type="button" disabled={disabled || locked || !pending}
+            onClick={() => {
+              if (busy.current) return;
+              pendingEntries.forEach(revoke);
+              setEntries((current) => current.filter((entry) => entry.reference));
+              setSelectionErrors([]);
+              setMessage("");
+              setNotice(tr("Unuploaded files cleared ({{count}}). Uploaded files are still selected.", { count: pendingEntries.length }));
+            }}>
+            {tr(image ? "Clear selection" : "Clear unuploaded files")}
+          </button>
+        </div>
       </div>
-      {message && <div className="notice notice-error" role="alert">{tr(message)}{" "}
-        {!image && !uncertain.current && tr("Remove an extra file or choose a supported file within the limit.")}
+      {progress && <p role="status">{tr("Uploading file {{current}} of {{total}}. {{done}} completed.", progress)}</p>}
+      {uncertain && <div className="notice">
+        <p role="alert">{tr("The file upload result is unknown. Check the original upload before sending the file again.")}</p>
+        <button className="button button-quiet button-small" type="button" onClick={checkReceipt} disabled={disabled || checking}>
+          {tr(checking ? "Checking upload result…" : "Check upload result")}
+        </button>
       </div>}
+      {entries.length > 3 && <p role="alert">{tr("Choose no more than three files.")}</p>}
+      {message && <p className="notice notice-error" role="alert">{tr(message)}</p>}
+      {selectionErrors.map(({ name, problem }, index) => (
+        <p key={index} className="notice notice-error" role="alert">{name} · {tr(problem)}</p>
+      ))}
+      {notice && <p role="status">{tr(notice)}</p>}
     </section>
   );
 }

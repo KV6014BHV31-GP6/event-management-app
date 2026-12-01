@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import OfflineWorkspace from "./OfflineWorkspace.jsx";
 import { createOfflineStore, LocalStoreError } from "./queue.js";
@@ -113,7 +113,7 @@ describe("offline workspace after a durable unknown write", () => {
         screen.getByRole("button", { name: "Reconcile saved batch" }),
       );
       await waitFor(() =>
-        expect(screen.getAllByText("Synced — not approved")).toHaveLength(3),
+        expect(screen.getAllByText("Application received — pending at submission")).toHaveLength(3),
       );
       expect(api.submitOfflineBatch).toHaveBeenCalledTimes(1);
       expect(api.getOfflineBatch).toHaveBeenCalledTimes(1);
@@ -180,7 +180,7 @@ describe("managed Leader manual sync after restoring a saved token", () => {
     });
     const { store, api, user, verifyIdentity } = await setup({ managed: true, restored: true });
     try {
-      await user.click(screen.getAllByRole("button", { name: "Sync this event" })[0]);
+      await user.click(screen.getByRole("button", { name: "Manually sync selected event" }));
       expect(await screen.findByRole("alert")).toHaveTextContent("Your Leader account is not assigned");
       const assignmentCalls = read.mock.calls.filter(([path]) => path !== "/api/v1/registration-options");
       expect(assignmentCalls).toHaveLength(1);
@@ -213,3 +213,63 @@ describe("managed Leader manual sync after restoring a saved token", () => {
 });
 
 it('loads named online event choices only on request and downloads the selected event explicitly',async()=>{const store=createOfflineStore({name:'named-choice-'+crypto.randomUUID()});const api={getEvents:vi.fn(async()=>({data:[event]})),getEvent:vi.fn(async()=>event)};const runtime={offline:store,api,freshOfflineIdentity:vi.fn(async()=>({actor,token:'synthetic'})),getSnapshot:()=>({offlineActor:actor})};render(<OfflineWorkspace runtime={runtime} auth={{offlineActor:actor,user:actor,hasToken:true}} navigate={()=>{}}/>);expect(api.getEvents).not.toHaveBeenCalled();const user=userEvent.setup();await user.click(screen.getByRole('button',{name:'Load available events'}));await screen.findByRole('option',{name:event.title});await waitFor(()=>expect(screen.getByLabelText('Online event')).toBeEnabled());await user.selectOptions(screen.getByLabelText('Online event'),event.public_id);expect(api.getEvent).not.toHaveBeenCalled();await user.click(screen.getByRole('button',{name:'Download selected event'}));await waitFor(async()=>expect(await store.events(actor)).toHaveLength(1));expect(api.getEvent).toHaveBeenCalledWith(event.public_id);await store.close();});
+
+it("uses downloaded options after offline restart and edits only the original unsent draft", async () => {
+  const name = crypto.randomUUID();
+  let store = createOfflineStore({ name });
+  const api = { getEvent: vi.fn(async () => event) };
+  const auth = { offlineActor: actor, user: actor };
+  const page = () => render(<OfflineWorkspace runtime={{
+    offline: store, api, getSnapshot: () => auth,
+    freshOfflineIdentity: vi.fn(async () => ({ actor, token: "synthetic" })),
+  }} auth={auth} initialEvent={event.public_id} navigate={vi.fn()} />);
+
+  const online = page();
+  await userEvent.click(screen.getByRole("button", { name: "Download selected event" }));
+  await screen.findByText("Event details and registration options are ready on this device.");
+  const [download] = await store.events(actor);
+  expect(download.registration_options).toMatchObject({
+    version: 1, fetched_at: expect.any(Number), age_groups: [{ code: "18_29", name: "Synthetic 18–29" }],
+  });
+  online.unmount();
+  await store.close();
+  store = createOfflineStore({ name });
+  const lookup = vi.spyOn(demoTransport, "fetch").mockRejectedValue(new Error("Offline"));
+  lookup.mockClear();
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  const view = page();
+  try {
+    await screen.findByRole("option", { name: "Synthetic 18–29" });
+    for (const [label, value] of [
+      ["First name", "Synthetic"], ["Last name", "Example"], ["Phone", "0000000000"],
+      ["National ID", "SYNTHETIC-EXAMPLE"], ["Gender", "female"], ["Age group", "18_29"],
+    ]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    const consent = () => screen.getByRole("checkbox", { name: /confirm .*synthetic|confirm .*fictional/i });
+    await userEvent.click(consent());
+    await userEvent.click(screen.getByRole("button", { name: "Save draft on this device" }));
+    const edit = await screen.findByRole("button", { name: "Edit local draft" });
+    const [saved] = await store.drafts(actor);
+    expect(saved.application.age_group_code).toBe("18_29");
+    const card = within(edit.closest("article"));
+    expect(card.getByRole("heading")).toHaveTextContent(saved.client_submission_id.slice(-8));
+    expect(card.queryByText("Synthetic Example")).toBeNull();
+    await userEvent.click(edit);
+    expect(screen.getByLabelText("First name")).toHaveValue("Synthetic");
+    fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Synthetic edited" } });
+    await userEvent.click(consent());
+    await userEvent.click(screen.getByRole("button", { name: "Save local changes" }));
+    await waitFor(async () => expect((await store.drafts(actor))[0]).toMatchObject({
+      client_submission_id: saved.client_submission_id, expires_at: saved.expires_at,
+      application: { first_name: "Synthetic edited", age_group_code: "18_29" },
+    }));
+    await userEvent.click(await screen.findByRole("button", { name: "Delete local draft" }));
+    expect(await store.drafts(actor)).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Confirm delete this draft" }));
+    await waitFor(async () => expect(await store.drafts(actor)).toHaveLength(0));
+    expect(lookup).not.toHaveBeenCalled();
+    expect(api.getEvent).toHaveBeenCalledTimes(1);
+  } finally {
+    view.unmount();
+    await store.close();
+  }
+});

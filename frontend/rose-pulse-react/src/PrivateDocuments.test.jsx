@@ -94,9 +94,64 @@ it('opens the PDF filename and exposes a verified Blob for viewing or download',
     expect.objectContaining({id: 'pdf'}), 'token', {signal: expect.any(AbortSignal)}
   );
   expect(document.querySelector('iframe,object,embed')).toBeNull();
+  expect(within(dialog).getByText('Open the PDF in a new tab or download the original.')).toBeVisible();
   await user.keyboard('{Escape}');
   expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:pdf');
   expect(trigger).toHaveFocus();
+});
+
+it('changes the active authorized PDF within one viewer and revokes the previous link', async () => {
+  const pdfViewerEnabled = Object.getOwnPropertyDescriptor(navigator, 'pdfViewerEnabled');
+  Object.defineProperty(navigator, 'pdfViewerEnabled', { configurable: true, value: true });
+  try {
+    const create = vi.spyOn(URL, 'createObjectURL').mockReturnValueOnce('blob:second').mockReturnValueOnce('blob:first');
+    const revoke = vi.spyOn(URL, 'revokeObjectURL');
+    const files = [
+      { id: 'first', name: 'proof-of-address.pdf', mime_type: 'application/pdf' },
+      { id: 'second', name: 'income-proof.pdf', mime_type: 'application/pdf' },
+    ];
+    const download = vi.fn(async () => new Blob(['synthetic'], { type: 'application/pdf' }));
+    const runtime = { withVerifiedAccount: fn => fn('synthetic-token'), api: { downloadSupportingDocument: download } };
+    render(<PrivateDocuments runtime={runtime} files={files} recordId="synthetic-reference"
+      contextLabel="Synthetic participant" initialIndex={1} />);
+    const user = userEvent.setup();
+    const trigger = screen.getByRole('button', { name: 'View submitted documents' });
+    await user.click(trigger);
+    const dialog = screen.getByRole('dialog', { name: 'income-proof.pdf' });
+    expect(within(dialog).getByText('Synthetic participant')).toBeVisible();
+    expect(within(dialog).getByText('Document 2 of 2')).toBeVisible();
+    expect(await within(dialog).findByRole('link', { name: 'Open original' })).toHaveAttribute('href', 'blob:second');
+    expect(dialog.querySelector('object')).toHaveAttribute('data', 'blob:second');
+    await user.click(within(dialog).getByRole('button', { name: 'Previous document' }));
+    expect(dialog).toHaveAccessibleName('proof-of-address.pdf');
+    expect(within(dialog).getByText('Document 1 of 2')).toBeVisible();
+    expect(await within(dialog).findByRole('link', { name: 'Open original' })).toHaveAttribute('href', 'blob:first');
+    expect(revoke).toHaveBeenCalledWith('blob:second');
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(download.mock.calls.map(([file]) => file.id)).toEqual(['second', 'first']);
+    await user.keyboard('{Escape}');
+    expect(revoke).toHaveBeenCalledWith('blob:first');
+    expect(trigger).toHaveFocus();
+  } finally {
+    if (pdfViewerEnabled) Object.defineProperty(navigator, 'pdfViewerEnabled', pdfViewerEnabled);
+    else delete navigator.pdfViewerEnabled;
+  }
+});
+
+it('downloads again after a failed request on the same card', async () => {
+  const file = { id: 'pdf', name: 'proof.pdf', mime_type: 'application/pdf' };
+  const download = vi.fn().mockRejectedValueOnce(new Error('Temporary failure'))
+    .mockResolvedValueOnce(new Blob(['synthetic'], { type: 'application/pdf' }));
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  const runtime = { withVerifiedAccount: fn => fn('synthetic-token'), api: { downloadSupportingDocument: download } };
+  render(<PrivateDocuments runtime={runtime} files={[file]} />);
+  const button = screen.getByRole('button', { name: 'Download proof.pdf' });
+  await userEvent.click(button);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Temporary failure');
+  await userEvent.click(button);
+  await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+  expect(download).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
 it('keeps Escape and Tab inside a document dialog nested in a registration dialog',async()=>{

@@ -7,35 +7,45 @@ export function PrivateDocuments({
   runtime,
   files = [],
   recordId = '',
-  thumbnailOnly = false
+  thumbnailOnly = false,
+  contextLabel = '',
+  initialIndex
 }) {
   const auth = useSyncExternalStore(runtime.subscribe || noop, runtime.getSnapshot || empty);
-  const identity = `${auth?.revision || 0}:${auth?.user?.id || ''}:${recordId}:${files.map(f => f.id).join(',')}`;
+  const identity = JSON.stringify([auth?.revision, auth?.user?.id, recordId, files.map(f => f.id)]);
   const previewOwner = useRef({ runtime, id: auth?.user?.id, revision: auth?.revision });
-  if (thumbnailOnly && (!auth?.user || auth.checking || auth.identityBlocked ||
+  if (files.length > 0 && runtime.getSnapshot && (!auth?.user || auth.checking || auth.identityBlocked ||
     previewOwner.current.runtime !== runtime || previewOwner.current.id !== auth.user.id ||
     previewOwner.current.revision !== auth.revision)) return null;
-  return <DocumentSession key={identity} runtime={runtime} files={files} thumbnailOnly={thumbnailOnly} />;
+  return <DocumentSession key={identity} runtime={runtime} files={files} thumbnailOnly={thumbnailOnly}
+    contextLabel={contextLabel || (recordId ? tr('Application reference') + ': ' + recordId : '')}
+    initialIndex={initialIndex} />;
 }
-function DocumentSession({ runtime, files, thumbnailOnly }) {
+function DocumentSession({ runtime, files, thumbnailOnly, contextLabel, initialIndex }) {
   const [selected, setSelected] = useState(null);
+  const start = Number.isInteger(initialIndex) && initialIndex >= 0 && initialIndex < files.length ? initialIndex : 0;
   const cards = (
     <div className={thumbnailOnly ? "document-cards document-cards-compact" : "document-cards"}>
-      {files.map(file => <DocumentCard key={file.id} runtime={runtime} file={file}
-        thumbnailOnly={thumbnailOnly} onPreview={trigger => setSelected({ file, trigger })} />)}
+      {files.map((file, index) => <DocumentCard key={file.id} runtime={runtime} file={file}
+        thumbnailOnly={thumbnailOnly} onPreview={trigger => setSelected({ index, trigger })} />)}
     </div>
   );
   if (thumbnailOnly) return cards;
   return <section className="private-documents"><h4>{tr('Supporting documents')} ({files.length})</h4>
  <p className="small muted">{tr('Private downloads verify your current account. No document is cached for offline access.')}</p>
  {!files.length && <p>{tr('No supporting documents.')}</p>}
+ {initialIndex !== undefined && files.length > 0 &&
+   <button type="button" className="button button-quiet" onClick={event => setSelected({ index: start, trigger: event.currentTarget })}>
+     {tr('View submitted documents')}
+   </button>}
  {cards}
- {selected && <DocumentViewer runtime={runtime} file={selected.file} onClose={() => {
+ {selected && <DocumentViewer runtime={runtime} files={files} index={selected.index} contextLabel={contextLabel}
+   onNavigate={index => setSelected(current => ({ ...current, index }))} onClose={() => {
       setSelected(null);
       selected.trigger?.focus();
     }} />}</section>;
 }
-function usePrivateBlob(runtime, file, enabled = true) {
+function usePrivateBlob(runtime, file, enabled = true, attempt = 0) {
   const [state, setState] = useState({
     url: null,
     error: '',
@@ -51,9 +61,9 @@ function usePrivateBlob(runtime, file, enabled = true) {
       error: '',
       loading: true
     });
-    runtime.withVerifiedAccount(token => runtime.api.downloadSupportingDocument(file, token, {
+    Promise.resolve().then(() => active && runtime.withVerifiedAccount(token => active && runtime.api.downloadSupportingDocument(file, token, {
       signal: controller.signal
-    })).then(blob => {
+    }))).then(blob => {
       if (!active) return;
       url = URL.createObjectURL(blob);
       setState({
@@ -73,7 +83,7 @@ function usePrivateBlob(runtime, file, enabled = true) {
       controller.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [runtime, file.id, enabled]);
+  }, [runtime, file.id, enabled, attempt]);
   return state;
 }
 function DocumentCard({
@@ -86,12 +96,13 @@ function DocumentCard({
   const state = usePrivateBlob(runtime, file, image);
   const [failed, setFailed] = useState(false);
   const [download, setDownload] = useState(false);
-  const original = usePrivateBlob(runtime, file, download);
+  const [attempt, setAttempt] = useState(0);
+  const original = usePrivateBlob(runtime, file, download, attempt);
   useEffect(() => {
     if (!original.url) return;
     const link = document.createElement('a');
     link.href = original.url;
-    link.download = shownName(file);
+    link.download = file.name;
     link.click();
     const timer = setTimeout(() => setDownload(false), 0);
     return () => clearTimeout(timer);
@@ -100,7 +111,7 @@ function DocumentCard({
     {image && state.url && !failed
       ? <img src={state.url} alt={`${tr('Document thumbnail')}: ${shownName(file)}`} onError={() => setFailed(true)} />
       : <span className="document-symbol">{image ? tr('Image') : tr('PDF document')}</span>}
-    <strong>{shownName(file)}</strong>
+    <strong className="document-file-name" title={file.name}>{shownName(file)}</strong>
   </>;
   return <article className="document-card">
  {thumbnailOnly ? label : (
@@ -113,20 +124,24 @@ function DocumentCard({
  <span role="status" className="small">{tr(state.loading ? 'Loading private document…' : state.error || failed ? 'Preview unavailable' : 'Private document')}</span>
  {state.error && <p role="alert">{tr(state.error)}</p>}
  {!thumbnailOnly && <div className="form-actions">
- <button type="button" className="text-button" disabled={original.loading && download} onClick={() => setDownload(true)}>{tr('Download')} {shownName(file)}</button></div>}
+ <button type="button" className="text-button" disabled={original.loading && download} onClick={() => {
+   setAttempt(current => current + 1);
+   setDownload(true);
+ }}>{tr('Download')} {shownName(file)}</button></div>}
  {original.error && <p role="alert">{tr(original.error)}</p>}
  </article>;
 }
 function DocumentViewer({
   runtime,
-  file,
-  onClose
+  files,
+  index,
+  contextLabel,
+  onClose,
+  onNavigate
 }) {
-  const state = usePrivateBlob(runtime, file);
-  const image = file.mime_type.startsWith('image/');
+  const file = files[index];
   const panel = useRef(null);
-  const [zoom, setZoom] = useState(1);
-  const [failed, setFailed] = useState(false);
+  const title = useRef(null);
   useEffect(() => {
     panel.current?.querySelector('button')?.focus();
     const previous = document.body.style.overflow;
@@ -154,10 +169,34 @@ function DocumentViewer({
       }
     }
   };
+  const navigate = next => {
+    onNavigate(next);
+    title.current?.focus();
+  };
   return <div className="document-backdrop"><section ref={panel} className="document-viewer" role="dialog" aria-modal="true" aria-label={shownName(file)} onKeyDown={keyboard}>
- <h2>{shownName(file)}</h2>
+ <h2 ref={title} tabIndex={-1} className="document-file-name" title={file.name}>{shownName(file)}</h2>
+ {contextLabel && <p className="small muted">{contextLabel}</p>}
+ <p className="small" aria-live="polite">{tr('Document {{current}} of {{total}}', { current: index + 1, total: files.length })}</p>
  <div className="document-toolbar">
    <button className="button" onClick={onClose}>{tr('Close')}</button>
+   {files.length > 1 && <>
+     <button className="button button-quiet" disabled={index === 0} onClick={() => navigate(index - 1)}>{tr('Previous document')}</button>
+     <button className="button button-quiet" disabled={index === files.length - 1} onClick={() => navigate(index + 1)}>{tr('Next document')}</button>
+   </>}
+ </div>
+ <DocumentPreview key={file.id} runtime={runtime} file={file} />
+ </section></div>;
+}
+
+function DocumentPreview({ runtime, file }) {
+  const state = usePrivateBlob(runtime, file);
+  const image = file.mime_type.startsWith('image/');
+  const pdf = file.mime_type === 'application/pdf';
+  const [zoom, setZoom] = useState(1);
+  const [failed, setFailed] = useState(false);
+  const pdfFallback = tr('Open the PDF in a new tab or download the original.');
+  return <>
+ <div className="document-toolbar">
    {image && <>
      <button className="button button-quiet" onClick={() => setZoom(1)}>{tr('Fit')}</button>
      <button className="button button-quiet" aria-label={tr('Zoom out')} disabled={zoom <= 0.5} onClick={() => setZoom(z => Math.max(.5, z - .25))}>−</button>
@@ -166,12 +205,19 @@ function DocumentViewer({
    </>}
    {state.url && <>
      <a className="button" href={state.url} target="_blank" rel="noopener noreferrer">{tr('Open original')}</a>
-     <a className="button button-quiet" href={state.url} download={shownName(file)}>{tr('Download')}</a>
+     <a className="button button-quiet" href={state.url} download={file.name}>{tr('Download')}</a>
    </>}
  </div>
  {state.loading && <p role="status">{tr('Loading private document…')}</p>}{state.error && <p role="alert">{tr(state.error)}</p>}
  <div className="document-stage">{state.url && (image && !failed ? <img src={state.url} style={{
           width: `${zoom * 100}%`
-        }} alt={shownName(file)} onError={() => setFailed(true)} /> : <p>{tr(file.mime_type === 'application/pdf' ? 'Open the PDF in a new tab or download the original.' : 'Preview unavailable. Download the original document to inspect it in a trusted viewer.')}</p>)}</div>
- </section></div>;
+        }} alt={shownName(file)} onError={() => setFailed(true)} /> : pdf ? <>
+          {navigator.pdfViewerEnabled && !failed &&
+            <object className="document-pdf" data={state.url} type="application/pdf"
+              aria-label={shownName(file)} height="480" width="100%" onError={() => setFailed(true)}>
+              <p>{pdfFallback}</p>
+            </object>}
+          <p>{pdfFallback}</p>
+        </> : <p>{tr('Preview unavailable. Download the original document to inspect it in a trusted viewer.')}</p>)}</div>
+ </>;
 }
