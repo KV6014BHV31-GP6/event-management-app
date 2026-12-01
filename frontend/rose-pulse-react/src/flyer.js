@@ -1,13 +1,9 @@
-import { locale, tr } from './i18n/index.js';
+import { tr } from './i18n/index.js';
+import { formatEventSchedule } from './shell-event-time.js';
 const xml=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 function lines(text,width=54){return String(text||'').split(/\r?\n/).flatMap(paragraph=>{const result=[];let line='';for(const word of paragraph.split(/\s+/)){if(line.length+word.length+1>width&&line){result.push(line);line='';}for(let i=0;i<word.length;i+=width){const part=word.slice(i,i+width);if(i){result.push(line);line='';}line+=(line?' ':'')+part;}}result.push(line);return result;});}
-export function flyerSchedule({ start_time, end_time, timezone }) {
-  const format = new Intl.DateTimeFormat(locale(), {
-    dateStyle: 'long', timeStyle: 'short', timeZone: timezone,
-  });
-  const start = format.format(new Date(start_time));
-  const end = end_time ? format.format(new Date(end_time)) : null;
-  return (end ? start + ' – ' + end : start) + ' (' + timezone + ')';
+export function flyerSchedule(event) {
+  return formatEventSchedule(event);
 }
 
 export function approvedFlyerSvg(promotion) {

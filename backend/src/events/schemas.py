@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from enum import Enum
 from pydantic import BaseModel, Field, model_validator, field_validator
-from typing import Optional
+from typing import Literal, Optional
 from src.files.schemas import FileReference
 
 
@@ -115,6 +115,7 @@ class EventResponse(BaseModel):
     quota: EventQuotaAggregate  # Real-time computed quota summary block
     image_files: list[FileReference] = Field(default_factory=list)
     workflow: dict | None = None
+    registration_state: Literal['upcoming', 'open', 'closed', 'ended'] | None = None
 
     class Config:
         from_attributes = True

@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useId } from 'react';
 import { demoTransport } from './demo-transport.js';
 import { tr } from './i18n/index.js';
+import { validateRegistrationOptions } from './offline/options.js';
 
 // Match both code and the deposited staging label. Arbitrary API labels remain authoritative.
 const stagingLabels = {
@@ -18,51 +19,71 @@ const optionLabel = row => {
   return entry && entry[0] === row.name ? tr(entry[1]) : row.name;
 };
 
-export function storedIncomeLabel(record) {
+export function storedAgeLabel(record, options = cachedOptions) {
+  return configuredLabel(options?.age_groups, record.age_group_code);
+}
+
+export function storedIncomeLabel(record, options = cachedOptions) {
   if (record.income_band_code === null) return tr('Not provided');
-  return record.income_band_code || tr('Unavailable');
+  return configuredLabel(options?.income_bands, record.income_band_code);
+}
+
+function configuredLabel(rows, code) {
+  const row = rows?.find(item => item.code === code);
+  return row ? optionLabel(row) : tr('Unavailable');
 }
 
 let cachedOptions;
-export async function loadRegistrationOptions() {
-  const response = await demoTransport.fetch('/api/v1/registration-options');
-  if (!response.ok) throw new Error('Registration options unavailable');
-  const value = await response.json();
-  for (const key of ['age_groups', 'income_bands']) {
-    if (!Array.isArray(value[key]) || value[key].some(row =>
-      typeof row.code !== 'string' || !row.code.trim() || row.code.length > 20 ||
-      typeof row.name !== 'string' || !row.name.trim()) ||
-      new Set(value[key].map(row => row.code)).size !== value[key].length)
-      throw new Error('Invalid registration options');
+
+export async function loadRegistrationOptions({ signal, timeoutMs = 15000 } = {}) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal?.aborted) abort();
+  signal?.addEventListener('abort', abort, { once: true });
+  const timer = setTimeout(abort, timeoutMs);
+  try {
+    const response = await demoTransport.fetch('/api/v1/registration-options', {
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+    if (!response.ok) throw new Error('Registration options unavailable');
+    cachedOptions = validateRegistrationOptions(await response.json());
+    return cachedOptions;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
   }
-  cachedOptions = value;
-  return value;
 }
 
-export function RegistrationGroups() {
+// undefined loads the online lookup. null means the downloaded event has no saved lookup.
+export function RegistrationGroups({ options: downloaded, defaultValues = {} } = {}) {
   const prefix = useId();
-  const [options, setOptions] = useState(cachedOptions);
+  const [liveOptions, setOptions] = useState(cachedOptions);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const options = downloaded === undefined ? liveOptions : downloaded;
   useEffect(() => {
+    if (downloaded !== undefined) return;
     let current = true;
-    loadRegistrationOptions().then(value => { if (current) { setOptions(value); setFailed(false); } })
+    const controller = new AbortController();
+    loadRegistrationOptions({ signal: controller.signal }).then(value => { if (current) { setOptions(value); setFailed(false); } })
       .catch(() => { if (current) setFailed(true); });
-    return () => { current = false; };
-  }, [attempt]);
+    return () => { current = false; controller.abort(); };
+  }, [downloaded, attempt]);
   return <>
     {[['age_group_code', 'Age group', 'age_groups', true],
       ['income_band_code', 'Income group (optional)', 'income_bands', false]].map(([name, label, key, required]) =>
       <label className="field" key={name}>
-        <span>{tr(label)}</span>
-        <select name={name} required={required} defaultValue="" aria-label={tr(label)} aria-describedby={prefix + name + '-status'}>
+        <span>{tr(label)} {required && <small>{tr('Required')}</small>}</span>
+        <select name={name} required={required} defaultValue={defaultValues[name] ?? ""} aria-label={tr(label)} aria-describedby={prefix + name + '-status'}>
           <option value="">{tr(required ? 'Choose an option' : 'Not provided')}</option>
           {(options?.[key] || []).map(row => <option value={row.code} key={row.code}>{optionLabel(row)}</option>)}
         </select>
-        <small id={prefix + name + '-status'}>{tr(failed && !options ? 'Options could not be loaded.' :
+        <small id={prefix + name + '-status'}>{tr(downloaded === null ? 'Reconnect and download this event again to save its options.' :
+          failed && !options ? 'Options could not be loaded.' :
           !options ? 'Loading options…' : !options[key].length ? 'Options have not been configured.' :
           required ? 'Select your age group.' : 'You may leave this blank.')}</small>
       </label>)}
-    {failed && <button type="button" className="text-button" onClick={() => setAttempt(value => value + 1)}>{tr('Retry options')}</button>}
+    {downloaded === undefined && failed && <button type="button" className="text-button" onClick={() => setAttempt(value => value + 1)}>{tr('Retry options')}</button>}
   </>;
 }

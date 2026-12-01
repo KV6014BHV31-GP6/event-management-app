@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import { COMMUNITY_EVENT_IDS, EXERCISE_EVENT_IDS, discoveryView, eventGroup, readDiscovery } from './event-discovery.js';
+import { COMMUNITY_EVENT_IDS, EXERCISE_EVENT_IDS, discoveryView, eventGroup, eventPresentation, readDiscovery } from './event-discovery.js';
+import { changeLanguage } from './i18n/index.js';
+import { fixtureContent } from './event-fixture-content.js';
 const community = [...COMMUNITY_EVENT_IDS].map((public_id, i) => ({public_id, title: `Community ${i}`}));
 const exercises = [...EXERCISE_EVENT_IDS].map(public_id => ({public_id, title: 'Community exercise title'}));
 describe('explicit release discovery', () => {
@@ -9,7 +11,7 @@ describe('explicit release discovery', () => {
     expect(discoveryView(rows).slice(0,6)).toEqual(community);
     expect(discoveryView(rows,'community')).toHaveLength(6);
     expect(discoveryView(rows,'demo')).toEqual(exercises);
-    expect(discoveryView(rows)).toHaveLength(9);
+    expect(discoveryView(rows)).toHaveLength(7);
   });
   it('reads both server pages before grouping, retaining keyword and abort signal', async () => {
     const rows = [...exercises, ...community], signal = new AbortController().signal;
@@ -23,6 +25,37 @@ describe('explicit release discovery', () => {
     const api = {getEvents:vi.fn().mockResolvedValueOnce({data:community,page:1,total_pages:2}).mockRejectedValueOnce(new Error('read failed'))};
     await expect(readDiscovery(api,{page:1,pageSize:6})).rejects.toThrow('read failed');
   });
+});
+
+it('puts a newly published managed event in Community and sorts upcoming events by date', () => {
+  const now = Date.parse('2026-12-01T00:00:00Z');
+  const newEvent = { public_id: 'new-managed', workflow: { state: 'published' },
+    start_time: '2026-12-05T01:00:00Z', end_time: '2026-12-05T02:00:00Z' };
+  const later = { ...community[0], start_time: '2026-12-17T01:00:00Z', end_time: '2026-12-17T02:00:00Z' };
+  const past = { ...community[1], start_time: '2026-11-24T01:00:00Z', end_time: '2026-11-24T02:00:00Z' };
+  const records = [later, past, exercises[0], newEvent];
+  expect(discoveryView(records, 'community', now)).toEqual([newEvent, later]);
+  expect(discoveryView(records, 'past', now)).toEqual([past]);
+  expect(discoveryView(records, 'demo', now)).toEqual([exercises[0]]);
+});
+
+it('translates the exact known release fixture but preserves organizer-authored copy', async () => {
+  const public_id = [...COMMUNITY_EVENT_IDS][0];
+  const fixture = fixtureContent[public_id];
+  const event = { public_id, ...Object.fromEntries(Object.entries(fixture).map(([field, [english]]) => [field, english])) };
+  await changeLanguage('ms', null);
+  try {
+    expect(eventPresentation(event)).toMatchObject({
+      title: fixture.title[1], overview: fixture.overview[1], location: fixture.location[1], contentLanguage: 'ms',
+    });
+    const edited = { ...event, overview: 'A revised description from the event organiser.' };
+    expect(eventPresentation(edited)).toMatchObject({ overview: edited.overview, originalContent: true });
+    expect(eventPresentation({ public_id: 'managed', title: 'New event' })).toMatchObject({
+      title: 'New event', originalContent: true,
+    });
+  } finally {
+    await changeLanguage('en', null);
+  }
 });
 
 

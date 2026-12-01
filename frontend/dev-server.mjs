@@ -46,6 +46,7 @@ const operationsAllowed = (method, path) => {
 const v2Allowed = (method, path) => {
   if (path.startsWith('/api/v2/operations/')) return operationsAllowed(method, path);
   if (isV2FileUpload(method, path) || (method === 'GET' && V2_DOCUMENT.test(path))) return true;
+  if (method === 'GET' && new RegExp(`^/api/v2/files/receipts/${V2_UUID}$`).test(path)) return true;
   if (['GET', 'HEAD'].includes(method) && new RegExp(`^/api/v2/files/${V2_ID}/content$`).test(path)) return true;
   if (method === 'GET' && ['/api/v2/me/events', '/api/v2/me/registrations', '/api/v2/analytics/registrations'].includes(path)) return true;
   if (method === 'POST' && new RegExp(`^/api/v2/registrations/${V2_ID}/cancel$`).test(path)) return true;
@@ -139,6 +140,7 @@ export function createDevServer({upstream = 'http://127.0.0.1:8000', root = ROOT
         const headers = {'Accept':'application/json'};
         for (const name of ['content-type', 'authorization', 'x-guest-grant', 'x-demo-challenge', 'x-application-key']) if (request.headers[name]) headers[name] = request.headers[name];
         if (recoveryCapabilityRoute(rawPath) && request.headers['x-account-recovery']) headers['x-account-recovery'] = request.headers['x-account-recovery'];
+        if (request.method === 'POST' && rawPath === '/api/v2/files' && request.headers['x-upload-operation-id']) headers['x-upload-operation-id'] = request.headers['x-upload-operation-id'];
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeout);
         try {

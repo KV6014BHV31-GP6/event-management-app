@@ -1,5 +1,5 @@
 import { it, expect, vi } from 'vitest';
-import { createDemoTransport } from './demo-transport.js';
+import { createDemoTransport, isLoopbackHost } from './demo-transport.js';
 it('blocks v1 v2 and file paths offline without a request', async () => {
   const fetch = vi.fn();
   const t = createDemoTransport({
@@ -48,4 +48,21 @@ it('keeps synthetic draft profile but cannot arm public presenter transport', as
     vi.unstubAllEnvs();
     vi.resetModules();
   }
+});
+
+it('limits presenter tools to loopback hostnames', () => {
+  for (const host of ['localhost', '[::1]', '127.0.0.7']) expect(isLoopbackHost(host)).toBe(true);
+  for (const host of ['0.0.0.0', 'preview.example.com', 'localhost.example.com', undefined])
+    expect(isLoopbackHost(host)).toBe(false);
+});
+
+it('clears armed faults, counters and saved simulated offline mode on reset', async () => {
+  const storage = { getItem: vi.fn(), setItem: vi.fn() };
+  const transport = createDemoTransport({ enabled: true, storage });
+  transport.offline();
+  transport.loseNextAck();
+  await expect(transport.fetch('/api/v2/events')).rejects.toThrow(/Simulated offline/);
+  transport.reset();
+  expect(transport.getSnapshot()).toMatchObject({ mode: 'connected', loseAck: false, requests: 0, blocked: 0 });
+  expect(storage.setItem).toHaveBeenLastCalledWith('rose.demo.synthetic.network', 'connected');
 });

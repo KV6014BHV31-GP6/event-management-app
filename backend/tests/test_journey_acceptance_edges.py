@@ -414,6 +414,7 @@ async def test_demand_threshold(client, db_session, monkeypatch, approved):
 
 async def corrected_outcome_case(client, db, monkeypatch, actor):
     case = await seed_event(db, monkeypatch)
+    clock_at(monkeypatch, case['clock'])
     reg = await add_registration(db, case, status=Status.approved, leader='one', operator='one')
     reg.phone = 'SYNTHETIC11'
     reg_id = reg.id
@@ -431,22 +432,27 @@ async def corrected_outcome_case(client, db, monkeypatch, actor):
     view = await client.get(url, headers=auth(case['users'][actor]))
     assert view.status_code == 200
     value = view.json()
-    assert value['booking_state'] == 'pending' and value['review']['state'] == 'awaiting_review'
+    assert value['booking_state'] == 'confirmed' and value['review']['state'] == 'eligible'
     assert value['attribution'] == original['attribution']
+    assert value['correction_history'] == [{
+        'note': 'Synthetic contact correction', 'submitted_at': receipt['recorded_at'],
+        'submitted_by': {'role': case['users'][actor].role.value, 'user_id': case['users'][actor].id},
+        'changed_fields': ['phone'], 're_review': False,
+    }]
     updated = await db.get(RegistrationModel, reg_id, populate_existing=True)
     assert updated.phone == 'SYNTHETIC22' and updated.event_id == case['event'].id
     await bound_messages(db, case, 'correction', [reg_id],
-                         'Synthetic application updated; awaiting review.', expected_hint='***22')
+                         'Synthetic application updated; existing booking status retained.', expected_hint='***22')
     operation = await db.get(JourneyOperation, receipt['operation_id'], populate_existing=True)
     assert operation.actor == case['users'][actor].id and operation.event_id == case['event'].id
     assert operation.receipt == receipt
     assert receipt['kind'] == 'registration_correction' and receipt['resource_id'] == reg_id
-    assert receipt['effects'] == {'registration_id': reg_id, 'status': 'pending'}
+    assert receipt['effects'] == {'registration_id': reg_id, 'status': 'approved'}
     before_replay = await store_fingerprint(db)
     replay = await client.post(corrected.request.url, headers=auth(case['users'][actor]), content=corrected.request.content)
     assert replay.status_code == 200 and replay.json() == receipt
     await bound_messages(db, case, 'correction', [reg_id],
-                         'Synthetic application updated; awaiting review.', expected_hint='***22')
+                         'Synthetic application updated; existing booking status retained.', expected_hint='***22')
     assert await store_fingerprint(db) == before_replay
 
 

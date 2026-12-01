@@ -172,17 +172,36 @@ describe("versioned actor-scoped IndexedDB queue", () => {
     expect((await db.drafts(actor))[0].state).toBe("needs_review");
     await db.close();
   });
-  it("requires explicit delete-all confirmation and preserves other actor data", async () => {
+  it("clears only settled registration data and preserves unfinished work and other actors", async () => {
     const db = store();
-    await saved(db);
+    const settled = await saved(db);
+    await db.queue(actor, settled.client_submission_id);
+    const batch = await db.prepareBatch(actor, event.public_id);
+    await db.applyReceipts(actor, batch.batch_id, [{ client_submission_id: settled.client_submission_id, outcome: "accepted" }]);
+    const unsent = await saved(db);
     await saved(db, other);
     await expect(db.deleteActor(actor)).rejects.toMatchObject({
       code: "offline_delete_confirmation",
     });
     await db.deleteActor(actor, { confirmed: true });
-    expect(await db.drafts(actor)).toEqual([]);
-    expect(await db.events(actor)).toEqual([]);
+    expect((await db.drafts(actor)).map(row => row.client_submission_id)).toEqual([unsent.client_submission_id]);
+    expect(await db.events(actor)).toHaveLength(1);
+    expect(await db.batches(actor)).toHaveLength(0);
     expect(await db.drafts(other)).toHaveLength(1);
+    await db.close();
+  });
+  it("retains an expired uncertain batch with its original immutable request", async () => {
+    let timestamp = 1;
+    const db = createOfflineStore({ name: crypto.randomUUID(), now: () => timestamp });
+    const draft = await saved(db, actor, { retentionDays: 1 });
+    await db.queue(actor, draft.client_submission_id);
+    const batch = await db.prepareBatch(actor, event.public_id);
+    await db.markUnknown(actor, batch.batch_id);
+    timestamp += 86400001;
+    expect(await db.purgeExpired(actor)).toBe(0);
+    await db.deleteActor(actor, { confirmed: true });
+    expect((await db.batch(actor, batch.batch_id)).request).toEqual(batch.request);
+    expect((await db.drafts(actor))[0].state).toBe("needs_review");
     await db.close();
   });
   it("expires unsynced synthetic drafts under their explicitly chosen retention", async () => {

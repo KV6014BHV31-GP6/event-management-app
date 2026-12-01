@@ -1,13 +1,17 @@
 """Private bounded uploads and purpose-checked associations; no filesystem paths in responses."""
 from pathlib import Path
+from hashlib import sha256
 import re
 import ulid
 from fastapi import HTTPException, UploadFile
-from sqlalchemy import select, delete
+from sqlalchemy import select, delete, update, false
 from src.core.config import settings
+from src.journey.models import JourneyState
+from src.journey.policy import enabled
 from src.phase2.models import AssetModel, EventImageModel, RegistrationDocumentModel
 from src.events.models import EventModel
 from src.registrations.models import RegistrationModel
+from src.users.models import UserModel
 
 MAX_BYTES=8*1024*1024
 def directory(): return Path(settings.PRIVATE_UPLOAD_DIR).resolve()
@@ -39,21 +43,64 @@ async def read_upload(file:UploadFile,purpose):
     if purpose=='event_image' and not mime.startswith('image/'):raise HTTPException(422,'Event image purpose requires an image.')
     return name, mime, extension, data
 
-async def upload(db,user,file:UploadFile,purpose):
+def upload_receipt_key(owner_id, operation_id):
+    return f'upload_receipt:{owner_id}:{operation_id}'
+
+
+async def upload_receipt(db, owner_id, operation_id):
+    receipt = await db.get(JourneyState, upload_receipt_key(owner_id, operation_id))
+    asset = await db.get(AssetModel, receipt.data['file_id']) if receipt else None
+    if asset is None or asset.owner_id != owner_id:
+        raise HTTPException(404, 'Upload receipt not found.')
+    return summary(asset)
+
+
+async def upload(db,user,file:UploadFile,purpose,operation_id=None):
     name, mime, extension, data = await read_upload(file, purpose)
     size = len(data)
+    if operation_id is not None:
+        owner_id = user.id
+        receipt_key = upload_receipt_key(owner_id, operation_id)
+        if db.get_bind().dialect.name == 'sqlite':
+            # SQLite ignores FOR UPDATE. Acquire its write lock without changing any rows.
+            await db.execute(update(JourneyState).where(false()).values(key=JourneyState.key))
+        else:
+            owner = await db.scalar(select(UserModel.id).where(UserModel.id == owner_id).with_for_update())
+            if owner is None:
+                raise HTTPException(401, 'Authentication required.')
+        await enabled(db, owner_id)
+        receipt = await db.get(JourneyState, receipt_key, populate_existing=True)
+        payload = {'content_sha256': sha256(data).hexdigest(), 'name': name, 'mime_type': mime, 'purpose': purpose}
+        if receipt is not None:
+            if receipt.data['payload'] != payload:
+                raise HTTPException(409, 'Upload operation already used for a different file.')
+            return await upload_receipt(db, owner_id, operation_id)
+
     file_id=str(ulid.ULID()); key=file_id+'.'+extension
     root=directory(); root.mkdir(parents=True,exist_ok=True); path=root/key
     assert path.resolve().is_relative_to(root)
+    created = False
     try:
-        with path.open('xb') as output:output.write(data)
-        asset=AssetModel(id=file_id,owner_id=user.id,purpose=purpose,name=name,mime_type=mime,size=size,storage_key=key)
-        db.add(asset); await db.commit(); await db.refresh(asset)
-        return summary(asset)
-    except Exception:
+        with path.open('xb') as output:
+            created = True
+            output.write(data)
+        asset = AssetModel(id=file_id, owner_id=user.id, purpose=purpose, name=name,
+                           mime_type=mime, size=size, storage_key=key)
+        db.add(asset)
+        if operation_id is not None:
+            db.add(JourneyState(key=receipt_key, kind='upload_receipt',
+                                data={'file_id': file_id, 'payload': payload}))
+        await db.flush()
+        result = summary(asset)
+    except BaseException:
         await db.rollback()
-        path.unlink(missing_ok=True)
+        if created:
+            path.unlink(missing_ok=True)
         raise
+    # A failed commit acknowledgement can leave committed rows. Keep their file
+    # available for receipt lookup and let the request dependency release the session.
+    await db.commit()
+    return result
 
 async def validate(db,ids,actor_id,purpose,offline_scope=None):
     if len(ids)>3 or len(set(ids))!=len(ids):raise HTTPException(422,'Use at most3 distinct file IDs.')

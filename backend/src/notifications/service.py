@@ -3,7 +3,7 @@ Claims commit before I/O; cancellation rechecks under the event lock. Unknown ne
 """
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
-from src.notifications.repo import NotificationRepository, delivery_status
+from src.notifications.repo import NotificationRepository, compatibility_view, delivery_status
 from src.notifications.schemas import RegistrationContext
 from src.notifications.whatsapp_sender import DeliveryResult
 from src.journey.models import JourneyState
@@ -14,10 +14,28 @@ import logging
 from zoneinfo import ZoneInfo
 logger=logging.getLogger(__name__)
 
+REMINDER_NOTIFICATION_TYPES = {'7d': 'event_reminder_7_days', '1d': 'event_reminder_1_day'}
+
 class NotificationService:
     def __init__(self, notification_repo=None, clock=None):
         self.repo=notification_repo or NotificationRepository()
         self.clock=clock or (lambda: datetime.now(timezone.utc))
+
+    async def outbox_view(self, db, row):
+        view = compatibility_view(row)
+        if row.data.get('kind') != 'scheduled_reminder' or (view.get('message') or '').strip():
+            return view
+        registration_id = row.data.get('registration_id')
+        notification_type = REMINDER_NOTIFICATION_TYPES.get(row.data.get('reminder_type'))
+        if not registration_id or not notification_type:
+            return view
+        context = await self.repo.get_registration_context(db, registration_id)
+        if not context or context.event_id != row.event_id:
+            return view
+        original_start = row.data.get('event_start_at') or row.data.get('expires_at')
+        if original_start:
+            context = context.model_copy(update={'event_start_time': dt(original_start)})
+        return {**view, 'message': await self.build_message(notification_type, context)}
 
     async def recover_stale_claims(self,db):
         rows=list((await db.scalars(select(JourneyState).where(JourneyState.kind=='outbox').order_by(JourneyState.event_id,JourneyState.key))).all())
@@ -86,9 +104,11 @@ class NotificationService:
             result=await whatsapp_sender.send(phone_number=context.participant_phone,message=message)
         except Exception:
             result=DeliveryResult('unknown',code='PROVIDER_RESULT_UNKNOWN')
+        snapshot = {'message': message} if notification.data['kind'] == 'scheduled_reminder' else {}
         await self.repo.mark(db,notification,result.status,provider_id=result.provider_id,
             provider='TWILIO' if result.status in {'accepted','delivered','unknown'} else 'DEMO_OUTBOX',
-            external_delivery=result.status=='delivered', error_code=result.code, processed_at=iso(self.clock()))
+            external_delivery=result.status=='delivered', error_code=result.code, processed_at=iso(self.clock()),
+            **snapshot)
         await db.commit()
 
     async def record_provider_receipt(self,db,key,provider_id,status):

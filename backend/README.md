@@ -4,6 +4,26 @@ This branch repairs the Austin Backend inherited from PR38 at `ff6e5d4fcdfb2f711
 
 Run the commands below from `backend/`. Use a dedicated local database and synthetic data only.
 
+## Managed lifecycle and Demo readback
+
+The registration window controls new submissions. Authorized organizers can review existing applications while the event is published and before it ends. An offered participant can accept or decline until the offer expires, subject to the same published-event boundary. New offers expire at the earlier of the configured offer duration and the event end. The existing scheduler reconciles expired holds under the event lock and can offer the freed place to the next eligible participant. It follows the existing `NU_NOTIFICATION_SCHEDULER` and `NU_NOTIFICATION_INTERVAL_SECONDS` settings.
+
+The existing synthetic guest verification path can also look up an unlinked assisted offline application using its reference and submitted phone. Each grant applies to one registration and lasts 15 minutes. The on-screen code is simulated. Recovery of a committed anonymous application with its original `X-Application-Key` lasts 24 hours from `recorded_at`. Later reads and exact replays return HTTP 410 with `RECOVERY_EXPIRED`. The original booking and duplicate protection remain in effect.
+
+Before the event ends, an authorized contact change keeps an approved or waitlisted booking. A changed set of supporting documents requires explicit `confirm_re_review: true` when the application is approved or waitlisted. Omit `file_ids` to preserve document associations. A complete, authorized list can retain, reorder, add or remove document associations using the existing file permissions. Correction history records the note, submitter role and user ID when present, time, changed fields and whether the application required review. Read it through the authorized Journey registration detail. `GET /api/v1/me/registrations/{registration_id}` retrieves the caller's own record with event context. Organizer review remains under the organizer routes.
+
+A managed edit that moves the event start shifts both check-in bounds by the same interval. Explicit top-level `checkin_opens_at` and `checkin_closes_at` can override the calculated bounds. Postponement accepts an optional `registration_opens_at`; omission uses the current opening. The server verifies that registration closes after it opens and by the event end, and that the check-in interval overlaps the event start or runs during the event. Check-in can retain the configured grace period after the event. An invalid update returns a field name with the error. Public event responses include `registration_state` as of the read. Legacy events past their end reject new applications.
+
+Managed quota statistics keep `available` as the compatible alias for `remaining_total`, which subtracts approved places and current offer holds from each pool. `reserved_remaining` is the unconsumed leader reservation commitment. `allocatable` subtracts that commitment from shared capacity. Assigned leaders can read their own remaining reservation and `allocatable_for_viewer`. Staff registration detail can report the allocatable count for that record's pool and operator. The server rechecks capacity at review time.
+
+Scheduled reminders store their preview when created and record the rendered message at processing. Older blank scheduled rows can display a read-only preview using their recorded event date. Use the existing delivery status and provider fields to distinguish a queued or dry-run reminder from outside delivery. Public signup and password recovery both accept 12–72 UTF-8 bytes.
+
+See the [isolated synthetic retake fixture](../docs/dev/NU_DEMO_RETAKE_FIXTURE.md) for separate rehearsal events, applications and attendance evidence.
+
+## Recovering online upload receipts
+
+Authenticated `POST /api/v2/files` accepts an optional `X-Upload-Operation-Id` UUIDv4 header and returns the existing private file reference. Use that same ID and account to check `GET /api/v2/files/receipts/{operation_id}` after an uncertain result. The GET returns the committed reference or HTTP 404. An identical retry with that ID returns the same reference. Changed valid content, name or purpose under the ID returns HTTP 409. The receipt does not change attachment eligibility or private content access. Upload paths that omit the header continue to return the usual reference.
+
 ## Assisted offline supporting documents
 
 For an existing development PostgreSQL database, run `python -m scripts.migrate_offline_documents --database <development-database-name>` with its existing non-superuser owner. This adds `phase2_offline_documents` and can be run again. A fresh development bootstrap creates the table through the standard metadata setup.

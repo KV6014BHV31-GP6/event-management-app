@@ -47,8 +47,8 @@ describe("user-triggered public sharing", () => {
       locationAt(unsafe);
       render(<EventShare event={event} />);
       expect(screen.queryByRole("link", { name: "Share on WhatsApp" })).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Messages / SMS" })).toBeDisabled();
-      expect(screen.getByRole("button", { name: "Copy event link" })).toBeDisabled();
+      expect(screen.queryByRole("button", { name: "Share via device" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Copy event link" })).not.toBeInTheDocument();
     },
   );
 
@@ -62,7 +62,7 @@ describe("user-triggered public sharing", () => {
     expect(screen.getByText(/Another phone cannot open it/)).toBeVisible();
     expect(screen.getByRole("button", { name: "WhatsApp demo" })).toBeEnabled();
     expect(screen.queryByRole("link", { name: "Share on WhatsApp" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Messages / SMS" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Share via device" })).not.toBeInTheDocument();
     expect(write).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Copy demo link" }));
     expect(write).toHaveBeenCalledExactlyOnceWith(local);
@@ -143,7 +143,7 @@ describe("user-triggered public sharing", () => {
     const share = vi.fn().mockRejectedValue(new DOMException("cancel", "AbortError"));
     vi.stubGlobal("navigator", { share, canShare: () => true });
     render(<EventShare event={event} />);
-    const button = screen.getByRole("button", { name: "Messages / SMS" });
+    const button = screen.getByRole("button", { name: "Share via device" });
     expect(share).not.toHaveBeenCalled();
     button.click();
     expect(share).toHaveBeenCalledExactlyOnceWith({
@@ -160,9 +160,20 @@ describe("user-triggered public sharing", () => {
     const user = userEvent.setup();
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
     render(<EventShare event={event} />);
-    expect(screen.getByRole("button", { name: "Messages / SMS" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Share via device" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Copy share message" }));
     expect(screen.getByRole("status")).toHaveTextContent(/Copy is unavailable/);
     expect(screen.getByLabelText("Event share message").value).toContain(url);
+  });
+
+  it("copies the full displayed message when the desktop system share sheet is unavailable", async () => {
+    locationAt(origin);
+    vi.stubGlobal("isSecureContext", false);
+    const user = userEvent.setup();
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    render(<EventShare event={event} />);
+    await user.click(screen.getByRole("button", { name: "Copy share message" }));
+    expect(write).toHaveBeenCalledExactlyOnceWith(screen.getByLabelText("Event share message").value);
+    expect(screen.getByRole("status")).toHaveTextContent("Event share message copied.");
   });
 });

@@ -1,4 +1,5 @@
 """Atomic managed allocation. Caller holds event lock; no helper commits."""
+from collections import Counter
 from datetime import timedelta
 from uuid import uuid4
 from sqlalchemy import select
@@ -16,24 +17,58 @@ async def meta(db,reg,create=True):
     if not row:row=await put(db,'registration:'+reg.id,'registration',{'review':'awaiting_review','reason':None,'updated_at':iso(),'entry_operator_id':reg.created_by_user_id,'attributed_leader_id':None,'source_kind':'unknown','source_evidence':'unknown'},reg.event_id)
     return row
 async def offers(db,event):return list((await db.scalars(select(JourneyState).where(JourneyState.event_id==event.id,JourneyState.kind=='offer'))).all())
-async def counts(db,event):
-    rows=await registrations(db,event);held=[r for r in await offers(db,event) if r.data['state']=='offered' and dt(r.data['expires_at'])>now()]
-    return {p:{'capacity':getattr(event,p+'_quota'),'approved':sum(r.status==Status.approved and pool(r)==p for r in rows),'offer_holds':sum(r.data['pool']==p for r in held)} for p in ('online','offline')}
-async def available(db,event,p,reg=None):
-    c=(await counts(db,event))[p];available=c['capacity']-c['approved']-c['offer_holds']
-    # Reserved offline slots are held for each active assignment; attribution never grants staff permission.
-    if p=='offline':
-        rows=await registrations(db,event);holds=await offers(db,event)
-        own=reg.created_by_user_id if reg else None
-        assignments=(await db.scalars(select(JourneyState).where(JourneyState.event_id==event.id,JourneyState.kind=='leader'))).all()
-        for a in assignments:
-            if not a.data['active'] or a.data['leader_id']==own:continue
-            occupied=0
-            for r in rows:
-                if pool(r)=='offline' and (r.status==Status.approved or any(o.data['registration_id']==r.id and o.data['state']=='offered' and dt(o.data['expires_at'])>now() for o in holds)):
-                    if r.created_by_user_id==a.data['leader_id']:occupied+=1
-            available-=max(0,a.data['reserved_quota']-occupied)
-    return max(0,available)
+
+
+def active_offer(offer, instant):
+    return offer.data['state'] == 'offered' and dt(offer.data['expires_at']) > instant
+
+
+def pool_counts(event, rows, held):
+    return {
+        p: {'capacity': getattr(event, p + '_quota'),
+            'approved': sum(r.status == Status.approved and pool(r) == p for r in rows),
+            'offer_holds': sum(r.data['pool'] == p for r in held)}
+        for p in ('online', 'offline')
+    }
+
+
+async def counts(db, event):
+    rows = await registrations(db, event)
+    instant = now()
+    held = [offer for offer in await offers(db, event) if active_offer(offer, instant)]
+    return pool_counts(event, rows, held)
+
+
+async def capacity_breakdown(db, event, rows=None):
+    if rows is None:
+        rows = await registrations(db, event)
+    instant = now()
+    held = [offer for offer in await offers(db, event) if active_offer(offer, instant)]
+    held_ids = {offer.data['registration_id'] for offer in held}
+    occupied = Counter(r.created_by_user_id for r in rows if pool(r) == 'offline' and
+                       (r.status == Status.approved or r.id in held_ids))
+    assignments = (await db.scalars(select(JourneyState).where(
+        JourneyState.event_id == event.id, JourneyState.kind == 'leader'))).all()
+    reserved = {a.data['leader_id']: max(0, a.data['reserved_quota'] - occupied[a.data['leader_id']])
+                for a in assignments if a.data['active']}
+    quota = pool_counts(event, rows, held)
+    for key, entry in quota.items():
+        remaining = max(0, entry['capacity'] - entry['approved'] - entry['offer_holds'])
+        reserved_remaining = sum(reserved.values()) if key == 'offline' else 0
+        entry.update(available=remaining, remaining_total=remaining, reserved_remaining=reserved_remaining,
+                     allocatable=max(0, remaining - reserved_remaining))
+    return quota, reserved
+
+
+def available_from_quota(quota, reserved, p, operator=None):
+    entry = quota[p]
+    other_reserved = entry['reserved_remaining'] - (reserved.get(operator, 0) if p == 'offline' else 0)
+    return max(0, entry['remaining_total'] - other_reserved)
+
+
+async def available(db, event, p, reg=None):
+    quota, reserved = await capacity_breakdown(db, event)
+    return available_from_quota(quota, reserved, p, reg.created_by_user_id if reg else None)
 async def message(db,event,reg,kind,key,text,scheduled=None):
     from src.notifications.repo import NotificationRepository
     return await NotificationRepository.create(db,event=event,reg=reg,kind=kind,key=key,message=text,
@@ -41,11 +76,10 @@ async def message(db,event,reg,kind,key,text,scheduled=None):
         due_at=iso(), expires_at=scheduled if kind in {'waitlist_offer','reminder'} else None,
         delivery_status='failed' if kind in __import__('os').getenv('NU_DEMO_OUTBOX_FAIL_KINDS','').split(',') else 'pending')
 async def allocate(db,event,reg,actor_id):
-    work=await admission(db,event)
-    await reconcile(db,event)
-    if reg.status!=Status.pending:fail('INVALID_TRANSITION')
+    require_booking_actions(event, await workflow(db, event))
     m=await meta(db,reg)
-    if m.data['review']=='correction_requested':fail('INVALID_TRANSITION')
+    if reg.status!=Status.pending or m.data['review']=='correction_requested':fail('INVALID_TRANSITION')
+    await reconcile(db,event)
     reg.status=Status.approved if await available(db,event,pool(reg),reg)>0 else Status.waiting
     reg.reviewed_by_user_id=actor_id;reg.reviewed_at=now()
     if reg.status==Status.waiting:reg.waitlisted_at=now()
@@ -72,24 +106,33 @@ async def candidate_enabled(db,event,reg):
 
 async def reconcile(db,event):
     work=await mutable(db,event)
-    if work.data['state']!='published':fail('EVENT_CLOSED')
-    for offer in await offers(db,event):
-        if offer.data['state']=='offered' and dt(offer.data['expires_at'])<=now():
+    if not work or work.data['state']!='published':fail('EVENT_CLOSED')
+    instant = now()
+    existing_offers = await offers(db, event)
+    changed = False
+    for offer in existing_offers:
+        if offer.data['state']=='offered' and min(dt(offer.data['expires_at']), dt(event.end_time)) <= instant:
             offer.data={**offer.data,'state':'expired'};offer.version+=1
             reg=await db.get(RegistrationModel,offer.data['registration_id'])
             # Expired candidates cannot immediately reacquire a hold before FIFO peers.
             m=await meta(db,reg);m.data={**m.data,'offer_expired':True};m.version+=1
             await message(db,event,reg,'offer_expired','expired:'+offer.key,'Your synthetic offer expired.')
+            changed = True
+    if not booking_actions_open(event, work):
+        return changed
+    held_registrations = {offer.data['registration_id'] for offer in existing_offers if active_offer(offer, instant)}
     for reg in await registrations(db,event):
-        m=await meta(db,reg)
-        if reg.status!=Status.waiting or m.data['review']!='eligible' or m.data.get('offer_expired'):continue
+        if reg.status!=Status.waiting or reg.id in held_registrations:continue
+        m=await meta(db,reg,False)
+        if m.data['review']!='eligible' or m.data.get('offer_expired'):continue
         if not await candidate_enabled(db,event,reg):continue
-        if any(o.data['registration_id']==reg.id and o.data['state']=='offered' and dt(o.data['expires_at'])>now() for o in await offers(db,event)):continue
         if await available(db,event,pool(reg),reg)<=0:continue
-        identifier=str(uuid4());expiry=iso(now()+timedelta(minutes=work.data['policy']['offer_minutes']))
+        identifier=str(uuid4());expiry=iso(min(instant+timedelta(minutes=work.data['policy']['offer_minutes']), dt(event.end_time)))
         await put(db,'offer:'+identifier,'offer',{'id':identifier,'registration_id':reg.id,'pool':pool(reg),'state':'offered','expires_at':expiry},event.id)
         await message(db,event,reg,'waitlist_offer','offer:'+identifier,'A synthetic booking place is offered; accept before expiry.',expiry)
+        changed = True
     await db.flush()
+    return changed
 async def cancel(db,event,reg,actor_id):
     await mutable(db,event)
     arrival=await state(db,'arrival:'+reg.id)

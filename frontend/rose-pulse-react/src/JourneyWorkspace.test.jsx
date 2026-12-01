@@ -98,8 +98,8 @@ it('submits null income and unknown attribution without a participant source sel
     }
   });
   await act(async () => finish());
-  expect(await screen.findByText('Saved by server. Current information has been read again.')).toBeInTheDocument();
-  const dialog = screen.getByRole('dialog', {name: 'Application submitted successfully'});
+  expect(screen.queryByText('Saved by server. Current information has been read again.')).not.toBeInTheDocument();
+  const dialog = await screen.findByRole('dialog', {name: 'Application submitted successfully'});
   expect(dialog).toHaveTextContent(applicationReference);
   expect(dialog).toHaveTextContent(publicEvent.title);
   expect(dialog).toHaveTextContent('Pending');
@@ -111,6 +111,10 @@ it('submits null income and unknown attribution without a participant source sel
   const receipt = screen.getByRole('region', {name: 'Application recorded — pending review'});
   expect(receipt).toHaveAccessibleDescription(`Keep your application reference: ${applicationReference} An application does not confirm a place.`);
   expect(receipt).toHaveFocus();
+  await user.click(within(receipt).getByRole('button', {name:'Open application receipt'}));
+  const reopened = await screen.findByRole('dialog');
+  expect(reopened).toHaveTextContent(applicationReference);
+  await user.click(within(reopened).getByRole('button', {name:'Close'}));
   expect(screen.queryByRole('form', {name: 'Submit application'})).not.toBeInTheDocument();
   expect(fetch).toHaveBeenCalledTimes(1);
 });
@@ -201,12 +205,9 @@ it('selects a named registration and gates review/correction to server allowed a
     name: 'Choose a registration'
   }));
   await waitFor(() => expect(screen.getByRole('option', {
-    name: 'Siti Demo · pending'
+    name: /Siti Demo · pending ·\s*#reg$/
   })).toBeInTheDocument());
   await user.selectOptions(screen.getByLabelText('Participant'), 'reg');
-  await user.click(screen.getByRole('button', {
-    name: 'Read registration'
-  }));
   const form = await screen.findByRole('form', {
     name: 'Review application'
   });
@@ -250,12 +251,9 @@ it('clears private registration content immediately on actor change and ignores 
     name: 'Choose a registration'
   }));
   await waitFor(() => expect(screen.getByRole('option', {
-    name: 'Siti Demo · pending'
+    name: /Siti Demo · pending ·\s*#reg$/
   })).toBeInTheDocument());
   await user.selectOptions(screen.getByLabelText('Participant'), 'reg');
-  await user.click(screen.getByRole('button', {
-    name: 'Read registration'
-  }));
   view.rerender(<JourneyWorkspace runtime={runtime} auth={{
     user: {
       id: 'different',
@@ -278,7 +276,7 @@ it('clears private registration content immediately on actor change and ignores 
 });
 it('resolves an active public referral and sends it independently of the entry operator',async()=>{
  const fetch=vi.spyOn(globalThis,'fetch').mockImplementation(async(path,options)=>{if(path.includes('/referrals/'))return response({event_public_id:'123456789012345678901',active:true,attribution_kind:'leader_referral',leader_display_name:'Synthetic Leader'});const body=JSON.parse(options.body);return response({contract_version:body.contract_version,operation_id:body.operation_id,outcome:'applied',kind:'application_create',resource_id:applicationReference,effects:{registration_id:applicationReference,status:'pending'}});});
- render(<JourneyWorkspace runtime={{}} auth={{user:null,revision:1}} initialEvent="123456789012345678901" initialPublicEvent={publicEvent} initialRef="opaque-ref" navigate={()=>{}}/>);await screen.findByText(/Synthetic Leader/);const form=screen.getByRole('form',{name:'Submit application'});expect(within(form).queryByRole('group',{name:'Source'})).not.toBeInTheDocument();const user=userEvent.setup();for(const [label,value] of [['First name','Siti'],['Last name','Demo'],['Phone','00000001'],['National ID','SIM-0001']])await user.type(within(form).getByLabelText(label),value);fireEvent.change(within(form).getByLabelText('Age group'),{target:{value:'18_29'}});await user.click(within(form).getByRole('radio',{name:'Female'}));await user.click(within(form).getByRole('button',{name:'Submit application'}));await screen.findByText('Application recorded — pending review');const body=JSON.parse(fetch.mock.calls.find(([,options])=>options.method==='POST')[1].body);expect(body.data.source).toEqual({kind:'leader_referral',referral_code:'opaque-ref'});expect(body.data.application).not.toHaveProperty('operator_id');expect(within(screen.getByRole('dialog')).getByText(applicationReference)).toBeInTheDocument();
+ render(<JourneyWorkspace runtime={{}} auth={{user:null,revision:1}} initialEvent="123456789012345678901" initialPublicEvent={publicEvent} initialRef="opaque-ref" navigate={()=>{}}/>);await screen.findByText(/Referred by.*Synthetic Leader/);const form=screen.getByRole('form',{name:'Submit application'});expect(within(form).queryByRole('group',{name:'Source'})).not.toBeInTheDocument();const user=userEvent.setup();for(const [label,value] of [['First name','Siti'],['Last name','Demo'],['Phone','00000001'],['National ID','SIM-0001']])await user.type(within(form).getByLabelText(label),value);fireEvent.change(within(form).getByLabelText('Age group'),{target:{value:'18_29'}});await user.click(within(form).getByRole('radio',{name:'Female'}));await user.click(within(form).getByRole('button',{name:'Submit application'}));await screen.findByText('Application recorded — pending review');const body=JSON.parse(fetch.mock.calls.find(([,options])=>options.method==='POST')[1].body);expect(body.data.source).toEqual({kind:'leader_referral',referral_code:'opaque-ref'});expect(body.data.application).not.toHaveProperty('operator_id');expect(within(screen.getByRole('dialog')).getByText(applicationReference)).toBeInTheDocument();
 });
 it.each([
   {active: false, event_public_id: publicEvent.public_id},
@@ -628,7 +626,6 @@ it.each(['success','failed verification','delayed previous read','mismatched rea
   const read=()=>user.click(screen.getByRole('button',{name:'Read registration'}));
   await begin(a);
   await verify();
-  await read();
   await screen.findByText('First Guest');
   expect(screen.getByRole('form',{name:'Cancel booking'})).toBeVisible();
   if(scenario==='delayed previous read') {
@@ -638,12 +635,12 @@ it.each(['success','failed verification','delayed previous read','mismatched rea
   await begin(b);
   await verify();
   expect(screen.queryByText('First Guest')).not.toBeInTheDocument();
-  expect(screen.queryByRole('form',{name:'Cancel booking'})).not.toBeInTheDocument();
+  if(scenario==='failed verification' || scenario==='mismatched read')
+    expect(screen.queryByRole('form',{name:'Cancel booking'})).not.toBeInTheDocument();
   if(scenario==='failed verification') {
     await screen.findByText('Verification refused');
     expect(screen.queryByRole('button',{name:'Read registration'})).not.toBeInTheDocument();
   } else {
-    await read();
     if(scenario==='mismatched read') await screen.findByText('The registration details could not be verified.');
     else await screen.findByText('Second Guest');
     if(resolveA) await act(async()=>resolveA(response(booking(a,'Late first'))));
@@ -751,7 +748,6 @@ async function readGuest(user, ref, name) {
   await screen.findByRole('form',{name:'Verify code'});
   fireEvent.change(screen.getByLabelText('Verification code'),{target:{value:'123456'}});
   await user.click(screen.getByRole('button',{name:'Verify code'}));
-  await user.click(await screen.findByRole('button',{name:'Read registration'}));
   await screen.findByText(name+' Guest');
 }
 

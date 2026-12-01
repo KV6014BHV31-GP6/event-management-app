@@ -7,12 +7,18 @@ from src.core.config import settings
 password_context = PasswordHash((BcryptHasher(),))
 
 
+def validate_new_password(value: str) -> str:
+    if not 12 <= len(value.encode('utf-8')) <= 72:
+        raise ValueError('Password must be 12 to 72 UTF-8 bytes.')
+    return value
+
+
 def hash_password(password: str) -> str:
     return password_context.hash(password)
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return password_context.verify(plain_password, hashed_password)
+    return len(plain_password.encode('utf-8')) <= 72 and password_context.verify(plain_password, hashed_password)
 
 # --- New JWT Functions ---
 

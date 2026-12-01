@@ -1,9 +1,11 @@
+import { createAccountClient, validateNewPassword } from "./account-api.js";
+import { changeLanguage, savedLanguage } from "./i18n/index.js";
 import { DEMO_PROFILE } from "./demo-transport.js";
 import { ApiError, createApi } from "../../live/api.mjs";
 import { browserSessionStorage, createSession } from "../../live/session.mjs";
 import { createOfflineStore } from "./offline/queue.js";
 import { createManualSync } from "./offline/sync.js";
-import { createPhase2Api } from "./phase2-api.js";
+import { createPhase2Api, validateFileReference } from "./phase2-api.js";
 import { createMinimumRegistrationController } from "./minimum-registration.js";
 import { createSyntheticAccess } from "./offline/access.js";
 import {
@@ -36,16 +38,8 @@ export function signupPayload({ username, password } = {}) {
     [...username].length > 20
   )
     throw new ApiError("validation", "Enter a username with 3–20 characters.");
-  if (typeof password !== "string" || [...password].length < 6)
-    throw new ApiError(
-      "validation",
-      "Enter a password with at least 6 characters.",
-    );
-  if (new TextEncoder().encode(password).length > 72)
-    throw new ApiError(
-      "validation",
-      "Use a password of at most 72 UTF-8 bytes. Some characters use more than one byte.",
-    );
+  try { validateNewPassword(password); }
+  catch { throw new ApiError("validation", "Use a password of 12–72 UTF-8 bytes."); }
   return { username, password };
 }
 
@@ -187,12 +181,27 @@ export function createRuntime({
   const listeners = new Set();
   const stores = new Map();
   let identityBlocked = false;
+  let accountProfile = null;
+  let manualLanguageRevision = null;
+  let draftOwner = null;
+  const drafts = new Map();
+  const ownerKey = actor => actor && JSON.stringify([actor.id, actor.role]);
+  const bindDraftOwner = actor => {
+    const next = ownerKey(actor);
+    if (next !== draftOwner) drafts.clear();
+    draftOwner = next;
+  };
+  const mayUseDraft = revision => session.user && !identityBlocked && !snapshot.checking &&
+    draftOwner === ownerKey(session.user) && revision === session.revision;
   let snapshot = {
     user: null,
     hasToken: session.hasToken,
     revision: session.revision,
     persistent: session.persistent,
     checking: true,
+    profile: null,
+    languageChoice: 0,
+    retryRestore: false,
     identityBlocked,
     localDraftRecovery: null,
     offlineActor,
@@ -200,8 +209,13 @@ export function createRuntime({
     message: "",
   };
   const publish = (patch) => {
+    if (snapshot.user && (!session.user || snapshot.revision !== session.revision)) {
+      accountProfile = null;
+      void changeLanguage(savedLanguage(), null);
+    }
     snapshot = {
       ...snapshot,
+      profile: session.user && accountProfile?.revision === session.revision ? accountProfile.value : null,
       user: session.user,
       hasToken: session.hasToken,
       revision: session.revision,
@@ -240,6 +254,8 @@ export function createRuntime({
       publish({});
   };
   let restorePromise;
+  let restored = false;
+  let signingIn = false;
   let runtime;
   let manualIdentity;
   const manualRequest = (method, args) => {
@@ -278,46 +294,58 @@ export function createRuntime({
       return () => listeners.delete(listener);
     },
     getSnapshot: () => snapshot,
-    restore() {
-      if (!restorePromise) {
-        const hadIdentity = session.hasToken;
-        const token = bearer;
-        const pending = session.restore();
-        const revision = session.revision;
-        offlineActor = null;
-        restorePromise = pending
-          .then(() => {
-            if (revision !== session.revision || token !== bearer) return;
-            if (session.user) rememberActor(session.user);
-            else if (!hadIdentity) recoveryCandidate = eligibleCandidate(readLocalAccess());
-            publish({ checking: false, message: "" });
-          })
-          .catch((error) => {
-            // Only this restore's own current401 clear may advance its epoch once.
-            const ownedClear = error.status === 401 && session.revision === revision + 1 &&
-              !session.hasToken && !session.user && token === bearer;
-            if (!ownedClear && (revision !== session.revision || token !== bearer)) return;
-            if (hadIdentity) identityBlocked = true;
-            if (error.status === 401) bearer = null;
-            if ([401, 403].includes(error.status)) lockOfflineActor();
-            else if (hadIdentity && error.kind === "network" && error.status === 0)
-              recoveryCandidate = eligibleCandidate(readLocalAccess());
-            publish({ checking: false, message: error.message });
-          });
-        publish({ checking: true });
-      }
+    restore({ force = false } = {}) {
+      if (restorePromise) return restorePromise;
+      if (signingIn) return Promise.resolve();
+      if (restored && !force && !snapshot.retryRestore) return Promise.resolve();
+      const hadIdentity = session.hasToken;
+      const token = bearer;
+      const expectedOwner = draftOwner || ownerKey(recoveryCandidate || eligibleCandidate(readLocalAccess()));
+      const pending = session.restore({ matchesIdentity: profile => !expectedOwner || ownerKey(profile) === expectedOwner });
+      const revision = session.revision;
+      offlineActor = null;
+      const attempt = pending
+        .then(() => {
+          if (revision !== session.revision || token !== bearer) return;
+          if (session.user) {
+            recoveryCandidate = null;
+            rememberActor(session.user);
+            bindDraftOwner(session.user);
+            identityBlocked = false;
+          } else if (!hadIdentity) recoveryCandidate = eligibleCandidate(readLocalAccess());
+          publish({ checking: false, retryRestore: false, message: "" });
+        })
+        .catch((error) => {
+          // Only this restore's own current401 clear may advance its epoch once.
+          const ownedClear = error.status === 401 && session.revision === revision + 1 &&
+            !session.hasToken && !session.user && token === bearer;
+          if (!ownedClear && (revision !== session.revision || token !== bearer)) return;
+          if (hadIdentity) identityBlocked = true;
+          if (error.status === 401) bearer = null;
+          if ([401, 403].includes(error.status)) lockOfflineActor();
+          else if (hadIdentity && error.kind === "network" && error.status === 0)
+            recoveryCandidate = eligibleCandidate(readLocalAccess());
+          publish({ checking: false, retryRestore: hadIdentity && (["network", "timeout"].includes(error.kind) || error.status >= 500), message: error.message });
+        })
+        .finally(() => { if (restorePromise === attempt) { restorePromise = null; restored = true; } });
+      restorePromise = attempt;
+      publish({ checking: true, retryRestore: false });
       return restorePromise;
     },
     async signIn(values) {
+      signingIn = true;
+      restorePromise = null;
       lockOfflineActor();
       bearer = null;
       const pending = session.signIn(values);
       const revision = session.revision;
-      publish({ checking: true });
+      publish({ checking: true, retryRestore: false });
       try {
         const result = await pending;
         if (revision !== session.revision) throw changedIdentity();
         rememberActor(result.user);
+        bindDraftOwner(result.user);
+        restored = true;
         identityBlocked = false;
         publish({
           checking: false,
@@ -334,16 +362,69 @@ export function createRuntime({
         }
         throw error;
       } finally {
-        if (revision === session.revision) sync();
+        if (revision === session.revision) { signingIn = false; sync(); }
       }
     },
+    saveFormDraft(key, values, revision = snapshot.revision) {
+      if (!mayUseDraft(revision) || !/^(legacy|journey):[^:]+$/.test(key)) return;
+      const fields = {};
+      for (const name of ["first_name", "last_name", "gender", "phone", "national_id", "age_group_code", "income_band_code", "marriage_status", "source_kind"]) {
+        if (typeof values?.fields?.[name] === "string") fields[name] = values.fields[name];
+      }
+      const files = [];
+      let needsReselect = values?.needsReselect === true;
+      for (const file of values?.files || []) {
+        try { files.push(validateFileReference(file, "supporting_document")); }
+        catch { needsReselect = true; }
+      }
+      drafts.set(key, { fields, files, needsReselect });
+    },
+    readFormDraft(key) {
+      return mayUseDraft(snapshot.revision) && drafts.has(key) ? structuredClone(drafts.get(key)) : null;
+    },
+    clearFormDraft(key, revision = snapshot.revision) {
+      if (mayUseDraft(revision)) drafts.delete(key);
+    },
+    chooseAccountLanguage(language) {
+      if (!["en", "ms"].includes(language) || !session.user || identityBlocked || snapshot.checking) return;
+      manualLanguageRevision = session.revision;
+      publish({languageChoice: snapshot.languageChoice + 1});
+      return changeLanguage(language, null);
+    },
+    async applyAccountProfile(value, revision, savedLanguageChoice) {
+      if (revision !== session.revision || !session.user || snapshot.checking || identityBlocked) return;
+      const current = accountProfile?.revision === revision ? accountProfile.value : null;
+      if (current && current.version > value.version) return;
+      const confirmedSave = savedLanguageChoice !== undefined && savedLanguageChoice === snapshot.languageChoice;
+      if (confirmedSave) manualLanguageRevision = null;
+      accountProfile = { value, revision };
+      publish({});
+      if (revision === session.revision && accountProfile?.value === value && manualLanguageRevision !== revision &&
+          (confirmedSave || !current || current.preferred_language !== value.preferred_language)) {
+        await changeLanguage(value.preferred_language, null);
+      }
+    },
+    async loadAccountProfile() {
+      const context = identityContext();
+      if (!context.actorId || snapshot.checking || identityBlocked) return;
+      const client = createAccountClient({ actorId: context.actorId, authorize: operation => runtime.withVerifiedAccount(operation) });
+      try {
+        const { profile } = await client.getProfile();
+        if (isCurrentIdentity(context)) await runtime.applyAccountProfile(profile, context.revision);
+      } finally { client.cancelRequests(); }
+    },
     logout() {
+      signingIn = false;
+      restorePromise = null;
+      bindDraftOwner(null);
+      restored = true;
       const removed = session.logout();
       bearer = null;
       lockOfflineActor(true);
       identityBlocked = false;
       publish({
         checking: false,
+        retryRestore: false,
         message: removed
           ? "You have logged out on this device. Offline synthetic drafts are retained but locked until the same account logs in."
           : "Logged out in memory. Close this tab to clear unavailable browser storage.",
@@ -406,7 +487,7 @@ export function createRuntime({
     async withVerifiedAccount(operation, { roles } = {}) {
       const expected = session.user;
       const context = identityContext();
-      if (!expected || !bearer || !session.hasToken)
+      if (!expected || !bearer || !session.hasToken || snapshot.checking || identityBlocked)
         throw new ApiError(
           "unauthorized",
           "Please log in and verify your account first.",
@@ -422,7 +503,7 @@ export function createRuntime({
           publish({});
         }
         if (
-          profile.id !== expected.id ||
+          profile.id !== expected.id || profile.role !== expected.role ||
           (roles && !roles.includes(profile.role))
         )
           throw new ApiError(

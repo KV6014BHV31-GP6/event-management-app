@@ -2,6 +2,7 @@ import unicodedata
 from typing import Literal
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, StrictInt, StrictStr, field_validator
+from src.core.security import validate_new_password
 
 VERSION = 'rose.demo-journey.v1'
 
@@ -57,6 +58,4 @@ class PasswordReset(BaseModel):
     @field_validator('new_password')
     @classmethod
     def bounded(cls, value):
-        if not 12 <= len(value.encode('utf-8')) <= 72:
-            raise ValueError('Password byte length invalid')
-        return value
+        return validate_new_password(value)

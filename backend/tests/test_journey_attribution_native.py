@@ -90,11 +90,20 @@ async def actual_aggregates(sessions, case):
         booked = [row for row in rows if row.status.value == 'approved' and row.channel.value != 'walkin']
         walkins = [row for row in rows if row.status.value == 'approved' and row.channel.value == 'walkin']
         quota = {}
+        offline_occupied = Counter(row.created_by_user_id for row in rows
+                                  if row.status.value == 'approved' and row.channel.value != 'online')
+        reserved = {row.data['leader_id']: max(0, row.data['reserved_quota'] - offline_occupied[row.data['leader_id']])
+                    for row in states if row.kind == 'leader' and row.data['active']}
         for pool in ['online', 'offline']:
             approved = sum(row.status.value == 'approved' and
                            ('online' if row.channel.value == 'online' else 'offline') == pool for row in rows)
             capacity = getattr(event, pool + '_quota')
-            quota[pool] = {'capacity': capacity, 'approved': approved, 'offer_holds': 0, 'available': capacity - approved}
+            remaining = capacity - approved
+            held_for_leaders = sum(reserved.values()) if pool == 'offline' else 0
+            quota[pool] = {'capacity': capacity, 'approved': approved, 'offer_holds': 0, 'available': remaining,
+                           'remaining_total': remaining, 'reserved_remaining': held_for_leaders,
+                           'allocatable': max(0, remaining - held_for_leaders)}
+        quota['offline']['reserved_remaining_by_leader'] = reserved
         return {
             'sources': {kind: sources[kind] for kind in ['direct', 'leader_referral', 'unknown']},
             'leaders': dict(leaders), 'unattributed': len(rows) - sum(leaders.values()),

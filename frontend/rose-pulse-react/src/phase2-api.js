@@ -25,6 +25,7 @@ const bad = () => {
   );
 };
 const statuses = ["pending", "approved", "waiting", "cancelled", "rejected"];
+const conflictFields = ["first_name", "last_name", "phone", "address", "gender"];
 const codes = [
   "RECORDED",
   "INVALID_APPLICATION",
@@ -70,7 +71,7 @@ export function validateFileReference(file, purpose) {
     !Number.isSafeInteger(file.size) ||
     file.size < 1 ||
     file.size > MAX_FILE_BYTES ||
-    !mimes[file.mime_type] ||
+    !Object.hasOwn(mimes, file.mime_type) ||
     !["event_image", "supporting_document"].includes(file.purpose) ||
     (purpose && file.purpose !== purpose) ||
     (file.purpose === "event_image" && file.mime_type === "application/pdf") ||
@@ -88,17 +89,76 @@ const fileList = (value, purpose) => {
   if (
     !Array.isArray(value) ||
     value.length > 3 ||
-    new Set(value.map((file) => file.id)).size !== value.length
+    new Set(value.map((file) => file?.id)).size !== value.length
   )
     bad();
   return value.map((file) => validateFileReference(file, purpose));
 };
-// Only carry a stored income value through these authenticated registration reads.
-function registrationWithIncome(row) {
+function registrationRead(row, detail = false) {
   const record = validateRegistrationRead(row);
-  if (!Object.hasOwn(row, "income_band_code")) return record;
-  if (row.income_band_code !== null && typeof row.income_band_code !== "string") bad();
-  return { ...record, income_band_code: row.income_band_code };
+  const isText = (value) => typeof value === "string";
+  const isDate = (value) => isText(value) && Number.isFinite(Date.parse(value));
+  const fields = {
+    income_band_code: isText,
+    event_title: isText,
+    event_public_id: publicId,
+    event_timezone: isText,
+    event_start_time: isDate,
+    event_end_time: isDate,
+    review_reason: isText,
+    correction_reason: isText,
+    review_state: isText,
+    ...(detail && { age_group_code: isText, phone: isText, source_kind: isText }),
+  };
+  for (const [key, valid] of Object.entries(fields)) {
+    if (!Object.hasOwn(row, key)) continue;
+    if (row[key] !== null && !valid(row[key])) bad();
+    if (key === "event_public_id" && row[key] === null) continue;
+    record[key] = row[key];
+  }
+  if (detail && Object.hasOwn(row, "supporting_documents"))
+    record.supporting_documents = fileList(row.supporting_documents, "supporting_document");
+  return record;
+}
+
+function rateLimit(response) {
+  const error = new ApiError("rate_limit", "Too many requests. Wait before another action.", 429);
+  const header = response.headers.get("Retry-After");
+  const seconds = header && /^\d+$/.test(header)
+    ? Number(header)
+    : header && /^[A-Za-z]{3}, \d{2} [A-Za-z]{3} \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(header)
+      ? Math.max(0, Math.ceil((Date.parse(header) - Date.now()) / 1000))
+      : NaN;
+  if (Number.isSafeInteger(seconds)) error.retryAfterSeconds = seconds;
+  return error;
+}
+
+async function withRequestDeadline(signal, timeoutMs, run, failureMessage) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal?.aborted) abort();
+  signal?.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(abort, timeoutMs);
+  let onAbort;
+  try {
+    const aborted = new Promise((_, reject) => {
+      const rejectAbort = () => reject(new ApiError(signal?.aborted ? "aborted" : "timeout", failureMessage));
+      onAbort = rejectAbort;
+      if (controller.signal.aborted) rejectAbort();
+      else controller.signal.addEventListener("abort", rejectAbort, { once: true });
+    });
+    const operation = Promise.resolve().then(() => {
+      if (!controller.signal.aborted) return run(controller.signal);
+    });
+    return await Promise.race([aborted, operation]);
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(signal?.aborted ? "aborted" : controller.signal.aborted ? "timeout" : "network", failureMessage);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
+    controller.signal.removeEventListener("abort", onAbort);
+  }
 }
 function eventResponse(data) {
   validateEventPage(
@@ -172,7 +232,7 @@ export function validateBatchReceipt(data, { actor, eventId, request }) {
         item.registration_status_at_recording !== null)
     )
       bad();
-    return Object.fromEntries(
+    const read = Object.fromEntries(
       [
         "client_submission_id",
         "outcome",
@@ -182,6 +242,19 @@ export function validateBatchReceipt(data, { actor, eventId, request }) {
         "recorded_at",
       ].map((key) => [key, item[key]]),
     );
+    if (item.outcome === "rejected" && item.code === "IDENTITY_CONFLICT") {
+      if (item.conflict_fields != null) {
+        if (!Array.isArray(item.conflict_fields)
+          || new Set(item.conflict_fields).size !== item.conflict_fields.length
+          || item.conflict_fields.some((field) => !conflictFields.includes(field))) bad();
+        read.conflict_fields = [...item.conflict_fields];
+      }
+      if (item.guidance != null) {
+        if (typeof item.guidance !== "string" || item.guidance.length > 500) bad();
+        read.guidance = item.guidance;
+      }
+    }
+    return read;
   });
   return {
     contract_version: data.contract_version,
@@ -199,25 +272,25 @@ export function createPhase2Api({
   const legacy = createApi({ fetchImpl, timeoutMs });
   async function request(
     path,
-    { method = "GET", body, multipart, token, expected = 200 } = {},
+    { method = "GET", body, multipart, token, expected = 200, signal, operationId } = {},
   ) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
+    return withRequestDeadline(signal, timeoutMs, async (requestSignal) => {
       const headers = { Accept: "application/json" };
       if (token) headers.Authorization = `Bearer ${token}`;
       if (body !== undefined) headers["Content-Type"] = "application/json";
+      if (operationId) headers["X-Upload-Operation-Id"] = operationId;
       const response = await fetchImpl(path, {
         method,
         headers,
         body:
           multipart ?? (body === undefined ? undefined : JSON.stringify(body)),
-        signal: controller.signal,
+        signal: requestSignal,
         credentials: "omit",
         redirect: "error",
         cache: "no-store",
       });
       if (!response.ok) {
+        if (response.status === 429) throw rateLimit(response);
         const messages = {
           400: "The server rejected this request. Check the current records.",
           401: "Your login has expired. Log in online again.",
@@ -227,12 +300,13 @@ export function createPhase2Api({
           413: "The selected file is too large.",
           415: "This file type is not supported.",
           422: "Please check the required fields and file limits.",
-          429: "Too many requests. Wait before another action.",
         };
         throw new ApiError(
           response.status === 404
             ? "not_found"
-            : [400, 409, 413, 415, 422].includes(response.status)
+            : response.status === 409 && operationId
+              ? "conflict"
+              : [400, 409, 413, 415, 422].includes(response.status)
               ? "validation"
               : response.status === 401
                 ? "unauthorized"
@@ -250,15 +324,7 @@ export function createPhase2Api({
       } catch {
         bad();
       }
-    } catch (error) {
-      if (error instanceof ApiError) throw error;
-      throw new ApiError(
-        controller.signal.aborted ? "timeout" : "network",
-        "The connection result is unknown. Reconcile saved references before another send.",
-      );
-    } finally {
-      clearTimeout(timer);
-    }
+    }, "The connection result is unknown. Reconcile saved references before another send.");
   }
   async function registration(eventId, payload, token) {
     if (!publicId(eventId))
@@ -334,7 +400,7 @@ export function createPhase2Api({
           file.mime_type !== document.mime_type || file.size !== document.size) bad();
       return file;
     },
-    async uploadFile(file, purpose, token) {
+    async uploadFile(file, purpose, token, { operationId } = {}) {
       if (!token)
         throw new ApiError(
           "unauthorized",
@@ -343,7 +409,8 @@ export function createPhase2Api({
         );
       if (
         !["event_image", "supporting_document"].includes(purpose) ||
-        uploadFileProblem(file, purpose)
+        uploadFileProblem(file, purpose) ||
+        (operationId !== undefined && !uuid(operationId))
       )
         throw new ApiError(
           "validation",
@@ -358,11 +425,22 @@ export function createPhase2Api({
           multipart,
           token,
           expected: 201,
+          operationId,
         }),
         purpose,
       );
-      if (result.size !== file.size) bad();
+      if (result.size !== file.size || result.mime_type !== file.type) bad();
       return result;
+    },
+    async getUploadReceipt(operationId, purpose, token, { signal } = {}) {
+      if (!token)
+        throw new ApiError("unauthorized", "Log in before checking an upload receipt.", 401);
+      if (!uuid(operationId) || !["event_image", "supporting_document"].includes(purpose))
+        throw new ApiError("validation", "Choose a valid upload receipt.");
+      return validateFileReference(
+        await request(`/api/v2/files/receipts/${operationId}`, { token, signal }),
+        purpose,
+      );
     },
     async downloadSupportingDocument(reference, token, { signal } = {}) {
       const file = validateFileReference(reference, "supporting_document");
@@ -372,28 +450,25 @@ export function createPhase2Api({
           "Log in before downloading private documents.",
           401,
         );
-      let response;
-      try {
-        response = await fetchImpl(file.url, {
-          signal,
+      return withRequestDeadline(signal, timeoutMs, async (requestSignal) => {
+        const response = await fetchImpl(file.url, {
+          signal: requestSignal,
           headers: { Authorization: `Bearer ${token}`, Accept: file.mime_type },
           credentials: "omit",
           redirect: "error",
           cache: "no-store",
         });
-      } catch {
-        throw new ApiError("network", "The document could not be downloaded.");
-      }
-      if (!response.ok)
-        throw new ApiError(
+        if (response.status === 429) throw rateLimit(response);
+        if (!response.ok) throw new ApiError(
           response.status === 401 ? "unauthorized" : response.status === 403 ? "forbidden" : response.status === 404 ? "not_found" : "server",
           response.status === 401 ? "Your login has expired. Log in online again." : response.status === 403 ? "This document is unavailable to your current account." : response.status === 404 ? "This document no longer exists." : "The document service is unavailable. Try reading again.",
           response.status,
         );
-      const blob = await response.blob();
-      if (blob.size !== file.size || blob.type.split(";")[0] !== file.mime_type)
-        bad();
-      return blob;
+        if (response.status !== 200) bad();
+        const blob = await response.blob();
+        if (blob.size !== file.size || blob.type.split(";")[0] !== file.mime_type) bad();
+        return blob;
+      }, "The document could not be downloaded.");
     },
     async getEvent(id, options) {
       return eventResponse(await legacy.getEvent(id, options));
@@ -461,7 +536,7 @@ export function createPhase2Api({
       );
       if (!Array.isArray(data)) bad();
       return data.map((row) => {
-        const read = registrationWithIncome(row);
+        const read = registrationRead(row);
         return {
           ...read,
           supporting_documents: fileList(
@@ -480,7 +555,7 @@ export function createPhase2Api({
       );
       if (!Array.isArray(data)) bad();
       return data.map((row) => ({
-        ...registrationWithIncome(row),
+        ...registrationRead(row),
         supporting_documents: fileList(
           row.supporting_documents || [],
           "supporting_document",
@@ -494,7 +569,7 @@ export function createPhase2Api({
           "Choose a valid application reference.",
         );
       const data = await request(`/api/v1/registrations/${id}`, { token });
-      const read = registrationWithIncome(data);
+      const read = registrationRead(data, true);
       if (read.id !== id) bad();
       return {
         ...read,
@@ -503,6 +578,18 @@ export function createPhase2Api({
           "supporting_document",
         ),
       };
+    },
+    async getOwnedRegistrationDetail(id, token, { signal } = {}) {
+      if (!token)
+        throw new ApiError("unauthorized", "Log in before viewing your application.", 401);
+      if (!ulid(id))
+        throw new ApiError("validation", "Choose a valid registration.");
+      const data = registrationRead(
+        await request(`/api/v1/me/registrations/${id}`, { token, signal }),
+        true,
+      );
+      if (data.id !== id) bad();
+      return data;
     },
     async organizerCancelRegistration(id, token) {
       if (!ulid(id))

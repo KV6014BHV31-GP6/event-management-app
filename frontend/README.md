@@ -1,5 +1,15 @@
 # Frontend workspace
 
+## Demo repair: upload receipt transport (2026-12-01)
+
+The proxy accepts the exact authenticated GET
+`/api/v2/files/receipts/{UUID}` route. It forwards
+`X-Upload-Operation-Id` only for POST `/api/v2/files`; the value is not a URL
+credential or permission to read another account's file. Existing same-origin,
+authorization, body limits and no-store behavior remain in force. Run
+`node --test frontend/dev-server.test.mjs` for transport regressions; actual
+receipt/database recovery is checked separately on the integrated source.
+
 ## Private HTTPS gateway origin
 
 The development proxy accepts loopback HTTP by default. For a private HTTPS gateway, pass `trustedHttpsOrigin` to `createDevServer`. The container gateway reads optional `NU_TRUSTED_HTTPS_ORIGIN` at startup and passes it to the proxy. Set one canonical HTTPS origin such as `https://private-demo.example.invalid`. An optional root slash is accepted. Use a lowercase hostname and omit the default HTTPS port. Wildcards, credentials, paths other than `/`, query strings, fragments and ambiguous spellings fail startup. Keep the actual value in the external runtime configuration.

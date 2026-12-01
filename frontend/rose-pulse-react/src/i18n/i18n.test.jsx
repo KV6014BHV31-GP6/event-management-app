@@ -11,6 +11,7 @@ import { createRuntime } from "../service.js";
 import { ACCOUNT_MESSAGES } from "../account-api.js";
 import {
   resources,
+  localizeInvalid,
   savedLanguage,
   changeLanguage,
   tr,
@@ -38,6 +39,7 @@ describe("central English/Malay resources and controls", () => {
       "src/ApplicationSuccess.jsx",
       "src/FilePicker.jsx",
       "src/OrganizerWorkspace.jsx",
+      "src/ShellRegistrationList.jsx",
       "src/EventShare.jsx",
       "src/PrivateDocuments.jsx",
       "src/DemoControls.jsx",
@@ -122,10 +124,27 @@ describe("central English/Malay resources and controls", () => {
     const password = screen.getByLabelText("Kata laluan");
     fireEvent.invalid(password);
     expect(password.validationMessage).toBe(
-      "Lengkapkan medan yang diperlukan ini.",
+      "Kata laluan · Lengkapkan medan yang diperlukan ini.",
     );
     fireEvent.input(password, { target: { value: "synthetic" } });
     expect(password.validationMessage).toBe("");
     expect(screen.queryByText("Username")).not.toBeInTheDocument();
   });
+});
+
+it("names the specific field and its published limit on pattern and range failures", () => {
+  const input = document.createElement("input");
+  input.setAttribute("aria-label", "First name");
+  input.pattern = "[A-Za-z]{1,20}";
+  input.title = "Use 1–20 letters.";
+  input.value = "123";
+  localizeInvalid({target:input});
+  expect(input.validationMessage).toBe("First name · Use 1–20 letters.");
+  input.setCustomValidity("");
+  input.type = "number";
+  input.setAttribute("aria-label", "Online quota");
+  input.max = "50";
+  input.value = "51";
+  localizeInvalid({target:input});
+  expect(input.validationMessage).toBe("Online quota · Enter 50 or less.");
 });

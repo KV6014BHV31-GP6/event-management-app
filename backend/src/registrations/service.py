@@ -19,7 +19,35 @@ from src.journey import policy as journey
 from src.journey import allocation as allocator
 
 
-DUPLICATE = "This participant already holds an active registration record for this event."
+DUPLICATE = "This participant already has a registration record for this event. Look up the original application."
+
+
+async def registration_context(db, registration, *, event=None, work=None, metadata=None):
+    """Event and review context for callers that already authorized this registration."""
+    if event is None:
+        event = await db.get(EventModel, registration.event_id)
+        work = await journey.workflow(db, event)
+    if work and metadata is None:
+        metadata = await allocator.meta(db, registration, create=False)
+    review = metadata.data if metadata else {}
+    requested = review.get('review') == 'correction_requested'
+    rejected = registration.status == RegistrationStatusEnum.rejected
+    return {
+        'event_title': event.title,
+        'event_public_id': event.public_id,
+        'event_timezone': work.data.get('timezone') if work else None,
+        'event_start_time': journey.dt(event.start_time),
+        'event_end_time': journey.dt(event.end_time),
+        'review_reason': review.get('reason') if requested else
+                         (review.get('reason') or registration.review_remarks) if rejected else None,
+        'correction_reason': review.get('reason') if requested else None,
+    }
+
+
+async def authorized_registration_payload(db, registration, actor_id):
+    payload = await assets.registration_payload(db, registration, actor_id)
+    payload.update(await registration_context(db, registration))
+    return payload
 
 
 def rollback_write(operation):
@@ -91,7 +119,7 @@ class RegistrationService:
         if own and own.national_id != form_in.national_id:
             raise HTTPException(status_code=409, detail="Participant identity does not match this account.")
         if by_identity and (not current_user_id or by_identity.user_id != current_user_id):
-            raise HTTPException(status_code=409, detail="This participant identity cannot be claimed by this request.")
+            raise HTTPException(status_code=409, detail="Use your existing participant account or look up an existing booking.")
         db_participant = own or by_identity
         if db_participant:
             duplicate = await db.scalar(select(RegistrationModel.id).where(
@@ -177,6 +205,17 @@ class RegistrationService:
                 person=await db.get(ParticipantModel,registration.participant_id)
                 if person.user_id!=user_id:await journey.authorize_staff(db,event,user_id)
         return rows
+
+    @staticmethod
+    async def get_owned_registration(db, registration_id, user_id):
+        event, registration = await lock_registration(db, registration_id)
+        if registration is None or registration.created_by_user_id != user_id:
+            raise HTTPException(404, "Registration record was not found.")
+        await journey.fresh(db, user_id)
+        person = await db.get(ParticipantModel, registration.participant_id)
+        if await journey.workflow(db, event) and person.user_id != user_id:
+            await journey.authorize_staff(db, event, user_id)
+        return registration
 
     @staticmethod
     @rollback_write
@@ -498,10 +537,18 @@ class RegistrationService:
                 own=existing.created_by_user_id==actor_id
                 return None,{'outcome':'duplicate','code':'ALREADY_REGISTERED','registration_id':existing.id if own else None,'registration_status_at_recording':existing.status.value if own else None}
             previous=(await db.scalars(select(RegistrationModel).where(RegistrationModel.participant_id==person.id))).all()
-            fields=['first_name','last_name','phone','address','national_id']
-            exact=all(getattr(person,key)==getattr(form,key) for key in fields) and person.gender.value==form.gender.value
-            if person.user_id is not None or not previous or any(r.created_by_user_id!=actor_id or r.channel!=RegistrationChannelEnum.offline for r in previous) or not exact:
-                raise HTTPException(409,'IDENTITY_CONFLICT')
+            if person.user_id is not None or not previous or any(r.created_by_user_id!=actor_id or r.channel!=RegistrationChannelEnum.offline for r in previous):
+                journey.fail('IDENTITY_CONFLICT', message='Use the existing participant account or ask the organizer to verify the original booking.')
+            fields = [key for key in ('first_name', 'last_name', 'phone', 'address')
+                      if getattr(person, key) != getattr(form, key)]
+            if person.gender.value != form.gender.value:
+                fields.append('gender')
+            if fields:
+                raise HTTPException(409, {
+                    'code': 'IDENTITY_CONFLICT',
+                    'message': 'The details differ from the original assisted application. Verify the existing booking with the organizer before submitting again.',
+                    'conflict_fields': fields,
+                })
         else:
             person=ParticipantModel(id=str(ulid.ULID()),user_id=None,first_name=form.first_name,last_name=form.last_name,gender=UserGenderEnum(form.gender.value),phone=form.phone,address=form.address,national_id=form.national_id)
             db.add(person); await db.flush()

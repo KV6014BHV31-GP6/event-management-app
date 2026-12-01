@@ -66,6 +66,13 @@ class RegistrationResponse(BaseModel):
     medical_record: Optional[str]
     marriage_status: Optional[MarriageStatusType]
     supporting_documents: list[FileReference] = Field(default_factory=list)
+    event_title: str | None = None
+    event_public_id: str | None = None
+    event_timezone: str | None = None
+    event_start_time: datetime | None = None
+    event_end_time: datetime | None = None
+    review_reason: str | None = None
+    correction_reason: str | None = None
     created_at: datetime
     updated_at: datetime
 

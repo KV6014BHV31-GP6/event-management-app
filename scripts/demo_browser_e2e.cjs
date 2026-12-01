@@ -43,6 +43,17 @@ async function stored(page) {
 function draftIdentity(rows) {
   return rows.map(row=>({id:row.client_submission_id,event:row.event_public_id,application:row.application})).sort((a,b)=>a.id.localeCompare(b.id));
 }
+
+async function exactOfflineDraftCard(page, record, eventId) {
+  assert.equal(record.event_public_id,eventId,'Draft belongs to another event');
+  assert.match(record.client_submission_id,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+  const heading=page.getByRole('heading',{name:'Draft '+record.client_submission_id.slice(-8),exact:true});
+  const row=page.locator('.offline-queue article.registration-row').filter({has:heading});
+  await row.waitFor({state:'visible'});
+  assert.equal(await row.count(),1,'Draft reference suffix must identify exactly one visible card');
+  return row;
+}
+
 async function main() {
   assert(out && privateDir && base && /^[0-9a-f]{40}$/.test(sha),'Explicit output/private/base/full SHA required');
   assert(['GITHUB_HOSTED','AUTHOR_LOCAL'].includes(mode),'Explicit evidence execution mode required');
@@ -180,8 +191,17 @@ async function main() {
       await page.getByLabel('I confirm every value is synthetic test data.',{exact:true}).check();
       json(`local-save-intent-${i}.json`,{ordinal:i,event_public_id:fixture.event_public_id},privateDir);
       await button('Save draft on this device').click();
-      await page.getByRole('heading',{name:'Local synthetic draft '+i,exact:true}).waitFor();
-      await button('Queue for manual sync').last().click();
+      await page.waitForFunction(expected=>
+        document.querySelectorAll('.offline-queue article.registration-row').length===expected,i);
+      const captured=await stored(page);
+      assert.equal(captured.drafts.length,i,'Each UI save must add exactly one draft');
+      const matching=captured.drafts.filter(row=>row.event_public_id===fixture.event_public_id &&
+        row.application.national_id===process.env.NU_SMOKE_USERNAME+'-offline-'+i &&
+        row.application.first_name==='CIOffline'+i && row.application.last_name==='Synthetic');
+      assert.equal(matching.length,1,'The UI-saved payload must identify exactly one draft');
+      assert.equal(matching[0].state,'draft','Newly saved draft must not already be queued');
+      const draftCard=await exactOfflineDraftCard(page,matching[0],fixture.event_public_id);
+      await draftCard.getByRole('button',{name:'Queue for manual sync',exact:true}).click();
       await page.getByText('Draft added to the local pending queue. Nothing has been sent.',{exact:true}).waitFor();
     }
     const before=await stored(page);assert.equal(before.drafts.length,3);assert(before.drafts.every(row=>row.state==='pending_sync'));
@@ -192,7 +212,8 @@ async function main() {
     if(await unlock.count()){
       await page.getByLabel('I understand this unlocks unencrypted synthetic local data only.',{exact:true}).check();await unlock.click();
     }
-    await page.getByRole('heading',{name:'Local synthetic draft 3',exact:true}).waitFor();
+    for(const originalDraft of before.drafts)
+      await exactOfflineDraftCard(page,originalDraft,fixture.event_public_id);
     const after=await stored(page);json('offline-after-reload.json',after,privateDir);
     assert.deepEqual(draftIdentity(after.drafts),draftIdentity(before.drafts),'IDs/application payloads must survive actual reload');
     assert(after.drafts.every(row=>row.state==='pending_sync'));
@@ -210,7 +231,8 @@ async function main() {
     await login('demo_organizer',process.env.SEED_PASSWORD);
     await page.goto(new URL(`?view=offline&event=${fixture.event_public_id}`,base).href,{waitUntil:'networkidle'});
     await select('Downloaded event').selectOption(fixture.event_public_id);
-    await page.getByRole('heading',{name:'Local synthetic draft 3',exact:true}).waitFor();
+    for(const originalDraft of before.drafts)
+      await exactOfflineDraftCard(page,originalDraft,fixture.event_public_id);
     let sentEnvelope;
     // Read the outgoing request and durably preserve its IDs before continuing it unchanged.
     await page.route('**/api/v2/events/*/offline-batches',async route=>{

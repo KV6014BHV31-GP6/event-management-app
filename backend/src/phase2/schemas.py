@@ -42,6 +42,8 @@ class ItemReceipt(BaseModel):
     registration_id:str|None
     registration_status_at_recording:Literal['pending','approved','waiting','rejected','cancelled']|None
     recorded_at:datetime
+    conflict_fields: list[Literal['first_name', 'last_name', 'phone', 'address', 'gender']] | None = None
+    guidance: str | None = None
 
 class BatchReceipt(BaseModel):
     contract_version:Literal['rose.offline-sync.v2']

@@ -1,3 +1,28 @@
+# Current successor: Demo-first 150-item repair, 2026-12-01
+
+The Owner explicitly requested multiple native Codex 6.2 Astra and 6.2 Sol
+agents to complete the audited 50 technical and 100 UI/UX improvements and
+deploy the existing ROSE PULSE service. The release starts from
+`56b6c10b5213002e6d934bd526784ff1ddb7da41`. This authorization includes the
+scoped integration, PR, merge and existing-service deployment needed for this
+task. Source: `USER-DEMO-REPAIR-20261201`.
+
+The candidate connects managed creation/editing, the same authorized application
+across roles, correction history and document receipts, clearer event/registration
+states, and recoverable synthetic offline work. The existing green visual identity,
+server authority, explicit manual sync and truthful notification simulation remain.
+Isolated retake fixtures provide new cases without resetting cancelled or arrived
+records. See the [repair task](tasks/NU-DEMO-REPAIR-20261201.md).
+
+This entry describes the release candidate. Native worker reports are local
+evidence, not a deployment receipt. The final source-bound integration, required
+GitHub workflow, independent review, Railway SUCCESS and public readback must be
+recorded separately. Existing accounts, registrations, files, immutable receipts,
+database and volumes must survive the update. No physical-device, human study,
+production-launch, external-message delivery or completed-film acceptance is implied.
+
+The entries below preserve earlier versions and their original evidence scope.
+
 # Current successor: Ben product PR and online deployment, 2026-11-29
 
 The Owner now explicitly authorizes merging the new product PR into `dev_demo`

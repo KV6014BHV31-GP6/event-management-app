@@ -1,7 +1,8 @@
-import { locale, tr } from "./i18n/index.js";
+import { tr } from "./i18n/index.js";
 import React, { useId, useRef, useState } from "react";
 import { downloadEventCalendar, canAddToCalendar } from './event-calendar.js';
 import { PRESENTER_TOOLS } from "./demo-transport.js";
+import { formatEventSchedule } from "./shell-event-time.js";
 
 function shareOrigin(value) {
   try {
@@ -41,19 +42,8 @@ function localDemoLink(event, referralCode) {
 
 export function publicShare(event, origin = globalThis.location.origin, referralCode) {
   const title = event.title;
-  const zone = event.workflow?.timezone || "UTC";
-  let schedule = "";
-  try {
-    const format = new Intl.DateTimeFormat(locale(), {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone: zone,
-    });
-    if (event.start_time && event.end_time)
-      schedule = `${format.format(new Date(event.start_time))} – ${format.format(new Date(event.end_time))} (${zone})`;
-  } catch {
-    // Display only verified schedule data.
-  }
+  const formatted = event.start_time && event.end_time && formatEventSchedule(event);
+  const schedule = formatted && formatted !== tr("Unavailable") ? formatted : "";
   const text = [title, schedule, event.location].filter(Boolean).join("\n");
   const url = title?.trim() && schedule && event.location?.trim()
     ? eventLink(event.public_id, shareOrigin(origin), referralCode)
@@ -69,7 +59,7 @@ function WhatsAppDemo({ text, url }) {
   const noticeId = useId();
   const messageId = useId();
   const [status, setStatus] = useState("");
-  const message = `${text}\n${url}`;
+  const message = [text, url].filter(Boolean).join("\n");
   const close = () => {
     dialog.current.close();
     trigger.current?.focus();
@@ -122,6 +112,7 @@ export default function EventShare({ event, referralCode }) {
   const demoLinkId = useId();
   const demoUrl = localDemoLink(event, referralCode);
   const { title, text, url, message: preview } = publicShare(event, undefined, referralCode);
+  const copyablePreview = [preview, demoUrl].filter(Boolean).join("\n");
   const data = { title, text, url };
   let canShare = false;
   try {
@@ -188,20 +179,16 @@ export default function EventShare({ event, referralCode }) {
           </a>
         ) : demoUrl ? (
           <WhatsAppDemo text={text} url={demoUrl} />
-        ) : (
-          <button type="button" className="button button-quiet button-small" disabled>
-            {tr("Share on WhatsApp")}
-          </button>
-        )}
-        <button type="button" className="button button-quiet button-small" disabled={!canShare} onClick={messages}>
-          {tr("Messages / SMS")}
-        </button>
-        <button type="button" className="button button-quiet button-small" disabled={!url}
+        ) : null}
+        {canShare && <button type="button" className="button button-quiet button-small" onClick={messages}>
+          {tr("Share via device")}
+        </button>}
+        {url && <button type="button" className="button button-quiet button-small"
           onClick={() => copy(url, "Public event link copied.")}>
           {tr("Copy event link")}
-        </button>
-        <button type="button" className="button button-quiet button-small" disabled={!url}
-          onClick={() => copy(preview, "Event share message copied.")}>
+        </button>}
+        <button type="button" className="button button-quiet button-small"
+          onClick={() => copy(copyablePreview, "Event share message copied.")}>
           {tr("Copy share message")}
         </button>
       </div>
@@ -213,7 +200,7 @@ export default function EventShare({ event, referralCode }) {
       {url && new URL(url).hostname.endsWith(".ts.net") &&
         <p className="small muted">{tr("Recipients need access to this private event site.")}</p>}
       <label className="small" htmlFor={previewId}>{tr("Event share message")}</label>
-      <textarea id={previewId} className="public-share-link" readOnly value={preview} rows={4} />
+      <textarea id={previewId} className="public-share-link" readOnly value={copyablePreview} rows={4} />
       {message && <p className="notice" role="status">{tr(message)}</p>}
     </section>
   );

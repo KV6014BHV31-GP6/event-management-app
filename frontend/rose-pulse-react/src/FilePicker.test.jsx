@@ -1,9 +1,11 @@
 import React from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { webcrypto } from "node:crypto";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FilePicker, PrivateDocuments } from "./FilePicker.jsx";
 import { ApiError } from "./service.js";
+beforeEach(() => vi.stubGlobal("crypto", webcrypto));
 const id = "01K00000000000000000000001";
 const fileReference = (index = 1, purpose = "event_image") => ({
   id: `01K0000000000000000000000${index}`,
@@ -174,6 +176,251 @@ it.each([
   const user = userEvent.setup({applyAccept: false});
   await user.upload(screen.getByLabelText(/Supporting documents/), new File([new Uint8Array(size)], name, {type: mime}));
   expect(screen.getByRole("alert")).toHaveTextContent(message);
-  expect(screen.queryByText(name)).not.toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent(name);
+  expect(uploadFile).not.toHaveBeenCalled();
+});
+
+it("recovers the same original upload after reload while retaining the existing attachment", async () => {
+  const actor = { id: "receipt-test-actor", role: "user" };
+  const snapshot = { user: actor, revision: 1 };
+  const original = fileReference(1, "supporting_document");
+  const recovered = fileReference(2, "supporting_document");
+  const uploadFile = vi.fn().mockRejectedValue(new ApiError("network", "lost"));
+  const getUploadReceipt = vi.fn().mockRejectedValueOnce(new ApiError("not_found", "missing", 404))
+    .mockResolvedValueOnce(recovered);
+  const runtime = {
+    api: { uploadFile, getUploadReceipt },
+    getSnapshot: () => snapshot,
+    withVerifiedAccount: (operation) => operation("synthetic", actor),
+  };
+  const onChange = vi.fn();
+  const onBlocked = vi.fn();
+  const picker = (scope) => <FilePicker runtime={runtime} purpose="supporting_document" operationScope={scope}
+    initialFiles={[original]} onChange={onChange} onBlocked={onBlocked} />;
+  const user = userEvent.setup();
+  const first = render(picker("application:receipt"));
+  await user.upload(screen.getByLabelText(/Supporting documents/),
+    new File(["abc"], "proof.pdf", { type: "application/pdf" }));
+  await user.click(screen.getByRole("checkbox", { name: /fictional information only/ }));
+  await user.click(screen.getByRole("button", { name: "Upload selected files" }));
+  await screen.findByText(/upload result is unknown/i);
+  const { operationId } = uploadFile.mock.calls[0][3];
+  first.unmount();
+
+  const other = render(picker("application:other"));
+  expect(screen.queryByRole("button", { name: "Check upload result" })).not.toBeInTheDocument();
+  other.unmount();
+  render(picker("application:receipt"));
+  await user.click(screen.getByRole("button", { name: "Check upload result" }));
+  expect(await screen.findByText(/no receipt for this upload yet/)).toBeVisible();
+  expect(onBlocked.mock.lastCall[0]).toBe(true);
+  await user.click(screen.getByRole("button", { name: "Check upload result" }));
+  await waitFor(() => expect(onChange.mock.lastCall[0]).toEqual([original, recovered]));
+  expect(onBlocked.mock.lastCall[0]).toBe(false);
+  expect(getUploadReceipt).toHaveBeenCalledTimes(2);
+  expect(getUploadReceipt).toHaveBeenLastCalledWith(operationId, "supporting_document", "synthetic",
+    { signal: expect.any(AbortSignal) });
+  expect(uploadFile).toHaveBeenCalledTimes(1);
+});
+
+it("keeps valid files in a mixed selection and allows a known rate-limit reply to be retried", async () => {
+  const retained = fileReference(1, "supporting_document");
+  const uploaded = fileReference(2, "supporting_document");
+  const uploadFile = vi.fn().mockRejectedValueOnce(new ApiError("rate_limit", "retry later", 429))
+    .mockResolvedValueOnce(uploaded);
+  const onChange = vi.fn();
+  const user = userEvent.setup({ applyAccept: false });
+  render(<FilePicker runtime={{ api: { uploadFile }, withVerifiedAccount: (operation) => operation("synthetic") }}
+    purpose="supporting_document" initialFiles={[retained]} onChange={onChange} onBlocked={vi.fn()} />);
+  const input = screen.getByLabelText(/Supporting documents/);
+  await user.upload(input, [
+    new File(["valid"], "proof.pdf", { type: "application/pdf" }),
+    new File(["unsupported"], "notes.txt", { type: "text/plain" }),
+  ]);
+  expect(screen.getByRole("alert")).toHaveTextContent("notes.txt");
+  expect(screen.getByText("proof.pdf")).toBeVisible();
+  await user.click(screen.getByRole("checkbox", { name: /fictional information only/ }));
+  const upload = screen.getByRole("button", { name: "Upload selected files" });
+  await user.click(upload);
+  expect(await screen.findByText(/limiting uploads/)).toHaveTextContent("proof.pdf");
+  expect(upload).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Check upload result" })).not.toBeInTheDocument();
+  await user.click(upload);
+  await waitFor(() => expect(onChange.mock.lastCall[0]).toEqual([retained, uploaded]));
+  await user.upload(input, new File(["valid"], "unuploaded.pdf", { type: "application/pdf" }));
+  await user.click(screen.getByRole("button", { name: "Clear unuploaded files" }));
+  expect(screen.queryByText("unuploaded.pdf")).not.toBeInTheDocument();
+  expect(screen.getByText(/Unuploaded files cleared \(1\)/)).toBeVisible();
+  expect(onChange.mock.lastCall[0]).toEqual([retained, uploaded]);
+});
+
+it("reports the current file and confirmed count while awaiting each upload", async () => {
+  let finishFirst, finishSecond;
+  const uploadFile = vi.fn()
+    .mockImplementationOnce(() => new Promise(resolve => { finishFirst = resolve; }))
+    .mockImplementationOnce(() => new Promise(resolve => { finishSecond = resolve; }));
+  const onChange = vi.fn();
+  const user = userEvent.setup();
+  render(<FilePicker runtime={{ api: { uploadFile }, withVerifiedAccount: operation => operation("synthetic") }}
+    purpose="supporting_document" onChange={onChange} onBlocked={vi.fn()} />);
+  await user.upload(screen.getByLabelText(/Supporting documents/), [
+    new File(["abc"], "proof-of-address.pdf", { type: "application/pdf" }),
+    new File(["def"], "proof-of-income.pdf", { type: "application/pdf" }),
+  ]);
+  await user.click(screen.getByRole("checkbox", { name: /fictional information only/ }));
+  await user.click(screen.getByRole("button", { name: "Upload selected files" }));
+  expect(await screen.findByText("Uploading file 1 of 2. 0 completed.")).toBeVisible();
+  expect(onChange.mock.lastCall[0]).toEqual([]);
+  const first = fileReference(1, "supporting_document");
+  await waitFor(() => expect(uploadFile).toHaveBeenCalledTimes(1));
+  finishFirst(first);
+  expect(await screen.findByText("Uploading file 2 of 2. 1 completed.")).toBeVisible();
+  expect(onChange.mock.lastCall[0]).toEqual([first]);
+  const second = fileReference(2, "supporting_document");
+  await waitFor(() => expect(uploadFile).toHaveBeenCalledTimes(2));
+  finishSecond(second);
+  await waitFor(() => expect(onChange.mock.lastCall[0]).toEqual([first, second]));
+});
+
+const recoveryActor = { id: "synthetic-recovery-actor", role: "user" };
+const recoverySnapshot = { user: recoveryActor, revision: 1 };
+const recoveryScope = "application:synthetic-recovery-event";
+const recoveryKey = "rose-upload-receipt:" + JSON.stringify([
+  recoveryActor.id, "supporting_document", recoveryScope,
+]);
+const recoveryRuntime = (uploadFile, getUploadReceipt) => ({
+  api: { uploadFile, getUploadReceipt },
+  getSnapshot: () => recoverySnapshot,
+  withVerifiedAccount: (operation) => operation("synthetic-token", recoveryActor),
+});
+const recoveryPicker = (runtime, props = {}) => <FilePicker runtime={runtime}
+  purpose="supporting_document" operationScope={recoveryScope}
+  onChange={vi.fn()} onBlocked={vi.fn()} {...props} />;
+const originalRecoveryFile = () => new File(["abc"], "proof.pdf", { type: "application/pdf" });
+const recoveredFile = { ...fileReference(2, "supporting_document"), name: "proof.pdf", mime_type: "application/pdf" };
+async function loseOriginalUpload(user) {
+  await user.upload(screen.getByLabelText(/Supporting documents/), originalRecoveryFile());
+  await user.click(screen.getByRole("checkbox", { name: /fictional information only/ }));
+  await user.click(screen.getByRole("button", { name: "Upload selected files" }));
+  await screen.findByText(/upload result is unknown/i);
+}
+
+it("retries a retained original file only after an explicit missing-receipt check and keeps the operation ID", async () => {
+  const uploadFile = vi.fn().mockRejectedValueOnce(new ApiError("network", "lost before server"))
+    .mockResolvedValueOnce(recoveredFile);
+  const getUploadReceipt = vi.fn().mockRejectedValue(new ApiError("not_found", "absent", 404));
+  const onChange = vi.fn(), onBlocked = vi.fn();
+  render(recoveryPicker(recoveryRuntime(uploadFile, getUploadReceipt), { onChange, onBlocked }));
+  const user = userEvent.setup();
+  await loseOriginalUpload(user);
+  const first = uploadFile.mock.calls[0];
+  const journal = JSON.parse(localStorage.getItem(recoveryKey));
+  expect(journal.id).toBe(first[3].operationId);
+  expect(journal.fingerprint.sha256).toMatch(/^[0-9a-f]{64}$/);
+  expect(screen.queryByRole("button", { name: "Retry original upload (same reference)" })).not.toBeInTheDocument();
+  window.dispatchEvent(new Event("online"));
+  expect(uploadFile).toHaveBeenCalledTimes(1);
+  expect(getUploadReceipt).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole("button", { name: "Check upload result" }));
+  const retry = await screen.findByRole("button", { name: "Retry original upload (same reference)" });
+  expect(retry).toBeEnabled();
+  expect(uploadFile).toHaveBeenCalledTimes(1);
+  expect(onBlocked.mock.lastCall[0]).toBe(true);
+  await user.click(retry);
+  await waitFor(() => expect(onChange.mock.lastCall[0]).toEqual([recoveredFile]));
+  expect(uploadFile).toHaveBeenCalledTimes(2);
+  expect(uploadFile.mock.calls[1][0]).toBe(first[0]);
+  expect(uploadFile.mock.calls[1][3]).toEqual(first[3]);
+  expect(getUploadReceipt).toHaveBeenCalledExactlyOnceWith(first[3].operationId, "supporting_document",
+    "synthetic-token", { signal: expect.any(AbortSignal) });
+  expect(localStorage.getItem(recoveryKey)).toBeNull();
+  expect(onBlocked.mock.lastCall[0]).toBe(false);
+});
+
+it("requires matching original bytes after reload and never sends a conflicting reselected file", async () => {
+  const uploadFile = vi.fn().mockRejectedValueOnce(new ApiError("network", "lost"))
+    .mockResolvedValueOnce(recoveredFile);
+  const getUploadReceipt = vi.fn().mockRejectedValue(new ApiError("not_found", "absent", 404));
+  const runtime = recoveryRuntime(uploadFile, getUploadReceipt);
+  const first = render(recoveryPicker(runtime));
+  const user = userEvent.setup();
+  await loseOriginalUpload(user);
+  const saved = localStorage.getItem(recoveryKey);
+  const operationId = uploadFile.mock.calls[0][3].operationId;
+  first.unmount();
+
+  const onChange = vi.fn();
+  render(recoveryPicker(runtime, { onChange }));
+  window.dispatchEvent(new Event("online"));
+  expect(uploadFile).toHaveBeenCalledTimes(1);
+  expect(getUploadReceipt).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Check upload result" }));
+  const retry = await screen.findByRole("button", { name: "Retry original upload (same reference)" });
+  expect(retry).toBeDisabled();
+  const input = screen.getByLabelText("Choose the original file to retry this upload");
+  await user.upload(input, new File(["xyz"], "proof.pdf", { type: "application/pdf" }));
+  expect(await screen.findByText("This is not the original file. Choose the same filename, type, size and content.")).toBeVisible();
+  expect(retry).toBeDisabled();
+  expect(uploadFile).toHaveBeenCalledTimes(1);
+  expect(localStorage.getItem(recoveryKey)).toBe(saved);
+
+  await user.upload(input, originalRecoveryFile());
+  await waitFor(() => expect(retry).toBeEnabled());
+  expect(uploadFile).toHaveBeenCalledTimes(1);
+  await user.click(retry);
+  await waitFor(() => expect(onChange.mock.lastCall[0]).toEqual([recoveredFile]));
+  expect(uploadFile).toHaveBeenCalledTimes(2);
+  expect(uploadFile.mock.calls[1][3].operationId).toBe(operationId);
+  expect(localStorage.getItem(recoveryKey)).toBeNull();
+});
+
+it("retains a legacy UUID-only upload reference and explains why reselecting a replacement is unavailable", async () => {
+  const operationId = "11111111-1111-4111-8111-111111111111";
+  localStorage.setItem(recoveryKey, operationId);
+  const uploadFile = vi.fn();
+  const getUploadReceipt = vi.fn().mockRejectedValue(new ApiError("not_found", "absent", 404));
+  render(recoveryPicker(recoveryRuntime(uploadFile, getUploadReceipt)));
+  await userEvent.click(screen.getByRole("button", { name: "Check upload result" }));
+  expect(await screen.findByText(/older upload record has no file fingerprint/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Retry original upload (same reference)" })).toBeDisabled();
+  expect(screen.queryByLabelText("Choose the original file to retry this upload")).not.toBeInTheDocument();
+  expect(localStorage.getItem(recoveryKey)).toBe(operationId);
+  expect(uploadFile).not.toHaveBeenCalled();
+});
+
+it("keeps the unresolved reference after a server conflict and requires another explicit receipt check", async () => {
+  const uploadFile = vi.fn().mockRejectedValueOnce(new ApiError("network", "lost"))
+    .mockRejectedValueOnce(new ApiError("conflict", "different saved payload", 409));
+  const getUploadReceipt = vi.fn().mockRejectedValue(new ApiError("not_found", "absent", 404));
+  const onBlocked = vi.fn();
+  render(recoveryPicker(recoveryRuntime(uploadFile, getUploadReceipt), { onBlocked }));
+  const user = userEvent.setup();
+  await loseOriginalUpload(user);
+  const saved = localStorage.getItem(recoveryKey);
+  await user.click(screen.getByRole("button", { name: "Check upload result" }));
+  await user.click(await screen.findByRole("button", { name: "Retry original upload (same reference)" }));
+  expect(await screen.findByText("The retry did not confirm the upload. Check the original result again.")).toBeVisible();
+  expect(uploadFile).toHaveBeenCalledTimes(2);
+  expect(uploadFile.mock.calls[1][3]).toEqual(uploadFile.mock.calls[0][3]);
+  expect(localStorage.getItem(recoveryKey)).toBe(saved);
+  expect(onBlocked.mock.lastCall[0]).toBe(true);
+  expect(screen.queryByRole("button", { name: "Retry original upload (same reference)" })).not.toBeInTheDocument();
+  window.dispatchEvent(new Event("online"));
+  expect(uploadFile).toHaveBeenCalledTimes(2);
+});
+
+it("clears only unuploaded event images and labels that boundary", async () => {
+  const uploaded = fileReference(1, "event_image");
+  const onChange = vi.fn();
+  const uploadFile = vi.fn();
+  render(<FilePicker runtime={{ api: { uploadFile } }} purpose="event_image" initialFiles={[uploaded]}
+    onChange={onChange} onBlocked={vi.fn()} />);
+  const user = userEvent.setup();
+  await user.upload(screen.getByLabelText(/Event image/), new File(["abc"], "unuploaded.png", { type: "image/png" }));
+  await user.click(screen.getByRole("button", { name: "Clear unuploaded files" }));
+  expect(screen.queryByText("unuploaded.png")).not.toBeInTheDocument();
+  expect(screen.getByText(uploaded.name)).toBeVisible();
+  expect(onChange.mock.lastCall[0]).toEqual([uploaded]);
   expect(uploadFile).not.toHaveBeenCalled();
 });

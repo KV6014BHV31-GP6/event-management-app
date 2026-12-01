@@ -5,9 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.deps import get_current_user, get_optional_current_user
 from src.core.database import get_async_db
 from src.registrations.schemas import RegistrationCreate, RegistrationResponse, RegistrationStatus, RegistrationOptions
-from src.registrations.service import RegistrationService
+from src.registrations.service import RegistrationService, authorized_registration_payload as registration_payload
 from src.users.models import UserModel
-from src.phase2.assets import registration_payload
 
 router = APIRouter(tags=["Registrations"])
 
@@ -81,6 +80,16 @@ async def get_my_registrations_endpoint(
         status=status
     )
     return [await registration_payload(db,row,current_user.id) for row in registrations]
+
+
+@router.get('/me/registrations/{registration_id}', response_model=RegistrationResponse)
+async def get_owned_registration_endpoint(
+    registration_id: str,
+    current_user: UserModel = Depends(get_current_user),
+    db: AsyncSession = Depends(get_async_db),
+):
+    registration = await RegistrationService.get_owned_registration(db, registration_id, current_user.id)
+    return await registration_payload(db, registration, current_user.id)
 
 
 @router.post(

@@ -380,10 +380,9 @@ describe("React application workflows (controlled API fixtures)", () => {
       const copy = vi
         .spyOn(navigator.clipboard, "writeText")
         .mockResolvedValue();
-      const share = await screen.findByRole("button", { name: tr("Share on WhatsApp") });
-      expect(share).toBeDisabled();
-      expect(screen.getByRole("button", { name: tr("Messages / SMS") })).toBeDisabled();
-      const preview = screen.getByLabelText(tr("Event share message")).value;
+      const preview = (await screen.findByLabelText(tr("Event share message"))).value;
+      expect(screen.queryByRole("link", { name: tr("Share on WhatsApp") })).toBeNull();
+      expect(screen.queryByRole("button", { name: tr("Share via device") })).toBeNull();
       expect(preview).toContain(event.title);
       expect(preview).toContain(event.location);
       expect(preview).not.toContain(canary);
@@ -396,9 +395,10 @@ describe("React application workflows (controlled API fixtures)", () => {
       expect(registerGuestForEvent).not.toHaveBeenCalled();
       expect(registerForEvent).not.toHaveBeenCalled();
       await user.click(
-        screen.getByRole("button", { name: tr("Copy event link") }),
+        screen.getByRole("button", { name: tr("Copy share message") }),
       );
-      expect(copy).not.toHaveBeenCalled();
+      expect(copy).toHaveBeenCalledWith(preview);
+      expect(screen.queryByRole("button", { name: tr("Copy event link") })).toBeNull();
       expect(registerGuestForEvent).not.toHaveBeenCalled();
       expect(registerForEvent).not.toHaveBeenCalled();
     },
@@ -482,6 +482,9 @@ describe("React application workflows (controlled API fixtures)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Application submitted successfully" });
     expect(dialog).toHaveTextContent(record.id);
     expect(dialog).toHaveTextContent("Pending");
+    expect(dialog).toHaveTextContent("Submitted name");
+    expect(dialog).toHaveTextContent("Synthetic Example");
+    expect(dialog).not.toHaveTextContent("Name unavailable");
     await user.click(within(dialog).getByRole("button", { name: "Close" }));
     expect(screen.getByRole("heading", { name: "Your application is pending." })).toHaveFocus();
     expect(registerGuestForEvent).toHaveBeenCalledTimes(1);
@@ -532,7 +535,8 @@ describe("React application workflows (controlled API fixtures)", () => {
     }).parentElement;
     await user.click(within(panel).getByRole("link", { name: /Log in/ }));
     expect(window.location.search).toContain(`event=${event.public_id}`);
-    await user.type(screen.getByLabelText("Username"), "synthetic-new");
+    expect(screen.getByLabelText("Username")).toHaveValue("synthetic-new");
+    expect(screen.getByLabelText("Password")).toHaveValue("");
     await user.type(screen.getByLabelText("Password"), "synthetic-password");
     await user.click(screen.getByRole("button", { name: /^Log in/ }));
     await screen.findByRole("heading", { name: "Join this event" });
@@ -558,39 +562,40 @@ describe("React application workflows (controlled API fixtures)", () => {
     await user.click(screen.getByRole("button", { name: "Offline drafts" }));
     expect(await screen.findByRole("heading", { name: "Offline registration drafts" })).toBeVisible();
   });
-  it("clears a selected upload before Create and enables an explicit second event after success", async () => {
-    const createEvent = vi.fn().mockResolvedValue(event);
-    const { user } = await setup({
-      view: "create",
-      role: "organizer",
-      methods: { createEvent },
+  it("opens managed creation, blocks unsent image selections and sends a single versioned create", async () => {
+    const createEvent = vi.fn();
+    const writes = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (path, options) => {
+      if (options?.method !== "POST" || !path.endsWith("/events")) return {ok: false, status: 404, json: async () => ({})};
+      const body = JSON.parse(options.body);
+      writes.push({path, body});
+      return httpReply({contract_version:body.contract_version, operation_id:body.operation_id,
+        outcome:"applied", kind:"event_create", resource_id:event.public_id, effects:{}});
     });
-    await screen.findByLabelText("Event title");
-    await user.type(screen.getByLabelText("Event title"), event.title);
-    await user.type(screen.getByLabelText("Location"), event.location);
-    fireEvent.change(screen.getByLabelText("Start date and time"), {
-      target: { value: "2027-03-15T10:00" },
-    });
-    fireEvent.change(screen.getByLabelText("End date and time"), {
-      target: { value: "2027-03-15T12:00" },
-    });
-    const file = new File(["synthetic image"], "synthetic.png", {
-      type: "image/png",
-    });
-    await user.upload(screen.getByLabelText(/Event image/), file);
-    const submit = screen.getByRole("button", { name: /^Create event/ });
+    const { user } = await setup({view:"create", role:"organizer", methods:{createEvent}});
+    const form = (await screen.findByLabelText("Event title")).form;
+    if (form.closest("details")) form.closest("details").open = true;
+    const submit = within(form).getByRole("button", {name:"Create draft"});
+    await user.upload(within(form).getByLabelText(/Event image/), new File(["synthetic"], "synthetic.png", {type:"image/png"}));
     expect(submit).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Clear selection" }));
+    await user.click(within(form).getByRole("button", {name:"Clear unuploaded files"}));
     expect(submit).toBeEnabled();
+    for (const [name,value] of Object.entries({
+      title:event.title, overview:event.overview, location:event.location, start_time:"2027-03-15T10:00",
+      end_time:"2027-03-15T12:00", registration_opens_at:"2027-03-01T08:00",registration_closes_at:"2027-03-14T22:00",
+      checkin_opens_at:"2027-03-15T09:30",checkin_closes_at:"2027-03-15T12:00",
+    })) fireEvent.change(form.elements.namedItem(name), {target:{value}});
     await user.click(submit);
-    expect(
-      await screen.findByRole("heading", { name: /Your event is ready/ }),
-    ).toBeVisible();
-    expect(createEvent).toHaveBeenCalledTimes(1);
-    await user.click(
-      screen.getByRole("button", { name: "Create another event" }),
-    );
-    expect(screen.getByLabelText("Event title")).toHaveValue("");
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0].path).toMatch(/operations\/events$/);
+    expect(writes[0].body.data.event).toMatchObject({title:event.title,image_file_ids:[]});
+    expect(writes[0].body.operation_id).toBeTruthy();
+    expect(createEvent).not.toHaveBeenCalled();
+    const nav = within(screen.getByRole("navigation", {name:"Main navigation"}));
+    await user.click(nav.getByRole("link",{name:"Events"}));
+    await user.click(nav.getByRole("link",{name:"Create event"}));
+    expect(await screen.findByLabelText("Event title")).toHaveValue("");
+    expect(writes).toHaveLength(1);
   });
   it("requires cancellation confirmation and rereads the authoritative status", async () => {
     let status = "pending";
@@ -641,7 +646,6 @@ describe("React application workflows (controlled API fixtures)", () => {
       await screen.findByRole("heading", { name: "Application details" }),
     ).toBeVisible();
     expect(getRegistration).toHaveBeenCalledWith(ID, "synthetic-token");
-    await user.click(screen.getByRole("button", { name: "Back to applications" }));
     await user.click(await screen.findByRole("button", { name: "Approve" }));
     await waitFor(() =>
       expect(
@@ -776,14 +780,15 @@ it('primary Apply opens the managed Guest form and hands the confirmed reference
   fireEvent.change(within(form).getByLabelText('Age group'), {target: {value: '18_29'}});
   expect(within(form).getByRole('radio', {name: 'Female'})).not.toBeChecked();
   await user.click(within(form).getByRole('radio', {name: 'Female'}));
-  await user.click(within(form).getByText('Review your application'));
+  const reviewSummary = within(form).getByText('Review your application');
+  if (!reviewSummary.closest('details').open) await user.click(reviewSummary);
   expect(await within(form).findByText('SIM-0001')).toBeVisible();
   await user.click(within(form).getByRole('button', {name: 'Edit application details'}));
   expect(within(form).getByLabelText('First name')).toHaveFocus();
   await user.click(within(form).getByRole('button', {name: 'Submit application'}));
   const dialog = await screen.findByRole('dialog', {name: 'Application submitted successfully'});
   expect(dialog).toHaveTextContent(ID);
-  await user.click(within(dialog).getByRole('button', {name: 'Check my application'}));
+  await user.click(within(dialog).getByRole('button', {name: 'View application'}));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(fetch.mock.calls[0][0]).toBe('/api/v2/operations/events/' + event.public_id + '/applications');
   expect(fetch.mock.calls[0][1].headers['X-Application-Key']).toMatch(/^[A-Za-z0-9_-]{43}$/);
@@ -819,7 +824,8 @@ it('keeps all six source events and an unknown listing, with correct public page
 it.each([
   [undefined,'apply'], ['user','apply'], ['leader','leader'], ['organizer','operations'],
 ])('R2 routes a %s event selection to %s with the same event', async (role,destination) => {
-  const catalogue={page:1,page_size:24,total_pages:1,total_count:1,data:[event]};
+  const managedEvent={...event,workflow:{state:'published',version:1,timezone:'Asia/Kuala_Lumpur',registration_opens_at:event.created_at,registration_closes_at:event.start_time}};
+  const catalogue={page:1,page_size:24,total_pages:1,total_count:1,data:[managedEvent]};
   const pool={available:1,approved:0,capacity:1,offer_holds:0};
   vi.spyOn(globalThis,'fetch').mockImplementation(async path => ({
     ok:true, status:200, json:async()=>path.endsWith('/stats') ? {
@@ -832,6 +838,7 @@ it.each([
     },
   }));
   const {user}=await setup({view:'operations',role,methods:{
+    getEvents:vi.fn(async()=>catalogue), getEvent:vi.fn(async()=>managedEvent),
     getOrganizerEvents:vi.fn(async()=>catalogue),
     getOrganizerRegistrations:vi.fn(async()=>[]),
   }});
@@ -842,7 +849,7 @@ it.each([
   expect(query.get('view')).toBe(destination);
   expect(query.get('event')).toBe(event.public_id);
   if(destination==='apply') {
-    expect(await screen.findByRole('heading',{name:'Join this event'})).toBeVisible();
+    expect(await screen.findByRole('heading',{name:'Apply for this event'})).toBeVisible();
     expect(screen.queryByRole('heading',{name:'Log in to continue'})).not.toBeInTheDocument();
   }
 });
@@ -854,4 +861,255 @@ it('R2 opens the existing accountless lookup from the desktop guest sidebar', as
   expect(new URLSearchParams(window.location.search).get('booking')).toBe('1');
   expect(screen.getByRole('heading',{name:'Check my application'})).toBeVisible();
   expect(screen.getByRole('form',{name:'Request verification code'})).toBeVisible();
+});
+
+it("keeps an event across an explicit account switch without carrying referral or registration data", async () => {
+  const {user} = await setup({view:"event", params:"&event="+event.public_id+"&ref=old-ref&registration="+ID,role:"organizer"});
+  await screen.findByRole("heading", {name:event.title});
+  expect(screen.getByRole("link", {name:"Review applications"})).toHaveAttribute("href",expect.stringContaining("view=manage"));
+  expect(screen.queryByRole("link", {name:"Apply for this event"})).toBeNull();
+  await user.click(screen.getByRole("button",{name:"Log out"}));
+  expect(window.location.search).toBe("?view=login&event="+event.public_id);
+  await user.type(screen.getByLabelText("Username"),"synthetic-user");
+  await user.type(screen.getByLabelText("Password"),"synthetic-password");
+  await user.click(screen.getByRole("button",{name:/^Log in/}));
+  await screen.findByRole("heading",{name:event.title});
+  expect(window.location.search).toBe("?view=event&event="+event.public_id);
+  expect(screen.getByText(/Signed in as synthetic-user/)).toBeVisible();
+});
+
+it("updates the registration cutoff while the same event remains open", async () => {
+  vi.useFakeTimers({toFake:["Date"]});
+  try {
+    vi.setSystemTime(new Date("2027-02-01T00:00:00Z"));
+    const managed = {...event,workflow:{state:"published",timezone:"Asia/Kuala_Lumpur",registration_closes_at:"2027-02-01T00:00:01Z"}};
+    await setup({view:"event",params:"&event="+event.public_id,methods:{getEvent:async()=>managed}});
+    await screen.findByRole("link",{name:"Apply for this event"});
+    vi.setSystemTime(new Date("2027-02-01T00:00:02Z"));
+    await act(async()=>document.dispatchEvent(new Event("visibilitychange")));
+    await waitFor(()=>expect(screen.queryByRole("link",{name:"Apply for this event"})).toBeNull());
+    expect(await screen.findByRole("heading",{name:event.title})).toBeVisible();
+    expect(screen.getAllByText("Applications closed").length).toBeGreaterThan(0);
+  } finally {vi.useRealTimers();}
+});
+
+it("revalidates a BFCache return and restores an unsent form only for the same verified member", async () => {
+  const {user, api, runtime} = await setup({role:"user", view:"apply", params:"&event="+event.public_id});
+  await user.type(await screen.findByLabelText("First name"), "Unsent synthetic");
+  const before = runtime.getSnapshot().revision;
+  let verify;
+  api.getMe.mockImplementationOnce(() => new Promise(resolve => { verify = resolve; }));
+  act(() => window.dispatchEvent(Object.assign(new Event("pageshow"), {persisted: true})));
+  expect(screen.queryByDisplayValue("Unsent synthetic")).toBeNull();
+  expect(runtime.getSnapshot().checking).toBe(true);
+  await act(async () => verify({id:ID,role:"user",username:"synthetic-user"}));
+  expect(await screen.findByDisplayValue("Unsent synthetic")).toBeVisible();
+  expect(runtime.getSnapshot().revision).toBeGreaterThan(before);
+  expect(screen.getByText(/unsent application was restored/i)).toBeVisible();
+  await user.click(screen.getByRole("button",{name:"Log out"}));
+  expect(runtime.readFormDraft("legacy:"+event.public_id)).toBeNull();
+});
+
+it("closes language choices on Escape or an outside pointer and restores keyboard focus", async () => {
+  const {user} = await setup({view:"events"});
+  const trigger = screen.getByRole("button",{name:"EN"});
+  await user.click(trigger);
+  await user.keyboard("{Escape}");
+  expect(trigger).toHaveFocus();
+  expect(trigger).toHaveAttribute("aria-expanded","false");
+  await user.click(trigger);
+  fireEvent.pointerDown(document.querySelector("main"));
+  expect(trigger).toHaveAttribute("aria-expanded","false");
+});
+
+it("hands an owned managed Edit route to the authenticated versioned workspace", async () => {
+  const managed = {...event, workflow:{state:"published", timezone:"Asia/Kuala_Lumpur", version:3}};
+  const paths = [];
+  vi.spyOn(globalThis,"fetch").mockImplementation(async (path, options) => {
+    paths.push([path, options.method]);
+    return {ok:false,status:503,json:async()=>({detail:{message:"Synthetic read interrupted."}})};
+  });
+  const {api} = await setup({view:"edit",params:"&event="+event.public_id,role:"organizer",
+    methods:{getEvent:async()=>managed,updateEvent:vi.fn()}});
+  await waitFor(()=>expect(paths).toContainEqual(["/api/v2/operations/events/"+event.public_id,"GET"]));
+  expect(screen.queryByRole("button",{name:"Save changes"})).toBeNull();
+  expect(api.updateEvent).not.toHaveBeenCalled();
+});
+
+it("shows only reported allocatable places and distinguishes configured capacity", async () => {
+  const fixture = {...event,quota:{online:{approved:3, capacity:10, allocatable:2},offline:{approved:1,capacity:5},
+    total:{approved:4,capacity:15}, waitingCount:0},online_quota:10,offline_quota:5};
+  await setup({view:"events",methods:{getEvents:async()=>({data:[fixture],page:1,page_size:6,total_count:1,total_pages:1})}});
+  await screen.findByRole("heading",{name:event.title});
+  expect(screen.getByText("15 total places · Subject to approval")).toBeInTheDocument();
+  expect(screen.getByText(/Available to allocate: 2/)).toBeInTheDocument();
+  expect(screen.queryByText(/Available to allocate: (4|7)/)).toBeNull();
+});
+
+
+it("keeps an assigned leader's exact application route and returns to the same event", async () => {
+  const managed = {...event, workflow: {version: 1, state: 'published', timezone: 'Asia/Kuala_Lumpur'}};
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async url => {
+    const path = new URL(url, window.location.origin).pathname;
+    const body = path.endsWith('/registrations/' + ID)
+      ? {registration: {...record, first_name: 'Synthetic', last_name: 'LeaderEntry',
+          event_public_id: event.public_id}, event_public_id: event.public_id,
+          version: 1, booking_state: 'pending', review: {state: 'awaiting_review'}, allowed_actions: []}
+      : path.endsWith('/events/' + event.public_id)
+        ? {event: managed, workflow: managed.workflow}
+        : path.endsWith('/leaders')
+          ? {leaders: [{leader_id: ID, active: true, reserved_quota: 1, version: 1}]}
+          : path.endsWith('/outreach')
+            ? {reports: []}
+            : path.endsWith('/promotion')
+              ? {state: 'draft', version: 1, paused: false, text: ''}
+              : [];
+    return {ok: true, status: 200, json: async () => body};
+  });
+  const {user} = await setup({view: 'leader', role: 'leader',
+    params: '&event=' + event.public_id + '&registration=' + ID,
+    methods: {getEvent: async () => managed}});
+  expect(await screen.findByRole('heading', {name: 'View application', exact: true})).toBeVisible();
+  expect(await screen.findByText('Application reference: ' + ID)).toBeVisible();
+  expect(fetch.mock.calls.some(([url]) => url.endsWith('/registrations/' + ID))).toBe(true);
+  expect(screen.queryByRole('form', {name: 'Review application'})).toBeNull();
+  await user.click(screen.getByRole('button', {name: 'Leader event workspace', exact: true}));
+  expect(new URLSearchParams(window.location.search).get('view')).toBe('leader');
+  expect(new URLSearchParams(window.location.search).get('event')).toBe(event.public_id);
+  expect(new URLSearchParams(window.location.search).has('registration')).toBe(false);
+  expect(await screen.findByText('No outreach reports yet.')).toBeVisible();
+  expect(fetch.mock.calls.every(([, options]) => !options?.method || options.method === 'GET')).toBe(true);
+});
+
+it.each(["correction_requested", "offered"])("continues the member's exact %s booking after intake closes", async state => {
+  const otherId = "01K00000000000000000000002";
+  const offerId = "synthetic-held-offer";
+  const correction = state === "correction_requested";
+  const managed = {...event, workflow: {state: "published", version: 1, timezone: "Asia/Kuala_Lumpur",
+    registration_opens_at: "2020-01-01T00:00:00Z", registration_closes_at: "2020-01-02T00:00:00Z"}};
+  const owned = {...record, first_name: "Synthetic", last_name: "SameRecord",
+    event_public_id: event.public_id, event_title: event.title, event_timezone: "Asia/Kuala_Lumpur",
+    event_start_time: event.start_time, phone: "SYNTHETIC-PHONE", supporting_documents: [],
+    status: correction ? "pending" : "waiting", review_state: correction ? state : "approved"};
+  const getOwnedRegistrationDetail = vi.fn(async () => owned);
+  const getRegistration = vi.fn();
+  const getOrganizerRegistrations = vi.fn();
+  const requests = [];
+  let saved = false;
+  const readPath = "/api/v2/operations/registrations/" + ID;
+  const actionPath = correction ? readPath + "/correction" : "/api/v2/operations/offers/" + offerId + "/accept";
+  const current = () => ({
+    registration: {...owned, status: saved && !correction ? "approved" : owned.status},
+    event_public_id: event.public_id, event_title: event.title, version: saved ? 5 : 4,
+    booking_state: saved ? correction ? "pending" : "approved" : correction ? "pending" : "offered",
+    review: {state: saved || !correction ? "awaiting_review" : "correction_requested",
+      reason: "Synthetic clarification", correction_fields: correction ? ["note"] : []},
+    allowed_actions: saved ? [] : correction ? ["correct"] : ["accept_offer", "decline_offer"],
+    ...(correction ? {} : {offer: {id: offerId, version: 3, state: saved ? "accepted" : "offered",
+      expires_at: "2030-04-12T13:00:00Z"}}),
+  });
+  const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, options) => {
+    const path = new URL(url, window.location.origin).pathname;
+    if (path === "/api/v2/operations/me/profile" && options.method === "GET") return httpReply({
+      contract_version: "rose.demo-journey.v1", account: {id: ID, username: "synthetic-user", role: "user"},
+      profile: {display_name: "", preferred_language: "en", version: 0, updated_at: null}, as_of_utc: event.created_at,
+    });
+    requests.push([path, options.method]);
+    if (path === readPath && options.method === "GET") return httpReply(current());
+    if (path === actionPath && options.method === "POST") {
+      const body = JSON.parse(options.body);
+      expect(body.expected_version).toBe(correction ? 4 : 3);
+      expect(body.data).toEqual(correction ? {note: "Synthetic correction for this application"} : {});
+      saved = true;
+      return httpReply({contract_version: body.contract_version, operation_id: body.operation_id,
+        outcome: "applied", kind: correction ? "correction" : "offer_accept",
+        resource_id: correction ? ID : offerId, effects: {registration_id: ID, status: correction ? "pending" : "approved"}});
+    }
+    throw new Error("Unexpected member booking request " + path);
+  });
+  const {user} = await setup({view: "registrations", role: "user",
+    params: "&event=" + event.public_id + "&registration=" + ID, methods: {
+      getEvent: vi.fn(async () => managed),
+      getMyRegistrations: vi.fn(async () => [owned, {...owned, id: otherId, first_name: "Other synthetic"}]),
+      getOwnedRegistrationDetail, getRegistration, getOrganizerRegistrations,
+    }});
+  const link = await screen.findByRole("link", {name: "Continue saved application"});
+  expect(link).toHaveAttribute("href", "?view=operations&event=" + event.public_id + "&registration=" + ID);
+  expect(fetch.mock.calls.map(([path, options]) => [path, options.method]))
+    .toEqual([["/api/v2/operations/me/profile", "GET"]]);
+  await user.click(link);
+  expect(await screen.findByRole("heading", {name: "View application", exact: true})).toBeVisible();
+  expect(await screen.findByText("Application reference: " + ID)).toBeVisible();
+  expect(screen.getByRole("heading", {name: "Synthetic SameRecord"})).toBeVisible();
+  expect(new URLSearchParams(window.location.search).get("event")).toBe(event.public_id);
+  expect(new URLSearchParams(window.location.search).get("registration")).toBe(ID);
+  expect(requests).toEqual([[readPath, "GET"]]);
+  expect(getOwnedRegistrationDetail.mock.calls).toEqual([[ID, "synthetic-token"]]);
+  expect(getRegistration).not.toHaveBeenCalled();
+  expect(getOrganizerRegistrations).not.toHaveBeenCalled();
+  expect(screen.queryByText(otherId)).toBeNull();
+  expect(screen.queryByRole("form", {name: "Review application"})).toBeNull();
+  expect(screen.queryByRole("form", {name: "Submit application"})).toBeNull();
+  expect(screen.queryByRole("button", {name: "Choose a registration"})).toBeNull();
+  expect(screen.queryByRole("button", {name: "Publish"})).toBeNull();
+  if (correction) {
+    const form = screen.getByRole("form", {name: "Submit correction"});
+    await user.type(within(form).getByLabelText("Correction note"), "Synthetic correction for this application");
+    await user.click(within(form).getByRole("button", {name: "Submit correction"}));
+  } else {
+    await user.click(screen.getByRole("button", {name: "Accept held offer"}));
+  }
+  await waitFor(() => expect(requests).toEqual([[readPath, "GET"], [actionPath, "POST"], [readPath, "GET"]]));
+  await waitFor(() => expect(screen.queryByRole(correction ? "form" : "button",
+    {name: correction ? "Submit correction" : "Accept held offer"})).toBeNull());
+  expect(screen.getByText("Application reference: " + ID)).toBeVisible();
+  expect(fetch.mock.calls.every(([, options]) => options.headers.Authorization === "Bearer synthetic-token")).toBe(true);
+});
+
+it("opens a verified member's direct same-record operations route with one registration GET", async () => {
+  const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(httpReply({
+    registration: {...record, first_name: "Synthetic", last_name: "Member", event_public_id: event.public_id},
+    event_public_id: event.public_id, version: 1, booking_state: "pending",
+    review: {state: "awaiting_review"}, allowed_actions: [],
+  }));
+  await setup({view: "operations", role: "user",
+    params: "&event=" + event.public_id + "&registration=" + ID});
+  expect(await screen.findByText("Application reference: " + ID)).toBeVisible();
+  expect(fetch.mock.calls.map(([path, options]) => [path, options.method]).sort())
+    .toEqual([["/api/v2/operations/me/profile", "GET"], ["/api/v2/operations/registrations/" + ID, "GET"]].sort());
+  expect(screen.queryByRole("form", {name: "Review application"})).toBeNull();
+});
+
+it.each([undefined, "leader"])("keeps the direct operations registration route closed for %s", async role => {
+  const fetch = vi.spyOn(globalThis, "fetch");
+  await setup({view: "operations", role, params: "&event=" + event.public_id + "&registration=" + ID});
+  expect(await screen.findByRole("heading", {name: role ? "Organizer account required" : "Log in to continue"})).toBeVisible();
+  expect(screen.queryByRole("heading", {name: "View application", exact: true})).toBeNull();
+  expect(fetch.mock.calls.map(([path, options]) => [path, options.method]))
+    .toEqual(role ? [["/api/v2/operations/me/profile", "GET"]] : []);
+});
+
+it("blocks a saved but unverified member login before any registration read", async () => {
+  const fetch = vi.spyOn(globalThis, "fetch");
+  window.history.replaceState({}, "", "?view=operations&event=" + event.public_id + "&registration=" + ID);
+  const runtime = createRuntime({api: {
+    getMe: vi.fn().mockRejectedValue(new ApiError("unauthorized", "Expired login", 401)),
+  }, storage: {getItem: () => "synthetic-expired-token", removeItem: vi.fn()}});
+  render(<App runtime={runtime}/>);
+  expect(await screen.findByRole("heading", {name: "Log in to continue"})).toBeVisible();
+  expect(runtime.getSnapshot().identityBlocked).toBe(true);
+  expect(screen.queryByRole("form", {name: "Request verification code"})).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it.each([undefined, "user"])("opens the legacy review summary before submission for %s", async role => {
+  const { user } = await setup({role, view: "apply", params: "&event=" + event.public_id});
+  if (!role) await user.click(await screen.findByRole("button", {name: /Continue as guest/}));
+  const firstName = await screen.findByLabelText("First name");
+  const summary = screen.getByText("Review your application").closest("details");
+  expect(summary).toHaveAttribute("open");
+  await user.type(firstName, "Synthetic");
+  expect(within(summary).getByText("Synthetic")).toBeVisible();
+  await user.click(within(summary).getByRole("button", {name: "Edit application details"}));
+  expect(firstName).toHaveFocus();
 });

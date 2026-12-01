@@ -59,7 +59,8 @@ function ProfileSession({ runtime, auth }) {
     setStatus(unresolved ? 'unknown' : saved ? 'saved' : 'ready');
     setMessage(unresolved ? 'A profile save is unresolved. Check its original receipt before saving again.' : saved
       ? 'Your profile was saved. Current information has been read from the server.' : 'Your current profile has been read from the server.');
-    if (saved) await changeLanguage(result.profile.preferred_language);
+    if (runtime.applyAccountProfile) await runtime.applyAccountProfile(result.profile, auth.revision, saved ? auth.languageChoice : undefined);
+    else if (saved) await changeLanguage(result.profile.preferred_language, null);
   };
   const failed = async error => {
     let marker;

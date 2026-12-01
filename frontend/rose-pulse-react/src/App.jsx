@@ -1,3 +1,7 @@
+import { legacyEventFormValues, legacyEventControllerValues } from "./legacy-event-time.js";
+import { eventTimeZone, formatEventSchedule, formatEventTime } from "./shell-event-time.js";
+import { ShellRegistrationList } from "./ShellRegistrationList.jsx";
+import ShellUpdate from "./pwa/ShellUpdate.jsx";
 import JourneyWorkspace from "./JourneyWorkspace.jsx";
 import { eventGroup, discoveryView, eventPresentation, publicDiscovery, readDiscovery } from "./event-discovery.js";
 import { AccountProfile, RecoveryWorkspace } from "./AccountWorkspace.jsx";
@@ -16,12 +20,12 @@ import React, {
   createContext,
   useContext,
   useEffect,
-  useMemo,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
-import { eventFormValues, safeImagePath } from "./service.js";
+import { safeImagePath } from "./service.js";
 import { validatedQuota } from "../../live/api.mjs";
 import OfflineWorkspace from "./offline/OfflineWorkspace.jsx";
 import { FilePicker, PrivateDocuments } from "./FilePicker.jsx";
@@ -37,7 +41,6 @@ const OrganizerAnalytics = React.lazy(() =>
   })),
 );
 import EventShare from "./EventShare.jsx";
-import { storedIncomeLabel } from "./RegistrationGroups.jsx";
 import ApplicationSuccess from "./ApplicationSuccess.jsx";
 import { minimumRegistrationPayload } from "./minimum-registration.js";
 import { ApplicationSummary, ParticipantFields } from "./ApplicationFields.jsx";
@@ -64,21 +67,13 @@ const readLocation = () => {
     guestLookup: params.get("booking") === "1",
     registration: validRegistrationId(registration) ? registration : "",
     keyword: params.get("keyword") || "",
-    group: ["community", "demo"].includes(params.get("group")) ? params.get("group") : "all",
+    group: ["community", "demo", "past"].includes(params.get("group")) ? params.get("group") : "all",
     page: Number.isSafeInteger(page) && page > 0 ? page : 1,
     pageSize: [3, 6, 12, 24].includes(Number(params.get("pageSize")))
       ? Number(params.get("pageSize"))
       : 6,
   };
 };
-const date = (value) =>
-  new Intl.DateTimeFormat(locale(), {
-    dateStyle: "medium",
-  }).format(new Date(value));
-const time = (value) =>
-  new Intl.DateTimeFormat(locale(), {
-    timeStyle: "short",
-  }).format(new Date(value));
 const locked = (state) =>
   ["submitting", "success", "uncertain"].includes(state.status);
 const titleCase = (value) =>
@@ -195,22 +190,18 @@ function Heading({ eyebrow, title, children, actions }) {
   );
 }
 function Back({ event }) {
-  return (
-    <Link
-      view={event ? "event" : "events"}
-      params={
-        event
-          ? {
-              event,
-            }
-          : {}
+  const { navigate } = useApp();
+  const previous = window.history.state?.catalogue;
+  return <Link view={event ? "event" : "events"}
+    params={event ? {event} : previous?.params}
+    className="back-link" onClick={e => {
+      if (!event && previous && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && e.button === 0) {
+        e.preventDefault();
+        navigate("events", previous.params, {restoreCatalogue: previous});
       }
-      className="back-link"
-    >
-      <Icon name="back" size={17} />
-      {event ? tr("Event details") : tr("All events")}
-    </Link>
-  );
+    }}>
+    <Icon name="back" size={17} />{event ? tr("Event details") : tr("All events")}
+  </Link>;
 }
 function Status({ value }) {
   const normalized = [
@@ -249,10 +240,43 @@ function canOpenDrafts(auth) {
 function Shell({ children }) {
   const { auth, route, runtime, navigate } = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuTrigger = useRef(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = e => {
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        menuTrigger.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [menuOpen]);
   const [mobile, setMobile] = useState(
     () => window.matchMedia?.("(max-width: 700px)").matches ?? false,
   );
   const [languageOpen, setLanguageOpen] = useState(false);
+  const languageTrigger = useRef(null);
+  const languageMenu = useRef(null);
+  const closeLanguage = () => {
+    setLanguageOpen(false);
+    languageTrigger.current?.focus();
+  };
+  useEffect(() => {
+    if (!languageOpen) return;
+    const outside = event => {
+      if (!languageMenu.current?.contains(event.target)) setLanguageOpen(false);
+    };
+    const escape = event => { if (event.key === "Escape") closeLanguage(); };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [languageOpen]);
+  const role = auth.user?.role;
+  const taskView = ["apply", "manage", "registrations", "operations", "create", "edit", "leader", "offline", "login", "signup", "recovery"].includes(route.view);
   const [search, setSearch] = useState(route.keyword);
   useEffect(() => {
     const media = window.matchMedia?.("(max-width: 700px)");
@@ -332,7 +356,13 @@ function Shell({ children }) {
   ).map(item => item.view === "registrations" && !auth.user
     ? {...item, view: "operations", params: {booking: "1"}}
     : item);
-  const currentItem = item => route.view === item.view &&
+  const parentView = ["apply", "event"].includes(route.view) ? "events"
+    : route.view === "edit" ? "organizer-events"
+    : route.view === "operations" && role === "leader" ? "leader"
+    : route.view === "operations" && role === "organizer" && route.registration ? "manage"
+    : route.view;
+  const mobileWorkspaceActive = ["manage", "registrations", "leader", "operations", "edit", "organizer-events", "analytics", "offline", "create"].includes(route.view);
+  const currentItem = item => parentView === item.view &&
     (item.view !== "operations" || route.guestLookup === Boolean(item.params?.booking));
   const submitSearch = (event) => {
     event.preventDefault();
@@ -394,7 +424,7 @@ function Shell({ children }) {
               aria-label={tr("Log out")}
               onClick={() => {
                 runtime.logout();
-                navigate("home");
+                navigate("login", /^[a-zA-Z0-9_-]{21}$/.test(route.event) ? {event: route.event} : {});
               }}
             >
               <Icon name="logout" />
@@ -416,9 +446,10 @@ function Shell({ children }) {
         />
       )}
       <div className="workspace">
+        <ShellUpdate />
         <header className="masthead">
           <button
-            className="icon-button mobile-menu"
+            className="icon-button mobile-menu" ref={menuTrigger}
             aria-label={tr("Open navigation")}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen(!menuOpen)}
@@ -428,12 +459,13 @@ function Shell({ children }) {
           <Link view="home" aria-label={tr("ROSE PULSE home")}>
             <Brand />
           </Link>
-          <p className="masthead-title">{route.view === "home" || route.view === "events"
-            ? tr("Explore community events")
+          <p className="masthead-title">{route.view === "home" && role === "organizer" ? tr("Organizer workspace")
+            : route.view === "home" && role === "leader" ? tr("Leader workspace")
+            : route.view === "home" || route.view === "events" ? tr("Explore community events")
             : tr(items.find(item => item.view === route.view)?.label || "ROSE · PULSE")}</p>
         </header>
         <div className="toolbar">
-          <form className="search" role="search" onSubmit={submitSearch}>
+          {!taskView && <form className="search" role="search" onSubmit={submitSearch}>
             <Icon name="search" size={18} />
             <label className="sr-only" htmlFor="global-search">
               {tr("Search events")}
@@ -448,11 +480,11 @@ function Shell({ children }) {
             <button type="submit" aria-label={tr("Search events")}>
               <Icon name="arrow" size={17} />
             </button>
-          </form>
+          </form>}
           <div className="toolbar-account">
-            <div className="language-control">
+            <div className="language-control" ref={languageMenu}>
               <button
-                className="language-button"
+                className="language-button" ref={languageTrigger}
                 aria-expanded={languageOpen}
                 onClick={() => setLanguageOpen(!languageOpen)}
               >
@@ -468,8 +500,8 @@ function Shell({ children }) {
                       lang="en"
                       aria-pressed={i18n.resolvedLanguage === "en"}
                       onClick={() => {
-                        changeLanguage("en");
-                        setLanguageOpen(false);
+                        if (auth.user) runtime.chooseAccountLanguage("en"); else changeLanguage("en");
+                        closeLanguage();
                       }}
                     >
                       {tr("English")}
@@ -479,8 +511,8 @@ function Shell({ children }) {
                       lang="ms"
                       aria-pressed={i18n.resolvedLanguage === "ms"}
                       onClick={() => {
-                        changeLanguage("ms");
-                        setLanguageOpen(false);
+                        if (auth.user) runtime.chooseAccountLanguage("ms"); else changeLanguage("ms");
+                        closeLanguage();
                       }}
                     >
                       {tr("Bahasa Melayu")}
@@ -493,7 +525,7 @@ function Shell({ children }) {
                   </p>
                   <button
                     className="text-button"
-                    onClick={() => setLanguageOpen(false)}
+                    onClick={closeLanguage}
                   >
                     {tr("Close")}
                   </button>
@@ -502,12 +534,12 @@ function Shell({ children }) {
             </div>
             <span className="toolbar-divider" />
             {auth.user ? (
-              <Link view="profile" className="profile-link">
+              <Link view="profile" params={route.event ? {event:route.event} : undefined} className="profile-link">
                 <span className="avatar">
                   {auth.user.username.slice(0, 1).toUpperCase()}
                 </span>
                 <span>
-                  {tr("Welcome,")}
+                  {auth.profile?.display_name || auth.user.username}
                   <strong>
                     {titleCase(
                       auth.user.role === "user"
@@ -519,8 +551,8 @@ function Shell({ children }) {
               </Link>
             ) : (
               <>
-                <Link view="login" className="button button-small">{tr("Log in")}</Link>
-                <Link view="signup" className="button button-small">{tr("Sign up")}</Link>
+                <Link view="login" params={route.event ? {event:route.event} : undefined} className="button button-small">{tr("Log in")}</Link>
+                <Link view="signup" params={route.event ? {event:route.event} : undefined} className="button button-small">{tr("Sign up")}</Link>
               </>
             )}
           </div>
@@ -532,11 +564,13 @@ function Shell({ children }) {
           onInputCapture={clearInvalid}
           onChangeCapture={clearInvalid}
         >
-          {auth.checking && (
+          {auth.checking && route.view !== "login" && (
             <Notice>{tr("Verifying your saved login\u2026")}</Notice>
           )}
-          {auth.message && <Notice>{auth.message}</Notice>}
-          {children}
+          {!auth.checking && auth.message && <Notice>{auth.message}
+            {auth.retryRestore && <button className="text-button" onClick={() => runtime.restore()}>{tr("Retry login verification")}</button>}
+          </Notice>}
+          {(!auth.checking || ["login", "recovery"].includes(route.view)) && children}
         </main>
         <footer className="footer">
           <span>ROSE · PULSE</span>
@@ -548,13 +582,13 @@ function Shell({ children }) {
         </footer>
       </div>
       <nav className="mobile-nav" aria-label={tr("Mobile navigation")}>
-        <Link view="home" className={route.view === "home" ? "is-active" : ""}>
+        <Link view="home" aria-current={parentView === "home" ? "page" : undefined} className={parentView === "home" ? "is-active" : ""}>
           <Icon name="home" />
           <span>{tr("Home")}</span>
         </Link>
         <Link
           view="events"
-          className={route.view === "events" ? "is-active" : ""}
+          aria-current={parentView === "events" ? "page" : undefined} className={parentView === "events" ? "is-active" : ""}
         >
           <Icon name="calendar" />
           <span>{tr("Events")}</span>
@@ -562,9 +596,7 @@ function Shell({ children }) {
         <Link
           view={auth.user?.role === "organizer" ? "manage" : auth.user?.role === "leader" ? "leader" : auth.user ? "registrations" : "operations"}
           params={auth.user ? undefined : {booking: "1"}}
-          className={
-            (["manage", "registrations", "leader"].includes(route.view) || route.guestLookup) ? "is-active" : ""
-          }
+          aria-current={mobileWorkspaceActive ? "page" : undefined} className={mobileWorkspaceActive ? "is-active" : ""}
         >
           <Icon name={auth.user?.role === "organizer" ? "users" : "ticket"} />
           <span>
@@ -573,7 +605,7 @@ function Shell({ children }) {
         </Link>
         <Link
           view="profile"
-          className={route.view === "profile" ? "is-active" : ""}
+          aria-current={route.view === "profile" ? "page" : undefined} className={route.view === "profile" ? "is-active" : ""}
         >
           <Icon name="user" />
           <span>{tr("Profile")}</span>
@@ -583,17 +615,38 @@ function Shell({ children }) {
   );
 }
 export const eventDisplayState = event => event.workflow?.state || event.status;
-const acceptsApplications = (event, now=Date.now()) => {
-  if(event.status?.toLowerCase()!=="active")return false;
-  if(!event.workflow)return true;
-  if(event.workflow.state!=="published")return false;
-  const opens=Date.parse(event.workflow.registration_opens_at),closes=Date.parse(event.workflow.registration_closes_at);
-  return (!Number.isFinite(opens)||now>=opens)&&(!Number.isFinite(closes)||now<=closes);
-};
+function applicationAvailability(event, now) {
+  if (event.status?.toLowerCase() === "completed" || Date.parse(event.end_time) <= now) return "Event ended";
+  if (event.status?.toLowerCase() !== "active" || (event.workflow && event.workflow.state !== "published")) return "Applications closed";
+  if (Date.parse(event.workflow?.registration_opens_at) > now) return "Registration has not opened";
+  if (Date.parse(event.workflow?.registration_closes_at) < now) return "Applications closed";
+  return "Applications open";
+}
+function useAvailability(event) {
+  const [now, setNow] = useState(Date.now);
+  const opens = event?.workflow?.registration_opens_at, closes = event?.workflow?.registration_closes_at, end = event?.end_time;
+  useEffect(() => {
+    const update = () => setNow(Date.now());
+    const next = [Date.parse(opens), Date.parse(closes) + 1, Date.parse(end)].filter(t => t > now);
+    const timer = next.length ? window.setTimeout(update, Math.min(2147483647, Math.max(1, Math.min(...next) - Date.now()))) : null;
+    window.addEventListener("focus", update);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", update);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [opens, closes, end, now]);
+  return event && applicationAvailability(event, now);
+}
 function RegistrationWindow({event}) {
-  const workflow=event.workflow;if(!workflow)return null;
-  const format=value=>{try{return new Intl.DateTimeFormat(locale(),{dateStyle:"medium",timeStyle:"short",...(workflow.timezone?{timeZone:workflow.timezone}:{})}).format(new Date(value));}catch{return tr("Unavailable");}};
-  return <div className="registration-window small muted">{workflow.registration_opens_at&&<p>{tr("Registration opens")}: {format(workflow.registration_opens_at)}</p>}{workflow.registration_closes_at&&<p>{tr("Registration closes")}: {format(workflow.registration_closes_at)}</p>}{workflow.timezone&&<p>{workflow.timezone}</p>}{workflow.change_notice&&<p>{workflow.change_notice}</p>}</div>;
+  const workflow = event.workflow;
+  if (!workflow) return null;
+  return <div className="registration-window small muted">
+    {workflow.registration_opens_at && <p>{tr("Registration opens")} · {formatEventTime(event, workflow.registration_opens_at)}</p>}
+    {workflow.registration_closes_at && <p>{tr("Registration closes")} · {formatEventTime(event, workflow.registration_closes_at)}</p>}
+    {workflow.change_notice && <p>{workflow.change_notice}</p>}
+  </div>;
 }
 function EventImage({ event, className = "", detail = false, index = 0 }) {
   let gallery = [];
@@ -607,47 +660,41 @@ function EventImage({ event, className = "", detail = false, index = 0 }) {
   const source = gallery.length
     ? gallery[Math.min(index, gallery.length - 1)].url
     : safeImagePath(event.image_path);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [source]);
-  return source && !failed && eventGroup(event) !== "demo" ? (
-    <DemoImage
-      className={className}
-      src={source}
-      alt={event.title}
-      loading={detail ? "eager" : "lazy"}
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-    />
-  ) : (
-    <div className={`event-placeholder ${className}`}>
-      <Icon name="leaf" size={detail ? 70 : 45} />
-      <span>ROSE · PULSE</span>
-      <small>{tr(eventGroup(event) === "demo" ? "Practice activities" : "Community events")}</small>
-    </div>
-  );
+  const fallback = <div className={["event-placeholder", className].join(" ")}>
+    <Icon name="leaf" size={detail ? 70 : 45} />
+    <small>{tr(eventGroup(event) === "demo" ? "Practice activities" : "Community events")}</small>
+  </div>;
+  if (!source || eventGroup(event) === "demo") return fallback;
+  return <DemoImage key={source} className={className} src={source} alt={event.title}
+    announceLoading={detail} loading={detail ? "eager" : "lazy"} referrerPolicy="no-referrer" fallback={fallback} />;
+}
+function ReportedPlaces({event}) {
+  const quota = validatedQuota(event.quota);
+  if (!quota || quota.online.approved > quota.online.capacity || quota.offline.approved > quota.offline.capacity) return null;
+  return <div className="small muted">
+    {["online", "offline"].map(pool => {
+      const {approved, capacity, allocatable} = quota[pool];
+      const reliable = Number.isSafeInteger(allocatable) && allocatable >= 0 && allocatable <= capacity - approved;
+      return <p key={pool}>
+        {tr(pool === "online" ? "Online places" : "Offline places")} · {tr("Approved: {{approved}} of {{capacity}}", {approved,capacity})}
+        {reliable && <> · {tr("Available to allocate: {{places}}", {places:allocatable})}</>}
+      </p>;
+    })}
+  </div>;
 }
 export function EventCard({ event }) {
+  const availability = useAvailability(event);
   const capacity = [event.online_quota, event.offline_quota].every(value => Number.isSafeInteger(value) && value >= 0)
     ? event.online_quota + event.offline_quota : null;
   return (
-    <article className="event-card">
-      <Link
-        view="event"
-        params={{
-          event: event.public_id,
-        }}
-        className="card-image-link"
-        aria-label={tr("View {{title}}", {
-          title: event.title,
-        })}
-      >
+    <article className="event-card" data-event={event.public_id}>
+      <div className="card-image-link">
         <EventImage event={event} className="card-image" />
-        <span className="image-status">
-          <Status value={eventDisplayState(event)} />
-        </span>
-      </Link>
+        <Link view="event" params={{event:event.public_id}} className="card-image-target" aria-label={tr("View {{title}}", {title:event.title})}/>
+        <span className="image-status"><span className="status">{tr(availability)}</span></span>
+      </div>
       <div className="card-body">
-        <h3>
+        <h3 lang={event.contentLanguage}>
           <Link
             view="event"
             params={{
@@ -660,18 +707,19 @@ export function EventCard({ event }) {
         <p className="event-meta">
           <Icon name="calendar" size={15} />
           <span>
-            {date(event.start_time)}
-            <small>
-              {time(event.start_time)} – {time(event.end_time)}
-            </small>
+            {formatEventSchedule(event)}
           </span>
         </p>
         <p className="event-meta">
           <Icon name="location" size={15} />
           <span>{event.location}</span>
         </p>
-        <details className="card-registration-details"><summary>{tr(acceptsApplications(event) ? "Applications open" : "Registration details")}</summary><RegistrationWindow event={event}/></details>
-        {capacity !== null && <p className="card-capacity">{tr("{{count}} total places · Application required", { count: capacity })}</p>}
+        <details className="card-registration-details"><summary>{tr("Registration details")}</summary>
+          <p>{tr("Event status")} · <Status value={eventDisplayState(event)} /></p>
+          <RegistrationWindow event={event}/>
+          <ReportedPlaces event={event}/>
+        </details>
+        {capacity !== null && <p className="card-capacity">{tr("{{count}} total places · Subject to approval", { count: capacity })}</p>}
         <Link
           className="button card-button"
           view="event"
@@ -694,8 +742,28 @@ function Events({ home = false }) {
     error: "",
   });
   const [reload, setReload] = useState(0);
+  useEffect(() => {
+    const reread = () => { if (document.visibilityState === "visible") setReload(value => value + 1); };
+    window.addEventListener("focus", reread);
+    document.addEventListener("visibilitychange", reread);
+    return () => {
+      window.removeEventListener("focus", reread);
+      document.removeEventListener("visibilitychange", reread);
+    };
+  }, []);
   const group = home || (!PRESENTER_TOOLS && route.group === "demo") ? "all" : route.group;
   const [jump, setJump] = useState(String(route.page));
+  const restored = useRef(null);
+  useEffect(() => {
+    const location = window.history.state?.restoreCatalogue;
+    if (state.status !== "ready" || !location || restored.current === location.event) return;
+    const card = Array.from(document.querySelectorAll("article[data-event]")).find(el => el.dataset.event === location.event);
+    if (card) {
+      card.querySelector("h3 a")?.focus({preventScroll:true});
+      window.scrollTo?.({top: location.y || 0, behavior:"instant"});
+      restored.current = location.event;
+    }
+  }, [state.status, route]);
   const page = home ? 1 : route.page,
     pageSize = home ? 24 : route.pageSize,
     keyword = home ? "" : route.keyword;
@@ -717,6 +785,7 @@ function Events({ home = false }) {
           setState({
             status: "ready",
             data,
+            readAt: new Date(),
             error: "",
           });
       })
@@ -748,8 +817,7 @@ function Events({ home = false }) {
     ? catalogue.filter(event =>
         ["active", "published"].includes(eventDisplayState(event).toLowerCase()) &&
         Date.parse(event.start_time) >= Date.now())
-      .sort((a, b) => Number(eventGroup(b) === "community") - Number(eventGroup(a) === "community") ||
-        Date.parse(a.start_time) - Date.parse(b.start_time)).slice(0, 3)
+      .sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time)).slice(0, 3)
     : filteredEvents.slice((currentPage - 1) * pageSize, currentPage * pageSize))
     .map(eventPresentation);
   return (
@@ -764,7 +832,7 @@ function Events({ home = false }) {
             <Link view={auth.user ? "registrations" : "operations"} params={auth.user ? undefined : {booking: "1"}} className="button button-quiet">{tr("Check my application")}</Link>
           </div>
         </div>
-        <img className="community-intro-photo" src="/images/r4/screening.png" width="360" height="180" alt="" />
+        <img className="community-intro-photo" src="/images/community-lake.jpg" width="360" height="180" alt="" />
       </section>}
       {!home && (
         <Heading
@@ -803,14 +871,15 @@ function Events({ home = false }) {
           )}
         </div>
         {!home && <nav className="discovery-tabs" aria-label={tr("Event collections")}>
-          {[["all", "All events"], ["community", "Community events"], ...(PRESENTER_TOOLS ? [["demo", "Practice activities"]] : [])].map(([value, label]) => <Link key={value} view="events" params={{group: value, keyword, page: 1, pageSize}} aria-current={group === value ? "page" : undefined}>{tr(label)}{state.data && <span>{discoveryView(catalogue, value).length}</span>}</Link>)}
+          {[["all", "All events"], ["community", "Community events"], ["past", "Past events"], ...(PRESENTER_TOOLS ? [["demo", "Practice activities"]] : [])].map(([value, label]) => <Link key={value} view="events" params={{group: value, keyword, page: 1, pageSize}} aria-current={group === value ? "page" : undefined}>{tr(label)}{state.data && <span>{discoveryView(catalogue, value).length}</span>}</Link>)}
         </nav>}
         {!home && (
           <div className="browse-controls">
             <p className="muted">
-              {state.data
+              <span>{state.data
                 ? tr("{{count}} events", { count: filteredEvents.length })
-                : tr("Events from the community")}
+                : tr("Events from the community")}</span>
+              {state.readAt && <> · {tr("Last read")} <time dateTime={state.readAt.toISOString()}>{state.readAt.toLocaleTimeString(locale())}</time></>}
               {keyword && (
                 <>
                   {" "}
@@ -951,37 +1020,12 @@ function Events({ home = false }) {
           </div>
         )}
         {home && <p className="application-confirmation-note">{tr("A place is confirmed once your application is approved.")}</p>}
-        <p className="timezone-note">
-          <Icon name="clock" size={14} />
-          {tr("All times are shown in your browser timezone:")}{" "}
-          {Intl.DateTimeFormat().resolvedOptions().timeZone}.
-        </p>
       </section>
-      {home && (
-        <section className="community-note">
-          <span className="community-leaf">
-            <Icon name="leaf" size={40} />
-          </span>
-          <div>
-            <p className="eyebrow">{tr("BETTER, TOGETHER")}</p>
-            <h2>{tr("Your community. Your next chapter.")}</h2>
-            <p>
-              {tr(
-                "Browse freely. Apply with an account or continue as a guest.",
-              )}
-            </p>
-          </div>
-          <Link view="events" className="text-link">
-            {tr("Find an event")}
-            <Icon name="arrow" />
-          </Link>
-        </section>
-      )}
     </div>
   );
 }
 function useEvent(id) {
-  const { runtime } = useApp();
+  const { runtime, route } = useApp();
   const [reload, setReload] = useState(0);
   const [state, setState] = useState({
     status: "loading",
@@ -990,11 +1034,8 @@ function useEvent(id) {
   });
   useEffect(() => {
     const request = new AbortController();
-    setState({
-      status: "loading",
-      event: null,
-      error: "",
-    });
+    setState(previous => previous.event?.public_id === id
+      ? {...previous, error:""} : {status:"loading",event:null,error:""});
     runtime.api
       .getEvent(id, {
         signal: request.signal,
@@ -1004,20 +1045,30 @@ function useEvent(id) {
           setState({
             status: "ready",
             event,
+            readAt: new Date(),
             error: "",
           });
       })
       .catch((error) => {
         if (!request.signal.aborted)
-          setState({
-            status: "error",
-            event: null,
-            error: error.message,
-          });
+          setState(previous => ({...previous, status:"error", error:error.message}));
       });
     return () => request.abort();
   }, [runtime, id, reload]);
-  return [state, () => setReload(reload + 1)];
+  useEffect(() => {
+    if (route.view !== "event") return;
+    const reread = () => { if (!document.hidden) setReload(value => value + 1); };
+    window.addEventListener("focus", reread);
+    document.addEventListener("visibilitychange", reread);
+    return () => {
+      window.removeEventListener("focus", reread);
+      document.removeEventListener("visibilitychange", reread);
+    };
+  }, [route.view]);
+  useEffect(() => {
+    if (state.event) document.title = [eventPresentation(state.event).title, tr(({apply:"Join an event",operations:"Event operations",edit:"Edit event"})[route.view] || "Event details"), "ROSE · PULSE"].join(" | ");
+  }, [route.view, state.event, i18n.resolvedLanguage]);
+  return [state, () => setReload(value => value + 1)];
 }
 function Quota({ event }) {
   const quota = validatedQuota(event.quota);
@@ -1057,6 +1108,8 @@ function EventDetail() {
   const [imageIndex, setImageIndex] = useState(0);
   const [state, reload] = useEvent(route.event);
   const event = state.event && eventPresentation(state.event);
+  const availability = useAvailability(event);
+  const organizer = auth.user?.role === "organizer", leader = auth.user?.role === "leader";
   return (
     <>
       <Back />
@@ -1078,7 +1131,7 @@ function EventDetail() {
         <article className="event-detail">
           <div className="detail-photo">
             <EventImage event={event} detail index={imageIndex} />
-            <Status value={eventDisplayState(event)} />
+            <span className="status">{tr(availability)}</span>
           </div>
           {event.image_files?.length > 1 && (
             <div
@@ -1107,11 +1160,12 @@ function EventDetail() {
           )}
           <div className="detail-layout">
             <div>
-              <p className="eyebrow">{tr("A MOMENT TO CONNECT")}</p>
-              <h1>{event.title}</h1>
-              <p className="detail-overview">
+              <p className="eyebrow">{tr(event.workflow ? "Community events" : "Legacy event")}</p>
+              <h1 lang={event.contentLanguage}>{event.title}</h1>
+              {event.originalContent && <small>{tr("Original event content")}</small>}
+              <p className="detail-overview" lang={event.contentLanguage}>
                 {event.overview ||
-                  "The organiser has not added an overview yet."}
+                  tr("The organiser has not added an overview yet.")}
               </p>
               <dl className="event-facts">
                 <div>
@@ -1120,10 +1174,10 @@ function EventDetail() {
                     {tr("Date & time")}
                   </dt>
                   <dd>
-                    {date(event.start_time)} · {time(event.start_time)}
+                    {formatEventTime(event, event.start_time, {includeZone:false})}
                     <br />
                     <span className="muted">
-                      {tr("Ends")} {date(event.end_time)} · {time(event.end_time)}
+                      {tr("Ends")} {formatEventTime(event, event.end_time)}
                     </span>
                   </dd>
                 </div>
@@ -1136,45 +1190,26 @@ function EventDetail() {
                 </div>
               </dl>
               <p className="timezone-note">
-                {tr("Times use")} {Intl.DateTimeFormat().resolvedOptions().timeZone}.
+                {tr("Event status")} · <Status value={eventDisplayState(event)} />
               </p>
               <RegistrationWindow event={event} />
             </div>
             <aside className="detail-action">
               <Quota event={event} />
-              {acceptsApplications(event) && !auth.user && !auth.hasToken && !auth.identityBlocked && (
-                <Link view="login" params={{event: event.public_id}} className="button">
-                  {tr("Log in as a participant")}
+              {organizer || leader ? (
+                organizer && event.organizer_id !== auth.user.id
+                  ? <Link view="organizer-events" className="button">{tr("Your events")}</Link>
+                  : (event.workflow || organizer) && <Link view={event.workflow ? "operations" : "manage"} params={{event:event.public_id}} className="button">
+                  {tr(organizer ? "Review applications" : "Leader workspace")}
                 </Link>
-              )}
-              {acceptsApplications(event) ? (
-                <Link
-                  view="apply"
-                  params={{
-                    event: event.public_id,
-                  }}
-                  className={auth.user ? "button" : "button button-quiet"}
-                >
-                  {tr("Apply for this event")}
-                  <Icon name="arrow" size={17} />
-                </Link>
-              ) : (
-                <Notice>
-                  {tr("This event is not accepting applications.")}
-                </Notice>
-              )}
-              <p className="muted small">
-                {tr("An application does not confirm a place.")}
-              </p>
-              {auth.user?.role === "organizer" || auth.user?.role === "leader" ? (
-                <Link view="operations" params={{event: event.public_id}} className="button button-quiet">
-                  {tr("Event operations")}
-                </Link>
-              ) : !auth.user && event.workflow && (
-                <Link view="operations" params={{booking: "1", event: event.public_id}} className="text-link">
-                  {tr("Check my application")}
-                </Link>
-              )}
+              ) : availability === "Applications open" && !state.error ? (
+                <Link view="apply" params={{event:event.public_id}} className="button">{tr("Apply for this event")}<Icon name="arrow" size={17} /></Link>
+              ) : <Notice>{state.error ? tr("Refresh to check registration availability.") : tr(availability)}</Notice>}
+              {!auth.user && !auth.hasToken && !auth.identityBlocked && availability === "Applications open" &&
+                <Link view="login" params={{event:event.public_id}} className="text-link">{tr("Log in as a participant")}</Link>}
+              {!organizer && !leader && <p className="muted small">{tr("An application does not confirm a place.")}</p>}
+              {!event.workflow && <p className="muted small">{tr("Legacy registration. Keep the reference and contact the organizer to check an uncertain submission.")}</p>}
+              {!auth.user && event.workflow && <Link view="operations" params={{booking:"1",event:event.public_id}} className="text-link">{tr("Check my application")}</Link>}
               {auth.user?.role === "organizer" &&
                 auth.user.id === event.organizer_id && (
                   <Link
@@ -1190,6 +1225,7 @@ function EventDetail() {
                 )}
             </aside>
           </div>
+          <p className="readback-time">{tr("Last read")} <time dateTime={state.readAt.toISOString()}>{state.readAt.toLocaleTimeString(locale())}</time> · <button className="text-button" onClick={reload}>{tr("Refresh")}</button></p>
           <EventShare event={event} referralCode={route.ref} />
         </article>
       )}
@@ -1197,7 +1233,7 @@ function EventDetail() {
   );
 }
 function AuthForm({ signup = false }) {
-  const { runtime, route, navigate, auth, loginFeedback, beginLogin, isCurrentLogin, reportLoginFailure } = useApp();
+  const { runtime, route, navigate, auth, loginFeedback, loginUsername, beginLogin, isCurrentLogin, reportLoginFailure } = useApp();
   const [show, setShow] = useState(false);
   const [, setSignupGeneration] = useState(0);
   const busyRef = useRef(false);
@@ -1205,6 +1241,10 @@ function AuthForm({ signup = false }) {
     runtime.store("signup"),
   );
   const state = signup ? signupState : loginFeedback;
+  const errorNotice = useRef(null);
+  useEffect(() => {
+    if (state.status === "error") errorNotice.current?.focus();
+  }, [state.status]);
   const submit = async (event) => {
     event.preventDefault();
     if (busyRef.current || locked(state)) return;
@@ -1215,19 +1255,14 @@ function AuthForm({ signup = false }) {
     try {
       if (signup) await signupController.submit(values);
       else {
+        loginUsername.current = values.username;
         attempt = beginLogin();
         const signingIn = runtime.signIn(values);
         attempt.revision = runtime.session.revision;
-        await signingIn;
+        const {user} = await signingIn;
         if (!isCurrentLogin(attempt)) return;
-        navigate(
-          route.event ? "apply" : "home",
-          route.event
-            ? {
-                event: route.event,
-              }
-            : {},
-        );
+        navigate(route.event ? (user.role === "user" ? "apply" : "event") : "home",
+          route.event ? {event: route.event} : {}, {signedInAs: true});
       }
     } catch (error) {
       if (!signup) reportLoginFailure(attempt, error);
@@ -1274,9 +1309,10 @@ function AuthForm({ signup = false }) {
             </button>
           </Notice>
         )}
-        <Notice error={["error", "uncertain"].includes(state.status)}>
+        {state.message && <div ref={errorNotice} tabIndex={-1}><Notice error={["error", "uncertain"].includes(state.status)}>
           {state.message}
-        </Notice>
+          {!signup && state.status === "error" && <span> {tr("Re-enter your password to try again.")}</span>}
+        </Notice></div>}
         {state.status === "success" && signup ? (
           <div className="success-panel">
             <span className="success-check">
@@ -1290,6 +1326,7 @@ function AuthForm({ signup = false }) {
             </p>
             <Link
               view="login"
+              onClick={() => { loginUsername.current = state.user.username; }}
               params={{
                 event: route.event,
               }}
@@ -1320,6 +1357,7 @@ function AuthForm({ signup = false }) {
                 name="username"
                 required
                 autoComplete="username"
+                defaultValue={signup ? "" : loginUsername.current}
                 help={
                   signup
                     ? tr(
@@ -1337,7 +1375,6 @@ function AuthForm({ signup = false }) {
                     type={show ? "text" : "password"}
                     autoComplete={signup ? "new-password" : "current-password"}
                     required
-                    minLength={signup ? 6 : undefined}
                   />
                   <button
                     type="button"
@@ -1349,7 +1386,7 @@ function AuthForm({ signup = false }) {
                 </div>
                 {signup && (
                   <small>
-                    {tr("At least 6 characters, up to 72 UTF-8 bytes.")}
+                    {tr("Use 12–72 UTF-8 bytes. Some characters use more than one byte.")}
                   </small>
                 )}
               </div>
@@ -1411,7 +1448,7 @@ export function Field({
   );
 }
 function RoleGate({ role, children }) {
-  const { auth } = useApp();
+  const { auth, route } = useApp();
   if (auth.checking) return null;
   if (auth.user?.role === role) return children;
   return (
@@ -1420,9 +1457,7 @@ function RoleGate({ role, children }) {
       <h2>
         {auth.user
           ? tr(
-              role === "user"
-                ? "Participant account required"
-                : "Organizer account required",
+              role === "user" ? "Participant account required" : role === "leader" ? "Leader account required" : "Organizer account required",
             )
           : tr("Log in to continue")}
       </h2>
@@ -1432,7 +1467,7 @@ function RoleGate({ role, children }) {
           : tr("Verify your account to access this page.")}
       </p>
       {!auth.user && (
-        <Link view="login" className="button">
+        <Link view="login" params={route.event ? {event:route.event} : undefined} className="button">
           {tr("Log in")}
           <Icon name="arrow" size={17} />
         </Link>
@@ -1536,7 +1571,7 @@ function EventEditor({ edit = false }) {
   );
 }
 function EventEditorForm({ edit, onAnother }) {
-  const { runtime, route, auth } = useApp();
+  const { runtime, route, auth, navigate } = useApp();
   const store = runtime.store(edit ? "edit" : "create", {
     event: {
       public_id: edit ? route.event : "",
@@ -1546,6 +1581,7 @@ function EventEditorForm({ edit, onAnother }) {
   const [galleryFiles, setGalleryFiles] = useState(null);
   const [mediaBlocked, setMediaBlocked] = useState(false);
   const [removeImage, setRemoveImage] = useState(false);
+  const [editError, setEditError] = useState("");
   const form = useRef(null);
   useEffect(() => {
     if (
@@ -1556,17 +1592,18 @@ function EventEditorForm({ edit, onAnother }) {
       controller.load(route.event);
   }, [controller, edit, route.event]);
   const original = edit ? state.event : null;
-  const values = original
-    ? eventFormValues(original)
-    : {
-        title: "",
-        overview: "",
-        location: "",
-        online_quota: "0",
-        offline_quota: "0",
-        start_time: "",
-        end_time: "",
-      };
+  if (edit && original?.workflow) {
+    return <JourneyWorkspace runtime={runtime} auth={auth} initialEvent={route.event}
+      initialPublicEvent={original} initialMode="edit" openEventWorkspace navigate={navigate} />;
+  }
+  let values;
+  try {
+    values = original ? legacyEventFormValues(original) : {
+      title: "", overview: "", location: "", online_quota: "0", offline_quota: "0", start_time: "", end_time: "",
+    };
+  } catch (error) {
+    return <Notice error>{tr(error.message)}</Notice>;
+  }
   const disabled =
     locked(state) || (edit && !original) || auth.user?.role !== "organizer";
   const submit = (event) => {
@@ -1577,11 +1614,16 @@ function EventEditorForm({ edit, onAnother }) {
       (file) => file.id,
     );
     if (edit && removeImage) next.image_path = null;
-    controller.submit(next);
+    try {
+      const payload = original ? legacyEventControllerValues(next, original) : next;
+      setEditError("");
+      controller.submit(payload);
+    } catch (error) { setEditError(error.message); }
   };
   return (
     <div className="editor-layout">
       <section className="form-surface">
+        {editError && <Notice error>{tr(editError)}</Notice>}
         <Notice error={["error", "uncertain"].includes(state.status)}>
           {state.message}
         </Notice>
@@ -1718,12 +1760,13 @@ function EventEditorForm({ edit, onAnother }) {
               <p className="timezone-note">
                 <Icon name="clock" size={14} />
                 {tr("Dates use")}
-                {Intl.DateTimeFormat().resolvedOptions().timeZone}
+                {original ? eventTimeZone(original) : Intl.DateTimeFormat().resolvedOptions().timeZone}
                 {tr(". Quotas are capacities, not remaining places.")}
               </p>
               <FilePicker
                 runtime={runtime}
                 purpose="event_image"
+                operationScope={"legacy-event:" + (original?.public_id || "new")}
                 initialFiles={original?.image_files || []}
                 onChange={setGalleryFiles}
                 onBlocked={setMediaBlocked}
@@ -1790,6 +1833,20 @@ function EventEditorForm({ edit, onAnother }) {
     </div>
   );
 }
+function OperationsEntry({children}) {
+  const {route, auth} = useApp();
+  const [state, reload] = useEvent(route.event);
+  if (state.status === "loading") return <Notice>{tr("Loading current event…")}</Notice>;
+  if (!state.event) return <Notice error>{state.error}<button className="text-button" onClick={reload}>{tr("Try reading again")}</button></Notice>;
+  if (state.event.workflow) return children;
+  return <section>
+    <Back event={route.event}/>
+    <Heading title={state.event.title}>{tr("Legacy event")}</Heading>
+    {auth.user?.role === "organizer" && auth.user.id === state.event.organizer_id
+      ? <Link className="button" view="manage" params={{event:route.event}}>{tr("Review applications")}</Link>
+      : <Link className="button" view="event" params={{event:route.event}}>{tr("View details")}</Link>}
+  </section>;
+}
 function Apply() {
   const { route,runtime,auth,navigate } = useApp();
   const [state, reload] = useEvent(route.event);
@@ -1821,12 +1878,22 @@ function Application({ event }) {
   const { auth, runtime, navigate } = useApp();
   const [guest, setGuest] = useState(false);
   const [applicationModal, setApplicationModal] = useState(false);
+  const submittedName = useRef("");
   const receiptHeading = useRef(null);
   const dismissApplication = () => {
     setApplicationModal(false);
     receiptHeading.current?.focus();
   };
-  const [supportingFiles, setSupportingFiles] = useState([]);
+  const draftKey = "legacy:" + event.public_id;
+  const [draft] = useState(() => runtime.readFormDraft?.(draftKey));
+  const [supportingFiles, setSupportingFiles] = useState(draft?.files || []);
+  const applicationForm = useRef(null);
+  const stagedFields = useRef(draft?.fields || {});
+  const saveDraft = (form, files = supportingFiles, needsReselect = documentsBlocked) => {
+    if (!form || !auth.user || guest) return;
+    const fields = {...stagedFields.current, ...Object.fromEntries(new FormData(form))};
+    runtime.saveFormDraft?.(draftKey, {fields, files, needsReselect}, auth.revision);
+  };
   const [documentsBlocked, setDocumentsBlocked] = useState(false);
   const [preparingDocuments, setPreparingDocuments] = useState(false);
   const documentPicker = useRef(null);
@@ -1844,10 +1911,34 @@ function Application({ event }) {
   const anonymous =
     !auth.user && !auth.hasToken && !auth.checking && !auth.identityBlocked;
   const allowed = (guest && anonymous) || auth.user?.role === "user";
-  const active = acceptsApplications(event);
+  const active = useAvailability(event) === "Applications open";
+  useEffect(() => {
+    const form = applicationForm.current;
+    if (!form || !draft || !allowed || guest) return;
+    const pending = {...draft.fields};
+    const restoreFields = () => {
+      for (const [name, value] of Object.entries(pending)) {
+        const control = form.elements.namedItem(name);
+        if (!control || (control.options && !Array.from(control.options).some(option => option.value === value))) continue;
+        control.value = value;
+        delete pending[name];
+      }
+    };
+    restoreFields();
+    const observer = new MutationObserver(restoreFields);
+    // Registration groups can arrive after the form has mounted.
+    if (Object.keys(pending).length) observer.observe(form,{childList:true,subtree:true});
+    const edited = e => { delete pending[e.target.name]; };
+    form.addEventListener("input", edited);
+    return () => { observer.disconnect(); form.removeEventListener("input",edited); };
+  }, [draft, allowed, guest]);
+  useEffect(() => {
+    if (applicationForm.current && (supportingFiles.length || draft || documentsBlocked))
+      saveDraft(applicationForm.current, supportingFiles, documentsBlocked);
+  }, [supportingFiles, documentsBlocked]);
   const submit = async (submitEvent) => {
     submitEvent.preventDefault();
-    if (!allowed || !active || locked(state) || documentsBlocked || submission.current) return;
+    if (!allowed || applicationAvailability(event, Date.now()) !== "Applications open" || locked(state) || documentsBlocked || submission.current) return;
     const form = submitEvent.currentTarget;
     const picker = documentPicker.current;
     if (picker?.hasDemoUpload && !form.reportValidity()) return;
@@ -1873,8 +1964,12 @@ function Application({ event }) {
         if (refs.length) values.file_ids = refs.map((file) => file.id);
       }
       await controller.submit(values);
-      if (controller.state.status === "success" && controller.state.receipt?.status === "pending")
+      if (["success", "uncertain"].includes(controller.state.status))
+        runtime.clearFormDraft?.(draftKey, identity.revision);
+      if (controller.state.status === "success" && controller.state.receipt?.status === "pending") {
+        submittedName.current = [values.first_name, values.last_name].filter(Boolean).join(" ");
         setApplicationModal(true);
+      }
     } finally {
       submission.current = false;
       setPreparingDocuments(false);
@@ -1986,13 +2081,17 @@ function Application({ event }) {
                   <ApplicationSuccess
                     eventTitle={event.title}
                     reference={state.receipt.id}
+                    status={state.receipt.status}
+                    participantName={[state.receipt.first_name, state.receipt.last_name].filter(Boolean).join(" ") || undefined}
+                    submittedName={submittedName.current}
+                    canViewDocuments={!guest && Boolean(state.receipt.supporting_documents?.length)}
                     runtime={guest ? undefined : runtime}
                     files={guest ? [] : state.receipt.supporting_documents}
                     onDismiss={dismissApplication}
                     nextLabel={guest ? "Keep my reference" : "My registrations"}
                     onView={guest ? dismissApplication : () => {
                       setApplicationModal(false);
-                      navigate("registrations");
+                      navigate("registrations", {event:event.public_id, registration:state.receipt.id});
                     }}
                     onDone={() => {
                       setApplicationModal(false);
@@ -2000,7 +2099,7 @@ function Application({ event }) {
                     }}
                   />
                 )}
-                <RegistrationWindow event={event}/><EventShare event={event} />
+                <button type="button" className="text-button" onClick={() => setApplicationModal(true)}>{tr("View receipt")}</button>
                 <dl className="receipt">
                   <dt>{tr("Event")}</dt>
                   <dd>{event.title}</dd>
@@ -2014,6 +2113,8 @@ function Application({ event }) {
                 {!guest && !applicationModal && (
                   <PrivateDocuments
                     runtime={runtime}
+                    recordId={state.receipt.id}
+                    contextLabel={event.title}
                     files={state.receipt.supporting_documents || []}
                   />
                 )}
@@ -2024,14 +2125,16 @@ function Application({ event }) {
                     )}
                   </Notice>
                 ) : (
-                  <Link view="registrations" className="button">
+                  <Link view="registrations" params={{event:event.public_id, registration:state.receipt.id}} className="button">
                     {tr("My registrations")}
                     <Icon name="arrow" size={17} />
                   </Link>
                 )}
               </div>
             ) : (
-              <form method="dialog" autoComplete="off" onSubmit={submit}>
+              <form method="dialog" autoComplete="off" ref={applicationForm} onSubmit={submit}
+                onInput={e => saveDraft(e.currentTarget)} onChange={e => saveDraft(e.currentTarget)}>
+                {draft && <Notice>{tr("Your unsent application was restored for this account. Check the details and reselect any files that were not uploaded.")}</Notice>}
                 <fieldset disabled={!allowed || !active || locked(state) || preparingDocuments}>
                   <legend className="form-section-title">
                     {tr("Participant information")}
@@ -2041,6 +2144,8 @@ function Application({ event }) {
                     <FilePicker
                       runtime={runtime}
                       purpose="supporting_document"
+                      operationScope={draftKey}
+                      initialFiles={draft?.files || []}
                       ref={documentPicker}
                       allowDemoSample
                       onChange={setSupportingFiles}
@@ -2055,7 +2160,7 @@ function Application({ event }) {
                       )}
                     </p>
                   )}
-                  <ApplicationSummary runtime={guest ? undefined : runtime} files={supportingFiles} />
+                  <ApplicationSummary runtime={guest ? undefined : runtime} files={supportingFiles} defaultOpen />
                   <p className="form-disclaimer">
                     {tr(
                       "Submitting sends an application. A place is not confirmed.",
@@ -2082,24 +2187,24 @@ function Application({ event }) {
           <h3>{event.title}</h3>
           <p className="event-meta">
             <Icon name="calendar" size={16} />
-            {date(event.start_time)} · {time(event.start_time)}
+            {formatEventTime(event)}
           </p>
           <p className="event-meta">
             <Icon name="location" size={16} />
             {event.location}
           </p>
           <Quota event={event} />
-              <Link view="operations" params={{event:event.public_id}} className="button button-quiet">{tr("Booking and event operations")}</Link>
+          <p className="small muted">{tr("Legacy registration. Keep the reference and contact the organizer to check an uncertain submission.")}</p>
         </div>
       </aside>
     </div>
   );
 }
 function Registrations({ organizer = false }) {
-  const { route } = useApp();
+  const { runtime, auth, route, navigate } = useApp();
   return (
     <>
-      {(!organizer || !route.registration) && <Heading
+      {(!route.registration) && <Heading
         eyebrow={
           organizer ? tr("ORGANIZER WORKSPACE") : tr("YOUR COMMUNITY CALENDAR")
         }
@@ -2114,326 +2219,13 @@ function Registrations({ organizer = false }) {
             )}
       </Heading>}
       <RoleGate role={organizer ? "organizer" : "user"}>
-        <RegistrationList organizer={organizer} />
+        <ShellRegistrationList {...{runtime, auth, route, navigate, useController, Notice, Status, Link, Icon, titleCase}} organizer={organizer} key={`${organizer}:${auth.user?.id}:${auth.revision}`} />
       </RoleGate>
     </>
   );
 }
-function RegistrationList({ organizer }) {
-  const { runtime, auth, route, navigate } = useApp();
-  const selected = organizer ? route.registration : "";
-  const detailHeading = useRef(null);
-  const lastViewed = useRef("");
-  const list = useRef(null);
-  const [state, controller] = useController(
-    runtime.store("records", {
-      mode: organizer ? "organizer" : "my",
-    }),
-  );
-  const [confirm, setConfirm] = useState(null);
-  const [cancelBusy, setCancelBusy] = useState(false);
-  const [cancelMessage, setCancelMessage] = useState("");
-  const uncertainCancel = useRef(new Set());
-  const cancelFlight = useRef(false);
-  const organizerCancel = async (record) => {
-    if (cancelFlight.current || uncertainCancel.current.has(record.id)) return;
-    cancelFlight.current = true;
-    setCancelBusy(true);
-    setCancelMessage("");
-    try {
-      const result = await runtime.withVerifiedAccount(
-        (token) => runtime.api.organizerCancelRegistration(record.id, token),
-        {
-          roles: ["organizer"],
-        },
-      );
-      if (
-        result.id !== record.id ||
-        result.event_id !== record.event_id ||
-        result.participant_id !== record.participant_id ||
-        result.created_by_user_id !== record.created_by_user_id ||
-        result.status !== "cancelled"
-      )
-        throw new Error("Unknown cancellation result");
-      setCancelMessage(
-        "The server cancelled this registration. Current records have been read again.",
-      );
-      await controller.load();
-    } catch (error) {
-      const known = [400, 401, 403, 404, 409, 422, 429].includes(error.status);
-      if (!known) uncertainCancel.current.add(record.id);
-      setCancelMessage(
-        known
-          ? error.message
-          : "The action result is unknown. Do not send it again. Refresh the records and ask the organiser to check.",
-      );
-    } finally {
-      cancelFlight.current = false;
-      setCancelBusy(false);
-    }
-  };
-  useEffect(() => {
-    controller.accountChanged();
-    controller.load();
-  }, [controller, auth.user?.id, auth.revision]);
-  useEffect(() => {
-    if (selected && state.status === "ready" && state.records.some(row => row.id === selected))
-      controller.detail(selected);
-  }, [controller, selected, state.status, state.records]);
-  useEffect(() => {
-    if (selected) {
-      lastViewed.current = selected;
-      detailHeading.current?.focus();
-    } else if (lastViewed.current && list.current) {
-      const button = list.current.querySelector(`[data-view-registration="${lastViewed.current}"]`);
-      if (button) {
-        button.focus();
-        lastViewed.current = "";
-      }
-    }
-  }, [selected, state.status]);
-  const busy = controller.busy || cancelBusy;
-  if (selected) {
-    const listed = state.records.some(row => row.id === selected);
-    return <section className="form-surface record-detail" aria-labelledby="application-detail-title">
-      <h1 id="application-detail-title" ref={detailHeading} tabIndex={-1}>{tr("Application details")}</h1>
-      <button className="button button-quiet" onClick={() => {
-        if (window.history.state?.fromApplicationList) window.history.back();
-        else navigate("manage");
-      }}>{tr("Back to applications")}</button>
-      <Notice error={state.status === "error" || state.detailStatus === "error"}>
-        {state.message || state.detailMessage}
-      </Notice>
-      {state.status === "ready" && !listed && <Notice error>{tr("This application is unavailable.")}</Notice>}
-      {listed && state.detail?.id === selected && <>
-        <dl className="receipt">
-          <dt>{tr("Reference")}</dt>
-          <dd>{state.detail.id}</dd>
-          <dt>{tr("Event reference")}</dt>
-          <dd>{state.detail.event_id}</dd>
-          <dt>{tr("Participant")}</dt>
-          <dd>
-            {[state.detail.first_name, state.detail.last_name]
-              .filter(Boolean)
-              .join(" ") || "Name unavailable"}
-          </dd>
-          <dt>{tr("Status")}</dt>
-          <dd>
-            <Status value={state.detail.status} />
-          </dd>
-          <dt>{tr("Income group (optional)")}</dt>
-          <dd>{storedIncomeLabel(state.detail)}</dd>
-          <dt>{tr("Channel")}</dt>
-          <dd>{titleCase(state.detail.channel)}</dd>
-        </dl>
-        {state.detail.status === "pending" && validRegistrationId(state.detail.id) && (
-          <Link view="operations" params={{ registration: state.detail.id }}
-            className="button button-quiet button-small">
-            {tr("Review application")}
-          </Link>
-        )}
-        <PrivateDocuments
-          runtime={runtime}
-          recordId={state.detail.id}
-          files={state.detail.supporting_documents || []}
-        />
-      </>}
-    </section>;
-  }
-  return (
-    <section className="registrations">
-      <div
-        className="registration-filters"
-        aria-label={tr("Filter registrations")}
-      >
-        {["", "pending", "approved", "waiting", "rejected", "cancelled"].map(
-          (status) => (
-            <button
-              key={status}
-              disabled={busy}
-              aria-pressed={state.filter === status}
-              className={state.filter === status ? "is-active" : ""}
-              onClick={() => {
-                setConfirm(null);
-                controller.load(status);
-              }}
-            >
-              {status ? titleCase(status) : tr("All")}
-            </button>
-          ),
-        )}
-        <button
-          className="refresh-records"
-          disabled={busy}
-          onClick={() => controller.load()}
-        >
-          <Icon name="calendar" size={16} />
-          {tr("Refresh")}
-        </button>
-      </div>
-      <Notice error={state.status === "error"}>{state.message}</Notice>
-      <Notice error={state.actionError}>{state.actionMessage}</Notice>
-      <Notice>{cancelMessage}</Notice>
-      {state.status === "loading" && (
-        <div className="loading-state">
-          <span className="spinner" />
-          {tr("Reading your registrations\u2026")}
-        </div>
-      )}
-      {state.status === "ready" && !state.records.length && (
-        <div className="empty-state">
-          <Icon name="ticket" size={38} />
-          <h2>{tr("No registrations here yet")}</h2>
-          <p>
-            {state.filter
-              ? tr("Try a different status.")
-              : tr("Find an event and start your next community moment.")}
-          </p>
-          {!organizer && (
-            <Link view="events" className="button">
-              {tr("Browse events")}
-              <Icon name="arrow" size={17} />
-            </Link>
-          )}
-        </div>
-      )}
-      <div className="registration-list" ref={list}>
-        {state.records.map((record) => (
-          <article className="registration-row" key={record.id}>
-            <div className="record-icon">
-              <Icon name="ticket" size={26} />
-            </div>
-            <div className="record-main">
-              <span className="eyebrow">
-                {tr("EVENT REFERENCE")} {record.event_id}
-              </span>
-              <h3>
-                {organizer
-                  ? [record.first_name, record.last_name]
-                      .filter(Boolean)
-                      .join(" ") || "Participant application"
-                  : tr("Community event application")}
-              </h3>
-              <p className="small muted">
-                {tr("Application")}
-                <span className="reference">{record.id}</span>
-              </p>
-              <p className="small muted">
-                {date(record.created_at)} · {titleCase(record.channel)}
-              </p>
-              {!organizer && <p className="small muted">{tr("Income group (optional)")} · {storedIncomeLabel(record)}</p>}
-            </div>
-            <Status value={record.status} />
-            <div className="record-actions">
-              {organizer ? (
-                <>
-                  <button
-                    className="button button-quiet button-small"
-                    disabled={busy}
-                    data-view-registration={record.id}
-                    onClick={() => {
-                      navigate("manage", {registration: record.id}, {fromApplicationList: true});
-                    }}
-                  >
-                    {tr("View")}
-                  </button>
-                  {record.status === "pending" && validRegistrationId(record.id) && (
-                    <Link view="operations" params={{ registration: record.id }}
-                      className="button button-quiet button-small">
-                      {tr("Review application")}
-                    </Link>
-                  )}
-                  {record.status === "pending" && (
-                    <button
-                      className="button button-small"
-                      disabled={controller.locked(record.id)}
-                      onClick={() => controller.approve(record.id)}
-                    >
-                      {tr("Approve")}
-                    </button>
-                  )}
-                  {["pending", "approved", "waiting"].includes(
-                    record.status,
-                  ) && (
-                    <button
-                      className="button button-quiet button-small"
-                      disabled={
-                        busy ||
-                        controller.locked(record.id) ||
-                        uncertainCancel.current.has(record.id)
-                      }
-                      onClick={() => setConfirm(record.id)}
-                    >
-                      {tr("Cancel")}
-                    </button>
-                  )}
-                </>
-              ) : (
-                ["pending", "approved", "waiting"].includes(record.status) && (
-                  <button
-                    className="button button-quiet button-small"
-                    disabled={controller.locked(record.id)}
-                    onClick={() => setConfirm(record.id)}
-                  >
-                    {tr("Cancel")}
-                  </button>
-                )
-              )}
-            </div>
-            {confirm === record.id && (
-              <div className="cancel-confirm">
-                <p>
-                  {tr(
-                    "Cancel this registration? The server may offer the released place to someone waiting.",
-                  )}
-                </p>
-                <button
-                  className="button button-small"
-                  disabled={controller.locked(record.id)}
-                  onClick={() => {
-                    setConfirm(null);
-                    if (organizer) organizerCancel(record);
-                    else
-                      controller.cancel(record.id, {
-                        confirmed: true,
-                      });
-                  }}
-                >
-                  {tr("Confirm cancellation")}
-                </button>
-                <button
-                  className="text-button"
-                  onClick={() => setConfirm(null)}
-                >
-                  {tr("Keep registration")}
-                </button>
-              </div>
-            )}
-            {!organizer && (
-              <PrivateDocuments
-                runtime={runtime}
-                recordId={record.id}
-                files={record.supporting_documents || []}
-              />
-            )}
-          </article>
-        ))}
-      </div>
-      <p className="small muted registration-footnote">
-        {organizer
-          ? tr(
-              "Only applications returned for your organizer account are shown.",
-            )
-          : tr("Guest applications are not linked to your account.")}{" "}
-        {tr(
-          "Event names are unavailable when the API provides only a numeric event reference.",
-        )}
-      </p>
-    </section>
-  );
-}
 function Profile() {
-  const { auth, runtime } = useApp();
+  const { auth, runtime, navigate, route } = useApp();
   return (
     <>
       <Heading eyebrow={tr("YOUR ACCOUNT")} title={tr("Profile")}>
@@ -2444,7 +2236,8 @@ function Profile() {
           <span className="avatar avatar-large">
             {auth.user.username.slice(0, 1).toUpperCase()}
           </span>
-          <h2>{auth.user.username}</h2>
+          <h2>{auth.profile?.display_name || auth.user.username}</h2>
+          {auth.profile?.display_name && <p>{auth.user.username}</p>}
           <p>
             {auth.user.role === "user"
               ? tr("Participant")
@@ -2459,7 +2252,10 @@ function Profile() {
           </p>
           <button
             className="button button-quiet"
-            onClick={() => runtime.logout()}
+            onClick={() => {
+              runtime.logout();
+              navigate("login", /^[A-Za-z0-9_-]{21}$/.test(route.event) ? {event:route.event} : {});
+            }}
           >
             <Icon name="logout" size={18} />
             {tr("Log out locally")}
@@ -2552,9 +2348,11 @@ export default function App({ runtime }) {
     i18n,
   });
   const [route, setRoute] = useState(readLocation);
+  const loginUsername = useRef("");
+  const [signedInAs, setSignedInAs] = useState("");
   const draftAuth = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot);
   // Only the local drafts component may use an explicitly unlocked cached actor.
-  const auth = !draftAuth.user && draftAuth.offlineActor ? { ...draftAuth, offlineActor: null } : draftAuth;
+  const auth = draftAuth.checking ? {...draftAuth, user:null, profile:null, offlineActor:null} : !draftAuth.user && draftAuth.offlineActor ? { ...draftAuth, offlineActor: null } : draftAuth;
   useEffect(() => {
     const candidate = draftAuth.localDraftRecovery;
     if (!candidate) return;
@@ -2596,28 +2394,53 @@ export default function App({ runtime }) {
   const visibleLoginFeedback = isCurrentLogin(loginAttempt.current) ? loginFeedback : { status: "idle", message: "" };
   const navigate = (view, params = {}, historyState = {}) => {
     clearLoginFeedback();
-    if(route.ref&&params.event===route.event&&!params.ref)params={...params,ref:route.ref};
-    window.history.pushState(historyState, "", hrefFor(view, params));
+    setSignedInAs(historyState.signedInAs || "");
+    // Only public list coordinates go into navigation history.
+    if (route.view === "events" && view === "event") {
+      const {keyword, group, page, pageSize} = route;
+      const catalogue = {params: {keyword, group, page, pageSize}, event: params.event, y: window.scrollY};
+      window.history.replaceState({...window.history.state, restoreCatalogue: catalogue}, "");
+      historyState = {...historyState, catalogue};
+    }
+    if (route.view === "event" && ["apply", "edit"].includes(view) && window.history.state?.catalogue)
+      historyState = {...historyState, catalogue: window.history.state.catalogue};
+    if (route.view === "apply" && view === "event" && window.history.state?.catalogue)
+      historyState = {...historyState, catalogue: window.history.state.catalogue};
+    if (view !== "login") loginUsername.current = "";
+    const entryState = {...historyState};
+    delete entryState.signedInAs;
+    if(view !== "login" && route.ref&&params.event===route.event&&!params.ref)params={...params,ref:route.ref};
+    window.history.pushState(entryState, "", hrefFor(view, params));
     setRoute(readLocation());
-    window.scrollTo?.({
+    if (!historyState.restoreCatalogue && !historyState.returnRegistration) window.scrollTo?.({
       top: 0,
       behavior: "instant",
     });
   };
   useEffect(() => {
-    const changed = () => { clearLoginFeedback(); setRoute(readLocation()); };
+    const changed = () => { clearLoginFeedback(); setSignedInAs(""); loginUsername.current = ""; setRoute(readLocation()); };
     const restored = (event) => {
-      if (event.persisted) window.location.reload();
+      if (event.persisted) runtime.restore({force: true});
     };
+    const online = () => {
+      const {retryRestore, offlineActor, user} = runtime.getSnapshot();
+      // Local-only consent stays in effect until the operator explicitly verifies online.
+      if (retryRestore && !(offlineActor && !user)) runtime.restore();
+    };
+    window.addEventListener("online", online);
     window.addEventListener("popstate", changed);
     window.addEventListener("pageshow", restored);
     runtime.restore();
     return () => {
+      window.removeEventListener("online", online);
       window.removeEventListener("popstate", changed);
       window.removeEventListener("pageshow", restored);
     };
   }, [runtime]);
   useEffect(() => {
+    if (auth.user && !auth.checking) runtime.loadAccountProfile?.().catch(() => {});
+  }, [runtime, auth.user?.id, auth.revision, auth.checking]);
+  useLayoutEffect(() => {
     document.title = `${tr(
       {
         home: "Community events",
@@ -2645,17 +2468,18 @@ export default function App({ runtime }) {
   switch (route.view) {
     case "operations": {
       const workspace = <JourneyWorkspace runtime={runtime} auth={auth}
-        initialEvent={route.registration ? "" : route.event}
+        initialEvent={route.event}
         initialRef={route.registration || route.guestLookup ? "" : route.ref}
         initialGuestLookup={route.guestLookup}
         openEventWorkspace
         initialRegistration={route.registration}
         navigate={navigate} />;
-      content = route.registration ? <RoleGate role="organizer">{workspace}</RoleGate> : workspace;
+      content = route.registration ? <RoleGate role={auth.user?.role === "user" ? "user" : "organizer"}>{workspace}</RoleGate>
+        : route.event && !route.guestLookup ? <OperationsEntry>{workspace}</OperationsEntry> : workspace;
       break;
     }
     case "home":
-      content = auth.user?.role === "organizer" ? <OrganizerEvents runtime={runtime} auth={auth} navigate={navigate}/> : auth.user?.role === "leader" ? <JourneyWorkspace runtime={runtime} auth={auth} initialEvent={route.event} navigate={navigate} openEventWorkspace/> : <Events home />;
+      content = auth.user?.role === "organizer" ? <OrganizerEvents home selectedEvent={route.event} runtime={runtime} auth={auth} navigate={navigate}/> : auth.user?.role === "leader" ? <JourneyWorkspace runtime={runtime} auth={auth} initialEvent={route.event} navigate={navigate} openEventWorkspace/> : <Events home />;
       break;
     case "events":
       content = <Events />;
@@ -2673,13 +2497,13 @@ export default function App({ runtime }) {
       content = <RecoveryWorkspace runtime={runtime} auth={auth} navigate={view => navigate(view, { event: route.event })} />;
       break;
     case "create":
-      content = <EventEditor />;
+      content = <RoleGate role="organizer"><JourneyWorkspace runtime={runtime} auth={auth} navigate={navigate} createOnly openEventWorkspace /></RoleGate>;
       break;
     case "edit":
       content = <EventEditor edit />;
       break;
     case "apply":
-      content = route.ref ? <JourneyWorkspace runtime={runtime} auth={auth} initialEvent={route.event} initialRef={route.ref} navigate={navigate}/> : <Apply />;
+      content = <Apply />;
       break;
     case "registrations":
       content = <Registrations />;
@@ -2705,7 +2529,7 @@ export default function App({ runtime }) {
       break;
     case "leader":
       content = <RoleGate role="leader">
-        <JourneyWorkspace runtime={runtime} auth={auth} initialEvent={route.event} navigate={navigate} openEventWorkspace />
+        <JourneyWorkspace runtime={runtime} auth={auth} initialEvent={route.event} initialRegistration={route.registration} navigate={navigate} openEventWorkspace />
       </RoleGate>;
       break;
     case "offline":
@@ -2737,6 +2561,7 @@ export default function App({ runtime }) {
         navigate,
         loginFeedback: visibleLoginFeedback,
         beginLogin,
+        loginUsername,
         isCurrentLogin,
         reportLoginFailure,
       }}
@@ -2755,6 +2580,7 @@ export default function App({ runtime }) {
               </div>
             }
           >
+            {signedInAs && auth.user && <Notice>{tr("Signed in as {{name}} · {{role}}", {name: auth.user.username, role: titleCase(auth.user.role === "user" ? "participant" : auth.user.role)})}</Notice>}
             {content}
           </React.Suspense>
         </div>
