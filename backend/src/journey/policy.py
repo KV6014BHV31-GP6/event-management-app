@@ -10,7 +10,44 @@ def iso(value=None): return (value or now()).astimezone(timezone.utc).isoformat(
 def dt(value):
     if isinstance(value, str): value=datetime.fromisoformat(value.replace('Z','+00:00'))
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
-def fail(code, status=409, message=None): raise HTTPException(status, {'code':code,'message':message or code.replace('_',' ').capitalize()})
+def fail(code, status=409, message=None, *, field=None):
+    detail = {'code': code, 'message': message or code.replace('_', ' ').capitalize()}
+    if field is not None:
+        detail['field'] = field
+    raise HTTPException(status, detail)
+
+
+def schedule_time(field, value):
+    try:
+        return dt(value)
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        fail('INVALID_INPUT', 422, 'Enter a valid date and time.', field=field)
+
+
+def validate_schedule(start, end, registration_open, registration_close, checkin_open, checkin_close):
+    if end <= start:
+        fail('INVALID_INPUT', 422, 'Event end must be later than its start.', field='end_time')
+    if not registration_open < registration_close <= end:
+        fail('INVALID_INPUT', 422, 'Registration must close after it opens and by the event end.',
+             field='registration_closes_at')
+    if checkin_open >= end:
+        fail('INVALID_INPUT', 422, 'Check-in must open before the event ends.', field='checkin_opens_at')
+    if checkin_close <= checkin_open or checkin_close < start:
+        fail('INVALID_INPUT', 422, 'Check-in must close after it opens and at or after the event start.',
+             field='checkin_closes_at')
+
+
+def booking_actions_open(event, work):
+    return work is not None and work.data['state'] == 'published' and now() < dt(event.end_time)
+
+
+def require_booking_actions(event, work):
+    if not booking_actions_open(event, work):
+        fail('EVENT_CLOSED')
+
+
+def corrections_open(event, work):
+    return work.data['state'] not in {'cancelled', 'completed'} and now() < dt(event.end_time)
 async def state(db,key):
     # Autoflush is intentionally disabled globally. Preserve this transaction's own changes before fresh reads under the event lock.
     await db.flush()
@@ -42,8 +79,10 @@ async def admission(db,event,actor_id=None,staff=False):
     actor=await fresh(db,actor_id) if actor_id else None
     if work:
         if staff or actor and actor.role.value in {"leader","organizer"}:await authorize_staff(db,event,actor_id)
-        if work.data['state']!='published':fail('EVENT_CLOSED')
+        require_booking_actions(event, work)
         if not dt(work.data['registration_opens_at'])<=now()<=dt(work.data['registration_closes_at']):fail('WINDOW_CLOSED')
+    elif dt(event.end_time) <= now():
+        fail('EVENT_CLOSED', 400, 'Registration rejected. This event has ended.')
     return work
 async def mutable(db,event):
     work=await workflow(db,event)

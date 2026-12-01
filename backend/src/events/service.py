@@ -9,6 +9,24 @@ from src.registrations.models import RegistrationModel, RegistrationStatusEnum, 
 from src.phase2 import assets
 
 
+def registration_state(event, work=None):
+    from src.journey.policy import dt, now
+
+    instant = now()
+    if event['status'] == 'cancelled':
+        return 'closed'
+    if event['status'] == 'completed' or dt(event['end_time']) <= instant:
+        return 'ended'
+    if work:
+        if work.data['state'] != 'published':
+            return 'closed'
+        if instant < dt(work.data['registration_opens_at']):
+            return 'upcoming'
+        if instant > dt(work.data['registration_closes_at']):
+            return 'closed'
+    return 'open'
+
+
 class EventService:
     def __init__(self, db: AsyncSession):
         self.db = db
@@ -90,6 +108,7 @@ class EventService:
 
         result=self._format_event_quota_dict(db_event, 0, 0, 0)
         result['image_files']=await assets.images(self.db,db_event.id)
+        result['registration_state']=registration_state(result)
         return result
 
     async def get_event_by_public_id(self, public_id: str, include_drafts: bool = False) -> dict | None:
@@ -115,6 +134,7 @@ class EventService:
         result=self._format_event_quota_dict(event, online_app, offline_app, waiting)
         result['image_files']=await assets.images(self.db,event.id)
         result['workflow']={k:work.data.get(k) for k in ('state','timezone','registration_opens_at','registration_closes_at','change_notice')} if work else None
+        result['registration_state']=registration_state(result, work)
         return result
 
     async def update_event(self, public_id: str, event_update: EventUpdate) -> dict | None:
@@ -214,6 +234,7 @@ class EventService:
             event['image_files']=await assets.images(self.db,event['id'])
             work=await state(self.db,'event:'+event['public_id'])
             event['workflow']={k:work.data.get(k) for k in ('state','timezone','registration_opens_at','registration_closes_at','change_notice')} if work else None
+            event['registration_state']=registration_state(event, work)
 
         total_pages = (total_count + page_size -
                        1) // page_size if total_count > 0 else 0

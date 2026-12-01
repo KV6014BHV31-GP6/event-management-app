@@ -8,13 +8,14 @@ from src.events.models import EventModel
 from src.registrations.models import RegistrationModel, RegistrationStatusEnum as Status
 from src.reminders.repo import ReminderRepository
 from src.notifications.repo import NotificationRepository, delivery_status
+from src.notifications.service import NotificationService, REMINDER_NOTIFICATION_TYPES
 from src.journey.models import JourneyState
 from src.journey.policy import dt, iso
 
 class ReminderService:
     def __init__(self, reminder_repo=None, notification_service=None, clock=None):
         self.reminder_repo = reminder_repo or ReminderRepository()
-        self.notification_service = notification_service
+        self.notification_service = notification_service or NotificationService()
         self.clock = clock or (lambda: datetime.now(timezone.utc))
 
     async def create_reminders_for_approved_registration(self, db, registration_id):
@@ -32,14 +33,19 @@ class ReminderService:
         await self.reminder_repo.cancel_by_registration(db,reg.id,except_start=start if reg.status==Status.approved and work and work.data['state']=='published' else None)
         if reg.status!=Status.approved or not work or work.data['state']!='published': return []
         ids=[]
+        context = None
         for days,kind in ((7,'7d'),(1,'1d')):
             scheduled = dt(event.start_time)-timedelta(days=days)
             # Do not create stale milestones retroactively after approval/reschedule.
             if scheduled < self.clock() or dt(event.start_time)<=self.clock(): continue
+            if context is None:
+                context = await NotificationRepository.get_registration_context(db, reg.id)
+            notification_type = REMINDER_NOTIFICATION_TYPES[kind]
+            message = await self.notification_service.build_message(notification_type, context) if context else ''
             row=await NotificationRepository.create(db,event=event,reg=reg,kind='scheduled_reminder',
                 key='reminder:'+reg.id+':'+start+':'+kind,
-                message='', scheduled_at=scheduled, reminder_type=kind,
-                notification_type='event_reminder_7_days' if days==7 else 'event_reminder_1_day',
+                message=message, scheduled_at=scheduled, reminder_type=kind,
+                notification_type=notification_type,
                 event_start_at=start, expires_at=start)
             if delivery_status(row)=='cancelled' and not row.data.get('provider_id'):
                 await NotificationRepository.mark(db,row,'pending',cancel_requested=False)

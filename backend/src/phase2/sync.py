@@ -10,6 +10,7 @@ from src.events.models import EventModel,EventStatusEnum
 from src.participants.models import ParticipantModel
 from src.registrations.models import RegistrationModel,RegistrationStatusEnum
 from src.registrations.service import RegistrationService
+from src.journey import policy
 from src.phase2.models import AssetModel, RegistrationDocumentModel, SyncBatchModel,SyncSubmissionModel
 from src.phase2.schemas import SyncApplication,canonical,VERSION,FINGERPRINT_VERSION
 
@@ -85,7 +86,7 @@ async def submit(db,public,payload,actor_id):
             try:form=SyncApplication.model_validate(item.application)
             except ValidationError:form=None
             if form is not None:
-                if event.status!=EventStatusEnum.active:outcome['code']='EVENT_CLOSED'
+                if event.status!=EventStatusEnum.active or policy.dt(event.end_time)<=policy.now():outcome['code']='EVENT_CLOSED'
                 else:
                     approved=await db.scalar(select(func.count()).select_from(RegistrationModel).where(RegistrationModel.event_id==event.id,RegistrationModel.status==RegistrationStatusEnum.approved))
                     if not managed and approved>=event.online_quota+event.offline_quota:outcome['code']='EVENT_FULL'
@@ -99,6 +100,10 @@ async def submit(db,public,payload,actor_id):
                         except HTTPException as exc:
                             detail=exc.detail if isinstance(exc.detail,dict) else {}
                             outcome['code']='INVALID_APPLICATION' if detail.get('code')=='INVALID_CLASSIFICATION' else 'EVENT_CLOSED' if detail.get('code') in {'WINDOW_CLOSED','EVENT_CLOSED'} else 'FILE_NOT_OWNED' if exc.status_code in {403,422} else 'IDENTITY_CONFLICT'
+                            if detail.get('code') == 'IDENTITY_CONFLICT':
+                                outcome['guidance'] = detail['message']
+                                if fields := detail.get('conflict_fields'):
+                                    outcome['conflict_fields'] = fields
                         except IntegrityError:
                             # The savepoint is rolled back. Inspect the winner from a new READ COMMITTED statement;
                             # never retry the domain insert after an ambiguous uniqueness race.

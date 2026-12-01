@@ -132,12 +132,12 @@ async def test_native_offer_accept_cancel_and_identical_replay(journey_native):
         offer=next(o for o in (await db.scalars(select(JourneyState).where(JourneyState.event_id==event.id,JourneyState.kind=='offer'))).all() if o.data['registration_id']==regs[1].id);offer_id=offer.data['id'];v=offer.version
     operation=str(uuid4());accepted=await asyncio.gather(*(invoke(sessions,'offers/'+offer_id+'/accept',participant_actor,{},v,operation) for _ in range(2)))
     assert accepted[0]==accepted[1] and 'error' not in accepted[0],accepted
-    # Correction of an accepted booking releases it atomically; stale accept cannot recreate capacity.
+    # Contact-only correction retains the accepted place; stale accept cannot recreate capacity.
     regver=await current(sessions,event,'registration:'+regs[1].id)
     corrected=await invoke(sessions,'registrations/'+regs[1].id+'/correction',a[2],{'phone':'NATIVE-CORRECTION','note':'Synthetic'},regver);assert 'error' not in corrected,corrected
     stale=await invoke(sessions,'offers/'+offer_id+'/accept',participant_actor,{},v);assert stale['error']==409
     async with sessions() as db:
-        assert (await db.get(RegistrationModel,regs[1].id)).status==Status.pending
+        assert (await db.get(RegistrationModel,regs[1].id)).status==Status.approved
 async def test_native_stale_offline_actor_assignment_after_wait(journey_native):
     sessions,a,event,regs=journey_native
     async with sessions() as db:

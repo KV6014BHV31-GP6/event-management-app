@@ -177,15 +177,15 @@ async def test_outbox_dedupe_alert_retry_and_postpone_cancel(client,db_session,m
     await mutation(client,public,a['org'],'cancel',{'reason':'Synthetic cancellation'})
     view=(await client.get(P+'/registrations/'+reg,headers=auth(a['a']))).json();assert view['booking_state']=='cancelled'
 
-async def test_assisted_correction_releases_offer_preserves_source_and_promotion_pause(client,db_session,managed):
+async def test_assisted_contact_correction_preserves_booking_source_and_promotion_pause(client,db_session,managed):
     public,a=managed;await mutation(client,public,a['org'],'publish',{})
     await mutation(client,public,a['org'],'leaders',{'leader_id':a['leader'].id,'reserved_quota':0,'active':True})
     first=await application(client,public,'TEST-ASSIST-FIRST',a['leader']);second=await application(client,public,'TEST-ASSIST-SECOND',a['leader']);third=await application(client,public,'TEST-ASSIST-THIRD',a['leader'])
     for reg in (first,second,third):await review(client,reg,a['org'])
     before=(await client.get(P+'/registrations/'+first,headers=auth(a['leader']))).json();assert 'correct' in before['allowed_actions'] and 'cancel' not in before['allowed_actions']
     fixed=await client.post(P+'/registrations/'+first+'/correction',headers=auth(a['leader']),json=envelope({'phone':'SYNTH-ASSIST','note':'Assisted synthetic correction'},before['version']));assert fixed.status_code==200,fixed.text
-    after=(await client.get(P+'/registrations/'+first,headers=auth(a['leader']))).json();assert after['booking_state']=='pending' and after['attribution']==before['attribution']
-    offered=(await client.get(P+'/registrations/'+third,headers=auth(a['org']))).json();assert offered['booking_state']=='offered'
+    after=(await client.get(P+'/registrations/'+first,headers=auth(a['leader']))).json();assert after['booking_state']=='confirmed' and after['attribution']==before['attribution']
+    waiting=(await client.get(P+'/registrations/'+third,headers=auth(a['org']))).json();assert waiting['booking_state']=='waitlisted'
     draft=await client.post(P+'/events/'+public+'/promotion',headers=auth(a['leader']),json=envelope({'text':'Synthetic paused campaign'},0));assert draft.status_code==200
     paused=await client.post(P+'/events/'+public+'/promotion/pause',headers=auth(a['org']),json=envelope({'paused':True},draft.json()['resource_version']));assert paused.status_code==200
     promo=(await client.get(P+'/events/'+public+'/promotion',headers=auth(a['leader']))).json();assert promo['paused'] is True
@@ -199,9 +199,16 @@ async def test_reserved_quota_uses_entry_operator_never_referral(client,db_sessi
     unknown=await application(client,public,'TEST-RESERVED-UNKNOWN',a['leader'],{'kind':'unknown','referral_code':None})
     await review(client,unknown,a['org'])
     view=(await client.get(P+'/registrations/'+unknown,headers=auth(a['org']))).json();assert view['booking_state']=='confirmed';assert view['attribution']['source_kind']=='unknown' and view['attribution']['attributed_leader_id'] is None
+    stats_url=f'{P}/events/{public}/stats'
+    quota=(await client.get(stats_url,headers=auth(a['org']))).json()['quota']['offline']
+    assert quota['available']==quota['remaining_total']==quota['reserved_remaining']==1
+    assert quota['allocatable']==0 and quota['reserved_remaining_by_leader']=={a['leader'].id:1}
+    own_quota=(await client.get(stats_url,headers=auth(a['leader']))).json()['quota']['offline']
+    assert own_quota['allocatable_for_viewer']==1
     # Organizer entry attributed to the leader still cannot consume that leader's remaining reserved slot.
     other=await application(client,public,'TEST-RESERVED-REFERRAL',a['org'],{'kind':'leader_referral','referral_code':assignment['effects']['referral_code']})
     await review(client,other,a['org']);view=(await client.get(P+'/registrations/'+other,headers=auth(a['org']))).json();assert view['booking_state']=='waitlisted'
+    assert view['allocation']=={'pool':'offline','allocatable':0}
     assert view['attribution']['entry_operator_id']==a['org'].id and view['attribution']['attributed_leader_id']==a['leader'].id
 
 async def test_creation_capability_receipt_and_new_organizer_event(client,db_session,managed):

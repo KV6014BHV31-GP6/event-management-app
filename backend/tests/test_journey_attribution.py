@@ -204,8 +204,13 @@ async def test_shared_stats_and_preview(client, attributed):
     assert preview['totals'] == {'capacity': 8, 'applications': 9, 'bookings': 3, 'cancelled': 2,
                                  'rejected': 1, 'pending': 2, 'waiting': 1, 'arrivals': 2,
                                  'booked_arrivals': 1, 'walkin_arrivals': 1, 'no_show': 1}
-    assert stats['quota'] == {'online': {'capacity': 4, 'approved': 1, 'offer_holds': 0, 'available': 3},
-                              'offline': {'capacity': 4, 'approved': 2, 'offer_holds': 0, 'available': 2}}
+    assert stats['quota'] == {
+        'online': {'capacity': 4, 'approved': 1, 'offer_holds': 0, 'available': 3,
+                   'remaining_total': 3, 'reserved_remaining': 0, 'allocatable': 3},
+        'offline': {'capacity': 4, 'approved': 2, 'offer_holds': 0, 'available': 2,
+                    'remaining_total': 2, 'reserved_remaining': 0, 'allocatable': 2,
+                    'reserved_remaining_by_leader': {attributed['users'][name].id: 0 for name in ['one', 'two', 'zero']}},
+    }
 
 
 async def test_assignment_zero_and_sorted(client, db_session, monkeypatch):

@@ -1,5 +1,5 @@
 from datetime import datetime,timezone
-from fastapi import APIRouter,Depends,File,Form,UploadFile,HTTPException,Query
+from fastapi import APIRouter,Depends,File,Form,Header,UploadFile,HTTPException,Query
 from fastapi.responses import FileResponse
 from fastapi import Response
 from pydantic import UUID4
@@ -13,7 +13,7 @@ from src.events.models import EventModel
 from src.events.service import EventService
 from src.events.schemas import PaginatedEventResponse
 from src.registrations.models import RegistrationModel
-from src.registrations.service import RegistrationService
+from src.registrations.service import RegistrationService, authorized_registration_payload
 from src.registrations.schemas import RegistrationResponse,RegistrationStatus
 from src.phase2.models import AssetModel, OfflineDocumentModel
 from src.phase2.offline_documents import document_operation
@@ -34,20 +34,37 @@ async def owned_registrations(status:RegistrationStatus|None=Query(None),user:Us
     query=select(RegistrationModel).join(EventModel,EventModel.id==RegistrationModel.event_id).where(EventModel.organizer_id==user.id)
     if status:query=query.where(RegistrationModel.status==status.value)
     registrations=(await db.scalars(query.order_by(RegistrationModel.created_at.desc(),RegistrationModel.id))).all()
-    return [await assets.registration_payload(db,row,user.id) for row in registrations]
+    return [await authorized_registration_payload(db,row,user.id) for row in registrations]
 
-@router.post('/events/{public_id}/offline-batches',response_model=BatchReceipt)
+@router.post('/events/{public_id}/offline-batches',response_model=BatchReceipt,response_model_exclude_unset=True)
 async def submit_batch(public_id:str,payload:SyncBatch,user:UserModel=Depends(get_current_user),db:AsyncSession=Depends(get_async_db)):
     return await sync.submit(db,public_id,payload,user.id)
-@router.get('/events/{public_id}/offline-batches/{batch_id}',response_model=BatchReceipt)
+@router.get('/events/{public_id}/offline-batches/{batch_id}',response_model=BatchReceipt,response_model_exclude_unset=True)
 async def batch_receipt(public_id:str,batch_id:str,user:UserModel=Depends(get_current_user),db:AsyncSession=Depends(get_async_db)):
     return await sync.get_receipt(db,public_id,batch_id,user.id)
-@router.get('/events/{public_id}/offline-submissions/{submission_id}',response_model=ItemReceipt)
+@router.get('/events/{public_id}/offline-submissions/{submission_id}',response_model=ItemReceipt,response_model_exclude_unset=True)
 async def submission_receipt(public_id:str,submission_id:str,user:UserModel=Depends(get_current_user),db:AsyncSession=Depends(get_async_db)):
     return await sync.get_receipt(db,public_id,submission_id,user.id,True)
 @router.post('/files',status_code=201,response_model=FileReference)
-async def upload_file(file:UploadFile=File(...),purpose:str=Form(...),user:UserModel=Depends(get_current_user),db:AsyncSession=Depends(get_async_db)):
-    return await assets.upload(db,user,file,purpose)
+async def upload_file(
+    file: UploadFile = File(...),
+    purpose: str = Form(...),
+    operation_id: UUID4 | None = Header(None, alias='X-Upload-Operation-Id'),
+    user: UserModel = Depends(get_current_user),
+    db: AsyncSession = Depends(get_async_db),
+):
+    return await assets.upload(db, user, file, purpose, operation_id)
+
+
+@router.get('/files/receipts/{operation_id}', response_model=FileReference)
+async def upload_receipt(
+    operation_id: UUID4,
+    response: Response,
+    user: UserModel = Depends(get_current_user),
+    db: AsyncSession = Depends(get_async_db),
+):
+    response.headers['Cache-Control'] = 'no-store'
+    return await assets.upload_receipt(db, user.id, operation_id)
 
 document_path = '/events/{public_id}/offline-submissions/{submission_id}/documents/{operation_id}'
 
