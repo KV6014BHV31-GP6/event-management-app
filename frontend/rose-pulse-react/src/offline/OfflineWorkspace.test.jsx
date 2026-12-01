@@ -252,7 +252,15 @@ it("uses downloaded options after offline restart and edits only the original un
     expect(saved.application.age_group_code).toBe("18_29");
     const card = within(edit.closest("article"));
     expect(card.getByRole("heading")).toHaveTextContent(saved.client_submission_id.slice(-8));
-    expect(card.queryByText("Synthetic Example")).toBeNull();
+    expect(saved.synthetic_only).toBe(true);
+    expect(card.getByText("Synthetic Example", { exact: true })).toBeVisible();
+    const savedNotice = () => within(screen.getByRole("button", { name: "Add another draft" }).closest("[role=status]"));
+    expect(savedNotice().getByText("Synthetic Example", { exact: true })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Add another draft" }).closest("[role=status]"))
+      .toHaveTextContent("Draft " + saved.client_submission_id.slice(-8) + " saved on this device.");
+    fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Unsaved other person" } });
+    expect(savedNotice().getByText("Synthetic Example", { exact: true })).toBeVisible();
+    expect(savedNotice().queryByText("Unsaved other person", { exact: true })).toBeNull();
     await userEvent.click(edit);
     expect(screen.getByLabelText("First name")).toHaveValue("Synthetic");
     fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Synthetic edited" } });
@@ -262,12 +270,89 @@ it("uses downloaded options after offline restart and edits only the original un
       client_submission_id: saved.client_submission_id, expires_at: saved.expires_at,
       application: { first_name: "Synthetic edited", age_group_code: "18_29" },
     }));
+    await waitFor(() => expect(savedNotice().getByText("Synthetic edited Example", { exact: true })).toBeVisible());
+    expect(screen.getByRole("heading", { name: "Draft " + saved.client_submission_id.slice(-8), exact: true })).toBeVisible();
+    expect(card.getByText("Synthetic edited Example", { exact: true })).toBeVisible();
+    expect(card.queryByText("Synthetic Example", { exact: true })).toBeNull();
     await userEvent.click(await screen.findByRole("button", { name: "Delete local draft" }));
     expect(await store.drafts(actor)).toHaveLength(1);
     await userEvent.click(screen.getByRole("button", { name: "Confirm delete this draft" }));
     await waitFor(async () => expect(await store.drafts(actor)).toHaveLength(0));
     expect(lookup).not.toHaveBeenCalled();
     expect(api.getEvent).toHaveBeenCalledTimes(1);
+  } finally {
+    view.unmount();
+    await store.close();
+  }
+});
+
+it("shows same-name synthetic participants on distinct draft cards without exposing another account", async () => {
+  const store = createOfflineStore({ name: "named-drafts-" + crypto.randomUUID() });
+  const auth = { offlineActor: actor, user: actor };
+  const otherActor = { ...actor, id: "01K00000000000000000000002" };
+  const application = {
+    first_name: "Synthetic", last_name: "Example", gender: "female",
+    age_group_code: "18_29", phone: "TEST", national_id: "SYNTHETIC-NAME",
+  };
+  await store.saveEvent(actor, event, { verifiedOnline: true });
+  const saved = [];
+  for (let index = 0; index < 2; index++) saved.push(await store.saveDraft(actor, {
+    event_public_id: event.public_id,
+    application: { ...application, national_id: application.national_id + index },
+    syntheticConfirmed: true,
+  }));
+  await store.saveEvent(otherActor, event, { verifiedOnline: true });
+  const other = await store.saveDraft(otherActor, {
+    event_public_id: event.public_id,
+    application: { ...application, first_name: "Other account", national_id: "SYNTHETIC-OTHER" },
+    syntheticConfirmed: true,
+  });
+  const view = render(<OfflineWorkspace runtime={{
+    offline: store, api: {}, getSnapshot: () => auth,
+  }} auth={auth} initialEvent={event.public_id} navigate={vi.fn()} />);
+  try {
+    expect(saved[0].client_submission_id).not.toBe(saved[1].client_submission_id);
+    for (const draft of saved) {
+      const heading = await screen.findByRole("heading", {
+        name: "Draft " + draft.client_submission_id.slice(-8), exact: true,
+      });
+      expect(within(heading.closest("article")).getByText("Synthetic Example", { exact: true })).toBeVisible();
+    }
+    expect(screen.getAllByText("Synthetic Example", { exact: true })).toHaveLength(2);
+    expect(screen.queryByText("Other account Example", { exact: true })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Draft " + other.client_submission_id.slice(-8), exact: true })).toBeNull();
+    expect((await store.drafts(actor)).map(draft => draft.client_submission_id).sort())
+      .toEqual(saved.map(draft => draft.client_submission_id).sort());
+  } finally {
+    view.unmount();
+    await store.close();
+  }
+});
+
+it.each([
+  ["without the synthetic marker", { synthetic_only: false }],
+  ["from another account", { actor_id: "01K00000000000000000000002" }],
+  ["from a different role", { actor_role: "organizer" }],
+])("withholds a draft participant name %s", async (_, untrustedFields) => {
+  const store = createOfflineStore({ name: "untrusted-name-" + crypto.randomUUID() });
+  const auth = { offlineActor: actor, user: actor };
+  await store.saveEvent(actor, event, { verifiedOnline: true });
+  const saved = await store.saveDraft(actor, {
+    event_public_id: event.public_id,
+    application: {
+      first_name: "Synthetic", last_name: "Withheld", gender: "female",
+      age_group_code: "18_29", phone: "TEST", national_id: "SYNTHETIC-WITHHELD",
+    },
+    syntheticConfirmed: true,
+  });
+  const view = render(<OfflineWorkspace runtime={{
+    offline: { ...store, drafts: async owner => (await store.drafts(owner))
+      .map(draft => ({ ...draft, ...untrustedFields })) },
+    api: {}, getSnapshot: () => auth,
+  }} auth={auth} initialEvent={event.public_id} navigate={vi.fn()} />);
+  try {
+    await screen.findByRole("heading", { name: "Draft " + saved.client_submission_id.slice(-8), exact: true });
+    expect(screen.queryByText("Synthetic Withheld", { exact: true })).toBeNull();
   } finally {
     view.unmount();
     await store.close();

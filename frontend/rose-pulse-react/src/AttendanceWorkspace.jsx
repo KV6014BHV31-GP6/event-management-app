@@ -98,7 +98,7 @@ function ScopedAttendanceWorkspace({ runtime, client, actor, eventId, onError, o
     {message && <p role="status">{message}</p>}
     {snapshot && <>
       {snapshot.snapshot.event?.event?.title && <h3>{snapshot.snapshot.event.event.title}</h3>}
-      <p>{tr('Roster saved on this device')} ? {new Date(snapshot.saved_at).toLocaleString(locale())}</p>
+      <p>{tr('Roster saved on this device')} · {new Date(snapshot.saved_at).toLocaleString(locale())}</p>
       <p>{tr('Totals use the downloaded roster and server confirmations.')}</p>
     </>}
 
@@ -138,14 +138,14 @@ function ScopedAttendanceWorkspace({ runtime, client, actor, eventId, onError, o
         </label>
       </div>
       <p id={id + '-search-help'}>{tr('Search by name, registration ID, or the last two digits of the phone number.')}</p>
-      <p className="attendance-results">{tr('Bookings shown')} ? {visible.length}</p>
+      <p className="attendance-results">{tr('Bookings shown')} · {visible.length}</p>
       {!visible.length && <p>{participants.length ? tr('No approved bookings match your search and filter.') : tr('No approved bookings in the downloaded roster.')}</p>}
       {visible.map(row => {
         const action = actionsByRegistration.get(row.registration_id);
         const arrived = isArrived(row);
         return <article className="journey-message" key={row.registration_id}>
           <strong>{[row.first_name, row.last_name].filter(Boolean).join(' ')}</strong>
-          <p>{row.phone_hint && <>{row.phone_hint} ? </>}{tr(arrived ? 'Arrival confirmed by server' : action ? actionStatus[action.state] || action.state : 'Approved')}</p>
+          <p>{row.phone_hint && <>{row.phone_hint} · </>}{tr(arrived ? 'Arrival confirmed by server' : action ? actionStatus[action.state] || action.state : 'Approved')}</p>
           <button className="button button-quiet" disabled={busy || arrived || !!action} onClick={() => run(async () => {
             await store.capture(actor, eventId, row.registration_id);
             if (live.current) setMessage(tr('Attendance action saved locally. Arrival is not yet confirmed.'));
@@ -158,7 +158,7 @@ function ScopedAttendanceWorkspace({ runtime, client, actor, eventId, onError, o
     {!actions.length && <p>{tr('No saved attendance actions.')}</p>}
     {actions.map(action => <article className="journey-message" key={action.attendance_operation_id}>
       <strong>{action.participant_name}</strong>
-      <p>{tr(actionStatus[action.state] || action.state)}{action.reason && <> ? {tr(action.reason)}</>}</p>
+      <p>{tr(actionStatus[action.state] || action.state)}{action.reason && <> · {tr(action.reason)}</>}</p>
       <details><summary>{tr('Action reference')}</summary><p>{action.attendance_operation_id}</p></details>
       {discardId === action.attendance_operation_id ? <div>
         <p>{tr('Discard this saved check-in? You can save a fresh check-in from the roster.')}</p>

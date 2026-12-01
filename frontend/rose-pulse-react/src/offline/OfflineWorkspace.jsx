@@ -43,6 +43,14 @@ const canEdit = (draft) => draft.state === "draft" && !draft.batch_id;
 const canDelete = (draft) => !draft.batch_id && ["draft", "pending_sync"].includes(draft.state) &&
   !draft.documents?.some(doc => doc.state === "unknown");
 const timeLabel = (value) => new Date(value).toLocaleString(locale());
+function DraftParticipant({ draft, actor }) {
+  if (!actor || draft?.synthetic_only !== true || draft.actor_id !== actor.id || draft.actor_role !== actor.role)
+    return null;
+  const name = [draft.application?.first_name, draft.application?.last_name]
+    .filter(value => typeof value === "string")
+    .map(value => value.trim()).filter(Boolean).join(" ");
+  return name ? <p>{tr("Participant")}: <strong>{name}</strong></p> : null;
+}
 export default function OfflineWorkspace(props) {
   return <ActorWorkspace key={props.auth.offlineActor ? props.auth.offlineActor.id + ":" + props.auth.offlineActor.role : "locked"} {...props} />;
 }
@@ -459,6 +467,7 @@ function ActorWorkspace({
               </p>}
               {lastSavedDraft && lastSavedDraft.event_public_id === eventId && !editing && <div className="notice" role="status">
                 {tr("Draft {{reference}} saved on this device.", { reference: shortId(lastSaved) })}
+                <DraftParticipant draft={lastSavedDraft} actor={actor} />
                 <button className="text-button" type="button" onClick={() => {
                   setLastSaved(null);
                   form.current?.elements.namedItem("first_name")?.focus();
@@ -628,6 +637,7 @@ function ActorWorkspace({
                     <h3>
                       {tr("Draft {{reference}}", { reference: shortId(draft.client_submission_id) })}
                     </h3>
+                    <DraftParticipant draft={draft} actor={actor} />
                     <p className="muted">
                       {tr("Retention date {{time}}", { time: timeLabel(retentionDate(draft)) })}
                       {retentionDate(draft) <= Date.now() ? " · " + tr("Past retention date; kept for review")
