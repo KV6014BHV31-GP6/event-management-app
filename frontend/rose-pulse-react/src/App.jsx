@@ -1,6 +1,7 @@
 import { legacyEventFormValues, legacyEventControllerValues } from "./legacy-event-time.js";
 import { eventTimeZone, formatEventSchedule, formatEventTime } from "./shell-event-time.js";
 import { ShellRegistrationList } from "./ShellRegistrationList.jsx";
+import ShellUpdate from "./pwa/ShellUpdate.jsx";
 import JourneyWorkspace from "./JourneyWorkspace.jsx";
 import { eventGroup, discoveryView, eventPresentation, publicDiscovery, readDiscovery } from "./event-discovery.js";
 import { AccountProfile, RecoveryWorkspace } from "./AccountWorkspace.jsx";
@@ -445,6 +446,7 @@ function Shell({ children }) {
         />
       )}
       <div className="workspace">
+        <ShellUpdate />
         <header className="masthead">
           <button
             className="icon-button mobile-menu" ref={menuTrigger}

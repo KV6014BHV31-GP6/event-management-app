@@ -35,4 +35,9 @@ it("defers a waiting update and preserves entered text if the reload is declined
   fireEvent.click(screen.getByRole("button", { name: "Reload app" }));
   expect(confirm).toHaveBeenCalledTimes(1);
   expect(screen.getByLabelText("Contact")).toHaveValue("Synthetic entry");
+  const nextWorker = {postMessage: vi.fn()};
+  act(() => notify({state:"waiting", worker:nextWorker, revision:"1122334455667788"}));
+  fireEvent.click(screen.getByRole("button", {name:"Apply update"}));
+  expect(nextWorker.postMessage).toHaveBeenCalledExactlyOnceWith({type:"ACTIVATE_PUBLIC_SHELL"});
+  expect(screen.getByLabelText("Contact")).toHaveValue("Synthetic entry");
 });

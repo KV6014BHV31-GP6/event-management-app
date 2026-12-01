@@ -2,7 +2,7 @@
 
 Build the hosted synthetic app with `VITE_DEMO_PROFILE=synthetic` and `VITE_DEMO_PRESENTER=off`. Local presenters use the synthetic profile on a loopback address. **Reset demo controls** restores the simulated connection and clears the transport counters and pending acknowledgement simulation. Drafts and server records are retained.
 
-The service worker caches the versioned public shell assets. On a visible tab the app checks for a newer version when it returns to the foreground and every 15 minutes. A waiting worker offers **Later** and **Apply update**. The current build identifier comes from `VITE_DEMO_BUILD_SHA` or `VITE_RELEASE_SHA` when provided. The available shell revision comes from the waiting worker.
+The service worker caches the versioned public shell assets. On a visible tab the app checks for a newer version when it returns to the foreground and every 15 minutes. A waiting worker offers **Later** and **Apply update**. The current build identifier comes from `VITE_DEMO_BUILD_SHA` or `VITE_RELEASE_SHA` when provided, with the loaded bundle filename as a production fallback. The available shell revision comes from the waiting worker.
 
 Finish or save open forms before choosing **Reload app** and confirming. Applying the update leaves the current document open. Unsaved application drafts held in tab memory can survive re-verification in that document. A full reload releases that memory. Files that have only been selected on the device must be selected again.
 

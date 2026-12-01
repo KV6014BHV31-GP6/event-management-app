@@ -2,13 +2,13 @@ import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { registerPublicShell, watchPublicShell } from "./register.js";
 
-const build = import.meta.env.VITE_DEMO_BUILD_SHA || import.meta.env.VITE_RELEASE_SHA || "development";
+const build = import.meta.env.VITE_DEMO_BUILD_SHA || import.meta.env.VITE_RELEASE_SHA || (import.meta.env.PROD ? new URL(import.meta.url).pathname.split("/").pop() : "development");
 
 export default function ShellUpdate() {
   const { t } = useTranslation();
   const [update, setUpdate] = useState(null);
   const [dismissed, setDismissed] = useState(false);
-  const [activating, setActivating] = useState(false);
+  const [activatingWorker, setActivatingWorker] = useState(null);
   useEffect(() => {
     let current = true;
     let stop;
@@ -32,10 +32,11 @@ export default function ShellUpdate() {
     };
   }, []);
   if (!update) return null;
-  if (dismissed) return <button type="button" className="text-button" onClick={() => setDismissed(false)}>
+  if (dismissed) return <button type="button" className="text-button shell-update-reopen" onClick={() => setDismissed(false)}>
     {t("App update available")}
   </button>;
   const readyToReload = update.state === "active";
+  const activating = update.worker && update.worker === activatingWorker;
   return <section className="notice shell-update" aria-label={t("App update available")}>
     <p role="status">{t(readyToReload
       ? "The update is active. Reload when you are ready."
@@ -51,7 +52,7 @@ export default function ShellUpdate() {
             if (window.confirm(t("Reload now? Any unsaved form entries will be lost."))) window.location.reload();
           } else {
             update.worker.postMessage({ type: "ACTIVATE_PUBLIC_SHELL" });
-            setActivating(true);
+            setActivatingWorker(update.worker);
           }
         }}>
         {t(readyToReload ? "Reload app" : activating ? "Applying update…" : "Apply update")}

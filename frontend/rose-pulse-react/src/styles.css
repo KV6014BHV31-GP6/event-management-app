@@ -3185,3 +3185,6 @@ summary:focus-visible { outline: 3px solid #bd8d3c; outline-offset: 4px; }
 .card-image-target { position: absolute; inset: 0; z-index: 1; }
 .card-image-target:focus-visible { outline-offset: -4px; }
 .event-image-retry > button { z-index: 2; }
+
+.shell-update, .shell-update-reopen { margin: 12px 16px; overflow-wrap: anywhere; }
+.shell-update-reopen { align-self: flex-start; min-height: 44px; }
