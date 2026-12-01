@@ -359,3 +359,18 @@ it.each([false, true])('submits managed edit times from top-level policy in the 
     registration_opens_at: '2027-01-02T01:00:00.000Z', registration_closes_at: '2027-01-10T10:00:00.000Z',
     checkin_opens_at: '2027-01-11T01:30:00.000Z', checkin_closes_at: '2027-01-11T03:45:00.000Z'}}});
 });
+
+it('returns the assigned leader from the exact application to its own event workspace', async () => {
+  const actor = {id: 'synthetic-entry-leader', role: 'leader'};
+  const {calls, navigate} = mount(({path}) => {
+    if (path === registrationPath) return json(detail([]));
+    if (path === eventPath) return json(managed);
+    if (path.endsWith('/stats')) return json(stats);
+    return json([]);
+  }, {initialEvent: eventId, initialRegistration: regId, openEventWorkspace: true}, actor);
+  await screen.findByText('Application reference: ' + regId);
+  await userEvent.click(screen.getByRole('button', {name: 'Leader event workspace', exact: true}));
+  expect(navigate).toHaveBeenCalledWith('leader', {event: eventId});
+  expect(calls.filter(call => call.method === 'POST')).toHaveLength(0);
+  expect(calls.some(call => call.path === registrationPath && call.method === 'GET')).toBe(true);
+});

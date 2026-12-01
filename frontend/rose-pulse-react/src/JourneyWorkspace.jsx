@@ -694,8 +694,9 @@ function JourneySession({
       <div className="journey-workspace">
         <div className="page-heading">
           <h1>{tr(owner ? 'Review application' : 'View application')}</h1>
-          <button type="button" className="button button-quiet" onClick={() => navigate(owner ? 'manage' : 'registrations', {event: eventId, registration: registrationId})}>
-            {tr(owner ? 'Manage registrations' : 'My registrations')}
+          <button type="button" className="button button-quiet" onClick={() => navigate(owner ? 'manage' : staff ? 'leader' : 'registrations',
+            {event: eventId, ...(staff && !owner ? {} : {registration: registrationId})})}>
+            {tr(owner ? 'Manage registrations' : staff ? 'Leader event workspace' : 'My registrations')}
           </button>
         </div>
         {message && <p className="notice" role="status">{message}</p>}
