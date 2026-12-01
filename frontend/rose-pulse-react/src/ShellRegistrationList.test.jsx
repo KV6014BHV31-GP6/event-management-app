@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ShellRegistrationList } from "./ShellRegistrationList.jsx";
 import { createRegistrationsController } from "../../live/registrations-page.mjs";
 import { observableController } from "./service.js";
+import { demoTransport } from "./demo-transport.js";
 
 const id = "01K00000000000000000000001";
 const second = "01K00000000000000000000002";
@@ -139,4 +140,35 @@ describe("authorized registration records", () => {
     fireEvent.click(within(screen.getByText(second).closest("article")).getByRole("button", {name: "View"}));
     expect(navigate).toHaveBeenCalledWith("manage", {event: rows[1].event_public_id, registration: second}, {fromApplicationList: true});
   });
+});
+
+
+it("loads authoritative age and income names on a fresh owned application detail", async () => {
+  const fetch = vi.spyOn(demoTransport, "fetch").mockResolvedValue({ok: true, json: async () => ({
+    age_groups: [{code: "adult_demo", name: "Synthetic adult group"}],
+    income_bands: [{code: "income_demo", name: "Synthetic income group"}],
+  })});
+  try {
+    setup([record], {selected: id, detailRead: async () => ({...record, age_group_code: "adult_demo", income_band_code: "income_demo"})});
+    expect(await screen.findByText("Synthetic adult group")).toBeVisible();
+    expect(screen.getByText("Synthetic income group")).toBeVisible();
+    expect(screen.queryByText("adult_demo")).toBeNull();
+    expect(screen.queryByText("income_demo")).toBeNull();
+    expect(fetch).toHaveBeenCalledWith("/api/v1/registration-options", expect.objectContaining({cache: "no-store", signal: expect.any(AbortSignal)}));
+  } finally { fetch.mockRestore(); }
+});
+
+it("keeps raw group codes out of a detail when the current lookup fails", async () => {
+  const fetch = vi.spyOn(demoTransport, "fetch").mockRejectedValue(new TypeError("Synthetic lookup failure"));
+  try {
+    setup([record], {selected: id, detailRead: async () => ({...record, age_group_code: "adult_demo", income_band_code: "income_demo"})});
+    await screen.findByText("synthetic phone");
+    await act(async () => {});
+    expect(screen.queryByText("adult_demo")).toBeNull();
+    expect(screen.queryByText("income_demo")).toBeNull();
+    expect(screen.queryByText("Synthetic adult group")).toBeNull();
+    expect(screen.queryByText("Synthetic income group")).toBeNull();
+    expect(screen.getByText("Age group").nextElementSibling).toHaveTextContent("Unavailable");
+    expect(screen.getByText("Income group (optional)").nextElementSibling).toHaveTextContent("Unavailable");
+  } finally { fetch.mockRestore(); }
 });

@@ -3188,3 +3188,12 @@ summary:focus-visible { outline: 3px solid #bd8d3c; outline-offset: 4px; }
 
 .shell-update, .shell-update-reopen { margin: 12px 16px; overflow-wrap: anywhere; }
 .shell-update-reopen { align-self: flex-start; min-height: 44px; }
+
+/* Integrated offline and document handoff, 2026-12-01. */
+.offline-batch-summary { display: grid; gap: .6rem; margin-block: 1rem; } .offline-batch-summary > * { margin-block: 0; } .offline-batch-summary > button { justify-self: start; }
+.offline-document-row, .offline-receipt { overflow-wrap: anywhere; min-width: 0; } .offline-document-row { margin-block: .5rem; } .offline-document-preview img, .offline-document-preview iframe { display: block; max-width: 100%; margin-block: .5rem; } .offline-document-preview iframe { width: 100%; min-height: 20rem; border: 1px solid var(--line); }
+.attendance-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .75rem; } .attendance-totals > div { padding: .75rem; border: 1px solid currentColor; border-radius: .5rem; } .attendance-totals dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
+.attendance-steps, .attendance-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem; } .attendance-steps { margin-block: 1rem; } .attendance-filters label { display: grid; gap: .5rem; min-width: 0; } .attendance-filters input, .attendance-filters select { width: 100%; min-height: 44px; box-sizing: border-box; }
+.document-file-name { overflow-wrap: anywhere; min-width: 0; }
+.file-upload-actions { display: grid; gap: .375rem; align-content: start; }
+.document-pdf { display: block; max-width: 100%; min-height: min(30rem, 60vh); border: 0; }

@@ -1,5 +1,36 @@
 # ROSE · PULSE React — Phase 2
 
+## Demo-first repair candidate (2026-12-01)
+
+The current candidate follows
+[the scoped repair task](../../docs/dev/tasks/NU-DEMO-REPAIR-20261201.md).
+Managed creation/editing and role-specific application routes keep the selected
+event and original application. The owned application API supplies readable event
+context and review outcomes; the interface must not infer a confirmed place from
+a successful local save or an uncertain request.
+
+The public build uses `VITE_DEMO_PROFILE=synthetic` and
+`VITE_DEMO_PRESENTER=off`. An isolated rehearsal may explicitly enable presenter
+controls. Guest verification and internal notifications stay labelled as synthetic.
+Event date/time uses the event's IANA zone, not the recording machine's zone.
+
+Uploads retain a UUID operation and resolve unknown outcomes through an owned
+GET receipt before any explicit replay. Shared file controls retain existing
+references; corrected attachments can trigger an explicit re-review. PDF/image
+viewers use authenticated private bytes and revoke object URLs when closed.
+
+The current offline schema remains IndexedDB v2. Retention and cleanup preserve
+unresolved work and distinguish local drafts, upload results, batch receipts and
+attendance intentions. Registration options may use an actor/event-bound verified
+snapshot for offline capture. Reconnection remains manual; current server authority
+is required before writes. Existing databases and pending identities are preserved.
+
+Same-actor form recovery is limited to the actual implemented browser lifetime;
+do not describe it as durable encrypted storage. Public service-worker updates
+are visible and do not silently replace a recording in progress. The earlier
+sections below are historical behavior/evidence; fixed-source integration and
+public deployment are separate records.
+
 This additive frontend preserves the Phase 1 layout and legacy frontend/live files. Phase 2 uses the admitted contracts in ../../docs/dev/phase2/ and isolated services. Unit/component results below are controlled synthetic evidence. The controller and independent reviewer record native Browser/API/PostgreSQL acceptance separately.
 
 ## Challenge 5 public profile (2026-11-18)

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { locale, tr } from "./i18n/index.js";
 import { PrivateDocuments } from "./PrivateDocuments.jsx";
-import { storedIncomeLabel } from "./RegistrationGroups.jsx";
+import { loadRegistrationOptions, storedAgeLabel, storedIncomeLabel } from "./RegistrationGroups.jsx";
 
 const validRegistrationId = value => /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/.test(value);
 function recordDate(value, zone) {
@@ -269,6 +269,23 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
     }
     return () => { current = false; };
   }, [runtime, selected, listed, readMember, auth.user?.id, auth.revision]);
+  const [groupRead, setGroupRead] = useState(null);
+  const groupScope = [auth.user?.id, auth.revision, selected].join(":");
+  const groupRecord = listed && (organizer
+    ? state.detail?.id === selected && state.detail
+    : readMember ? memberRead?.listed === listed && memberRead.record : listed);
+  const needsGroupNames = !!(groupRecord?.age_group_code || groupRecord?.income_band_code);
+  useEffect(() => {
+    if (!selected || !auth.user || !needsGroupNames) return;
+    const request = new AbortController();
+    loadRegistrationOptions({signal: request.signal}).then(options => {
+      if (!request.signal.aborted) setGroupRead({scope: groupScope, options});
+    }).catch(() => {
+      if (!request.signal.aborted) setGroupRead({scope: groupScope, options: null});
+    });
+    return () => request.abort();
+  }, [selected, groupScope, needsGroupNames]);
+  const groupOptions = groupRead?.scope === groupScope ? groupRead.options : null;
   if (selected) {
     const memberDetail = readMember ? memberRead?.listed === listed && memberRead.record : listed;
     const rawDetail = listed && (organizer ? state.detail?.id === selected && state.detail : memberDetail);
@@ -311,13 +328,13 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
             <Status value={detail.status} />
           </dd>
           <dt>{tr("Income group (optional)")}</dt>
-          <dd>{storedIncomeLabel(detail)}</dd>
+          <dd>{storedIncomeLabel(detail, groupOptions)}</dd>
           <dt>{tr("Channel")}</dt>
           <dd>{channelLabel(detail.channel, titleCase)}</dd>
           <dt>{tr("Submitted on")}</dt><dd>{recordDate(detail.created_at, detail.event_timezone)}</dd>
           {detail.event_start_time && <><dt>{tr("Event date")}</dt><dd>{recordDate(detail.event_start_time, detail.event_timezone)}</dd></>}
           {[
-            ["Age group", detail.age_group_code], ["Date of birth", detail.date_of_birth],
+            ["Age group", detail.age_group_code && storedAgeLabel(detail, groupOptions)], ["Date of birth", detail.date_of_birth],
             ["Gender", detail.gender && titleCase(detail.gender)], ["Phone", detail.phone],
             ["Address", !organizer && detail.address], ["National ID", !organizer && detail.national_id],
             ["Marital status", detail.marriage_status && titleCase(detail.marriage_status)],
