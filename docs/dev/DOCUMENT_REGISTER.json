@@ -1,8 +1,8 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-01T16:50:27.570687+00:00",
-  "reason": "Record confirmed full-suite fixes for renamed upload action, asynchronous upload barriers, bilingual account guidance and normalized auth schema text",
+  "reviewed_at": "2026-12-01T17:00:01.790367+00:00",
+  "reason": "Refresh source register after verified member continuation route repair",
   "document_count": 515,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
   "documents": [
@@ -5455,7 +5455,7 @@
     {
       "document_id": "ROSE-V2-7bae697b5dd8",
       "path": "frontend/rose-pulse-react/src/App.jsx",
-      "revision": 15,
+      "revision": 16,
       "owner": "NU ROSE PULSE V2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -5556,18 +5556,25 @@
           "size_bytes": 97025,
           "superseded_at": "2026-12-01T16:44:40.904495+00:00",
           "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
+        },
+        {
+          "revision": 15,
+          "sha256": "9f02a580ffdc11afd9aa1c193645ef3799584ba246c1e394f87b1bef26d834b0",
+          "size_bytes": 98898,
+          "superseded_at": "2026-12-01T17:00:01.790367+00:00",
+          "reason": "Refresh source register after verified member continuation route repair"
         }
       ],
       "dependencies": [
         "USER-ROSE-PULSE-V2-20261102"
       ],
-      "sha256": "9f02a580ffdc11afd9aa1c193645ef3799584ba246c1e394f87b1bef26d834b0",
-      "size_bytes": 98898
+      "sha256": "469eebbe585707b16a30211f97d0c724d418f71c1cdb5c846e715f0522c9c581",
+      "size_bytes": 98946
     },
     {
       "document_id": "ROSE-V2-9d5b331fb52d",
       "path": "frontend/rose-pulse-react/src/App.test.jsx",
-      "revision": 13,
+      "revision": 14,
       "owner": "NU ROSE PULSE V2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -5654,13 +5661,20 @@
           "size_bytes": 52534,
           "superseded_at": "2026-12-01T16:50:27.570687+00:00",
           "reason": "Record confirmed full-suite fixes for renamed upload action, asynchronous upload barriers, bilingual account guidance and normalized auth schema text"
+        },
+        {
+          "revision": 13,
+          "sha256": "d4218670541d32b60be192b78f1cc41a0cd333532159df6ac9ebef5753ae1b63",
+          "size_bytes": 52541,
+          "superseded_at": "2026-12-01T17:00:01.790367+00:00",
+          "reason": "Refresh source register after verified member continuation route repair"
         }
       ],
       "dependencies": [
         "USER-ROSE-PULSE-V2-20261102"
       ],
-      "sha256": "d4218670541d32b60be192b78f1cc41a0cd333532159df6ac9ebef5753ae1b63",
-      "size_bytes": 52541
+      "sha256": "86377c6f38f76d519b1281da6c6b15ab666653fa5e44628f7b841234933741e7",
+      "size_bytes": 60729
     },
     {
       "document_id": "ROSE-V2-180cd65ab8ee",
@@ -12286,26 +12300,44 @@
     {
       "document_id": "NU-DEMO-20261201-SHELL-REGISTRATION-LIST",
       "path": "frontend/rose-pulse-react/src/ShellRegistrationList.jsx",
-      "revision": 1,
+      "revision": 2,
       "owner": "Benjamin Dev workflow",
       "status": "draft",
       "dependencies": [
         "USER-DEMO-REPAIR-20261201"
       ],
-      "sha256": "0d6626110a99f69286755d6a8c8b09eb12fd38c18b68f844002b3ec0a836d1a2",
-      "size_bytes": 27381
+      "sha256": "9e51bc7be724719c1c77a573272d72768d6b999cb07afa85206716f551d7936a",
+      "size_bytes": 27827,
+      "revision_history": [
+        {
+          "revision": 1,
+          "sha256": "0d6626110a99f69286755d6a8c8b09eb12fd38c18b68f844002b3ec0a836d1a2",
+          "size_bytes": 27381,
+          "superseded_at": "2026-12-01T17:00:01.790367+00:00",
+          "reason": "Refresh source register after verified member continuation route repair"
+        }
+      ]
     },
     {
       "document_id": "NU-DEMO-20261201-SHELL-REGISTRATION-LIST-TEST",
       "path": "frontend/rose-pulse-react/src/ShellRegistrationList.test.jsx",
-      "revision": 1,
+      "revision": 2,
       "owner": "Benjamin Dev workflow",
       "status": "draft",
       "dependencies": [
         "USER-DEMO-REPAIR-20261201"
       ],
-      "sha256": "62439d62b26d1b069d06b0d0501973fa8a90ed8d91fc866dfcfbb75e838afba8",
-      "size_bytes": 11212
+      "sha256": "351c0e2b4dbbd2d8e6a9e8d1621734ab486be06d3950243a504bd6bf934955b7",
+      "size_bytes": 14886,
+      "revision_history": [
+        {
+          "revision": 1,
+          "sha256": "62439d62b26d1b069d06b0d0501973fa8a90ed8d91fc866dfcfbb75e838afba8",
+          "size_bytes": 11212,
+          "superseded_at": "2026-12-01T17:00:01.790367+00:00",
+          "reason": "Refresh source register after verified member continuation route repair"
+        }
+      ]
     },
     {
       "document_id": "NU-DEMO-20261201-SHELL-EVENT-FIXTURE-CONTENT",
