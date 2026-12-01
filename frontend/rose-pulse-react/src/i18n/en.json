@@ -1318,5 +1318,16 @@
   "Upload recovery storage is unavailable. Check your browser settings and try again.": "Upload recovery storage is unavailable. Check your browser settings and try again.",
   "Save your work and close the other app tabs, then try the update again.": "Save your work and close the other app tabs, then try the update again.",
   "The other app tabs could not be checked. The update is still waiting. Try again.": "The other app tabs could not be checked. The update is still waiting. Try again.",
-  "The update request could not be sent. Save your work and reload this tab when you are ready.": "The update request could not be sent. Save your work and reload this tab when you are ready."
+  "The update request could not be sent. Save your work and reload this tab when you are ready.": "The update request could not be sent. Save your work and reload this tab when you are ready.",
+  "The original file could not be prepared for safe recovery. Select the file again.": "The original file could not be prepared for safe recovery. Select the file again.",
+  "This is not the original file. Choose the same filename, type, size and content.": "This is not the original file. Choose the same filename, type, size and content.",
+  "The selected file matches the original upload. Retry when you are ready.": "The selected file matches the original upload. Retry when you are ready.",
+  "The saved upload reference changed. Reload this form before continuing.": "The saved upload reference changed. Reload this form before continuing.",
+  "The retry did not confirm the upload. Check the original result again.": "The retry did not confirm the upload. Check the original result again.",
+  "No upload will be sent automatically. A retry uses the original upload reference.": "No upload will be sent automatically. A retry uses the original upload reference.",
+  "Choose the original file to retry this upload": "Choose the original file to retry this upload",
+  "This older upload record has no file fingerprint. Keep this reference and check again; do not upload a replacement.": "This older upload record has no file fingerprint. Keep this reference and check again; do not upload a replacement.",
+  "Retry original upload (same reference)": "Retry original upload (same reference)",
+  "Comparing the selected file with the original upload…": "Comparing the selected file with the original upload…",
+  "Retrying the original upload…": "Retrying the original upload…"
 }

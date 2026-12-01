@@ -1318,5 +1318,16 @@
   "Upload recovery storage is unavailable. Check your browser settings and try again.": "Storan untuk memulihkan muat naik tidak tersedia. Semak tetapan pelayar anda dan cuba lagi.",
   "Save your work and close the other app tabs, then try the update again.": "Simpan kerja anda dan tutup tab aplikasi yang lain, kemudian cuba kemas kini semula.",
   "The other app tabs could not be checked. The update is still waiting. Try again.": "Tab aplikasi lain tidak dapat diperiksa. Kemas kini masih menunggu. Cuba lagi.",
-  "The update request could not be sent. Save your work and reload this tab when you are ready.": "Permintaan kemas kini tidak dapat dihantar. Simpan kerja anda dan muat semula tab ini apabila anda bersedia."
+  "The update request could not be sent. Save your work and reload this tab when you are ready.": "Permintaan kemas kini tidak dapat dihantar. Simpan kerja anda dan muat semula tab ini apabila anda bersedia.",
+  "The original file could not be prepared for safe recovery. Select the file again.": "Fail asal tidak dapat disediakan untuk pemulihan yang selamat. Pilih fail itu semula.",
+  "This is not the original file. Choose the same filename, type, size and content.": "Ini bukan fail asal. Pilih fail dengan nama, jenis, saiz dan kandungan yang sama.",
+  "The selected file matches the original upload. Retry when you are ready.": "Fail yang dipilih sepadan dengan muat naik asal. Cuba semula apabila anda bersedia.",
+  "The saved upload reference changed. Reload this form before continuing.": "Rujukan muat naik yang disimpan telah berubah. Muat semula borang ini sebelum meneruskan.",
+  "The retry did not confirm the upload. Check the original result again.": "Cubaan semula belum mengesahkan muat naik. Semak hasil asal sekali lagi.",
+  "No upload will be sent automatically. A retry uses the original upload reference.": "Tiada muat naik akan dihantar secara automatik. Cubaan semula menggunakan rujukan muat naik asal.",
+  "Choose the original file to retry this upload": "Pilih fail asal untuk mencuba semula muat naik ini",
+  "This older upload record has no file fingerprint. Keep this reference and check again; do not upload a replacement.": "Rekod muat naik lama ini tiada cap jari fail. Simpan rujukan ini dan semak semula; jangan muat naik fail pengganti.",
+  "Retry original upload (same reference)": "Cuba semula muat naik asal (rujukan sama)",
+  "Comparing the selected file with the original upload…": "Membandingkan fail yang dipilih dengan muat naik asal…",
+  "Retrying the original upload…": "Mencuba semula muat naik asal…"
 }
