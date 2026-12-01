@@ -2474,7 +2474,8 @@ export default function App({ runtime }) {
         openEventWorkspace
         initialRegistration={route.registration}
         navigate={navigate} />;
-      content = route.registration ? <RoleGate role="organizer">{workspace}</RoleGate> : route.event && !route.guestLookup ? <OperationsEntry>{workspace}</OperationsEntry> : workspace;
+      content = route.registration ? <RoleGate role={auth.user?.role === "user" ? "user" : "organizer"}>{workspace}</RoleGate>
+        : route.event && !route.guestLookup ? <OperationsEntry>{workspace}</OperationsEntry> : workspace;
       break;
     }
     case "home":

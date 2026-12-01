@@ -30,7 +30,8 @@ function setup(rows, { organizer = false, selected = "", detailRead, event, getE
     auth={session} runtime={runtime} navigate={navigate}
     useController={s => [useSyncExternalStore(s.subscribe, s.getSnapshot), s.controller]}
     Notice={({children}) => <p>{children}</p>} Status={({value}) => <span>{value}</span>}
-    Link={({children}) => <span>{children}</span>} Icon={() => null} titleCase={s => s} date={s => s}/>);
+    Link={({children, view, params, ...props}) => <a href={"?" + new URLSearchParams({view, ...params})} {...props}>{children}</a>}
+    Icon={() => null} titleCase={s => s} date={s => s}/>);
   return {session, navigate};
 }
 
@@ -171,4 +172,60 @@ it("keeps raw group codes out of a detail when the current lookup fails", async 
     expect(screen.getByText("Age group").nextElementSibling).toHaveTextContent("Unavailable");
     expect(screen.getByText("Income group (optional)").nextElementSibling).toHaveTextContent("Unavailable");
   } finally { fetch.mockRestore(); }
+});
+
+it.each(["correction_requested", "offered"])("offers the owned %s record's exact booking route after intake closes", async state => {
+  const complete = {...record, event_start_time: "2030-04-12T14:00:00Z", event_timezone: "Asia/Kuala_Lumpur",
+    status: state === "offered" ? "waiting" : "pending", review_state: state,
+    ...(state === "offered" ? {offer: {state: "offered", expires_at: "2030-04-12T13:00:00Z"}} : {})};
+  const detailRead = vi.fn(async () => complete);
+  const getEvent = vi.fn(async () => ({id: record.event_id, public_id: record.event_public_id,
+    title: record.event_title, workflow: {state: "published", registration_closes_at: "2020-01-01T00:00:00Z"}}));
+  const {session} = setup([complete, {...complete, id: second}], {
+    selected: id, event: record.event_public_id, detailRead, getEvent,
+  });
+  const link = await screen.findByRole("link", {name: "Continue saved application"});
+  expect(link).toHaveAttribute("href", "?view=operations&event=" + record.event_public_id + "&registration=" + id);
+  expect(getEvent).toHaveBeenCalledWith(record.event_public_id, {signal: expect.any(AbortSignal)});
+  expect(detailRead.mock.calls).toEqual([[id, "synthetic-token"]]);
+  expect(session.getRegistration).not.toHaveBeenCalled();
+  expect(screen.queryByRole("link", {name: "Review application"})).toBeNull();
+  expect(screen.queryByRole("button", {name: "Approve"})).toBeNull();
+  expect(screen.queryByText(second)).toBeNull();
+});
+
+it.each([
+  ["a different numeric event", {id: 2, public_id: record.event_public_id, workflow: {state: "published"}}],
+  ["a different public event", {id: 1, public_id: "UVWXYZABCDEFGHIJKLMNO", workflow: {state: "published"}}],
+  ["a legacy event", {id: 1, public_id: record.event_public_id}],
+])("does not offer booking continuation for %s", async (_, eventReply) => {
+  const detailRead = vi.fn(async () => record);
+  const getEvent = vi.fn(async () => eventReply);
+  setup([record], {selected: id, event: record.event_public_id, detailRead, getEvent});
+  await screen.findByText("synthetic phone");
+  await act(async () => {});
+  expect(screen.queryByRole("link", {name: "Continue saved application"})).toBeNull();
+  expect(detailRead.mock.calls).toEqual([[id, "synthetic-token"]]);
+});
+
+it("does not use an unverified list-only record as a booking continuation", async () => {
+  const getEvent = vi.fn(async () => ({id: 1, public_id: record.event_public_id, workflow: {state: "published"}}));
+  setup([record], {selected: id, event: record.event_public_id, getEvent});
+  await screen.findByText("synthetic phone");
+  await act(async () => {});
+  expect(screen.queryByRole("link", {name: "Continue saved application"})).toBeNull();
+});
+
+it("resolves the managed event for a complete owned detail opened without an event parameter", async () => {
+  const complete = {...record, event_start_time: "2030-04-12T14:00:00Z", event_timezone: "Asia/Kuala_Lumpur"};
+  const detailRead = vi.fn(async () => complete);
+  const getEvents = vi.fn(async () => ({page: 1, total_pages: 1, data: [
+    {id: record.event_id, public_id: record.event_public_id, title: record.event_title,
+      workflow: {state: "published", registration_closes_at: "2020-01-01T00:00:00Z"}},
+  ]}));
+  setup([complete], {selected: id, detailRead, getEvents});
+  expect(await screen.findByRole("link", {name: "Continue saved application"}))
+    .toHaveAttribute("href", "?view=operations&event=" + record.event_public_id + "&registration=" + id);
+  expect(getEvents).toHaveBeenCalledTimes(1);
+  expect(detailRead.mock.calls).toEqual([[id, "synthetic-token"]]);
 });

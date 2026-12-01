@@ -980,3 +980,124 @@ it("keeps an assigned leader's exact application route and returns to the same e
   expect(await screen.findByText('No outreach reports yet.')).toBeVisible();
   expect(fetch.mock.calls.every(([, options]) => !options?.method || options.method === 'GET')).toBe(true);
 });
+
+it.each(["correction_requested", "offered"])("continues the member's exact %s booking after intake closes", async state => {
+  const otherId = "01K00000000000000000000002";
+  const offerId = "synthetic-held-offer";
+  const correction = state === "correction_requested";
+  const managed = {...event, workflow: {state: "published", version: 1, timezone: "Asia/Kuala_Lumpur",
+    registration_opens_at: "2020-01-01T00:00:00Z", registration_closes_at: "2020-01-02T00:00:00Z"}};
+  const owned = {...record, first_name: "Synthetic", last_name: "SameRecord",
+    event_public_id: event.public_id, event_title: event.title, event_timezone: "Asia/Kuala_Lumpur",
+    event_start_time: event.start_time, phone: "SYNTHETIC-PHONE", supporting_documents: [],
+    status: correction ? "pending" : "waiting", review_state: correction ? state : "approved"};
+  const getOwnedRegistrationDetail = vi.fn(async () => owned);
+  const getRegistration = vi.fn();
+  const getOrganizerRegistrations = vi.fn();
+  const requests = [];
+  let saved = false;
+  const readPath = "/api/v2/operations/registrations/" + ID;
+  const actionPath = correction ? readPath + "/correction" : "/api/v2/operations/offers/" + offerId + "/accept";
+  const current = () => ({
+    registration: {...owned, status: saved && !correction ? "approved" : owned.status},
+    event_public_id: event.public_id, event_title: event.title, version: saved ? 5 : 4,
+    booking_state: saved ? correction ? "pending" : "approved" : correction ? "pending" : "offered",
+    review: {state: saved || !correction ? "awaiting_review" : "correction_requested",
+      reason: "Synthetic clarification", correction_fields: correction ? ["note"] : []},
+    allowed_actions: saved ? [] : correction ? ["correct"] : ["accept_offer", "decline_offer"],
+    ...(correction ? {} : {offer: {id: offerId, version: 3, state: saved ? "accepted" : "offered",
+      expires_at: "2030-04-12T13:00:00Z"}}),
+  });
+  const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, options) => {
+    const path = new URL(url, window.location.origin).pathname;
+    if (path === "/api/v2/operations/me/profile" && options.method === "GET") return httpReply({
+      contract_version: "rose.demo-journey.v1", account: {id: ID, username: "synthetic-user", role: "user"},
+      profile: {display_name: "", preferred_language: "en", version: 0, updated_at: null}, as_of_utc: event.created_at,
+    });
+    requests.push([path, options.method]);
+    if (path === readPath && options.method === "GET") return httpReply(current());
+    if (path === actionPath && options.method === "POST") {
+      const body = JSON.parse(options.body);
+      expect(body.expected_version).toBe(correction ? 4 : 3);
+      expect(body.data).toEqual(correction ? {note: "Synthetic correction for this application"} : {});
+      saved = true;
+      return httpReply({contract_version: body.contract_version, operation_id: body.operation_id,
+        outcome: "applied", kind: correction ? "correction" : "offer_accept",
+        resource_id: correction ? ID : offerId, effects: {registration_id: ID, status: correction ? "pending" : "approved"}});
+    }
+    throw new Error("Unexpected member booking request " + path);
+  });
+  const {user} = await setup({view: "registrations", role: "user",
+    params: "&event=" + event.public_id + "&registration=" + ID, methods: {
+      getEvent: vi.fn(async () => managed),
+      getMyRegistrations: vi.fn(async () => [owned, {...owned, id: otherId, first_name: "Other synthetic"}]),
+      getOwnedRegistrationDetail, getRegistration, getOrganizerRegistrations,
+    }});
+  const link = await screen.findByRole("link", {name: "Continue saved application"});
+  expect(link).toHaveAttribute("href", "?view=operations&event=" + event.public_id + "&registration=" + ID);
+  expect(fetch.mock.calls.map(([path, options]) => [path, options.method]))
+    .toEqual([["/api/v2/operations/me/profile", "GET"]]);
+  await user.click(link);
+  expect(await screen.findByRole("heading", {name: "View application", exact: true})).toBeVisible();
+  expect(await screen.findByText("Application reference: " + ID)).toBeVisible();
+  expect(screen.getByRole("heading", {name: "Synthetic SameRecord"})).toBeVisible();
+  expect(new URLSearchParams(window.location.search).get("event")).toBe(event.public_id);
+  expect(new URLSearchParams(window.location.search).get("registration")).toBe(ID);
+  expect(requests).toEqual([[readPath, "GET"]]);
+  expect(getOwnedRegistrationDetail.mock.calls).toEqual([[ID, "synthetic-token"]]);
+  expect(getRegistration).not.toHaveBeenCalled();
+  expect(getOrganizerRegistrations).not.toHaveBeenCalled();
+  expect(screen.queryByText(otherId)).toBeNull();
+  expect(screen.queryByRole("form", {name: "Review application"})).toBeNull();
+  expect(screen.queryByRole("form", {name: "Submit application"})).toBeNull();
+  expect(screen.queryByRole("button", {name: "Choose a registration"})).toBeNull();
+  expect(screen.queryByRole("button", {name: "Publish"})).toBeNull();
+  if (correction) {
+    const form = screen.getByRole("form", {name: "Submit correction"});
+    await user.type(within(form).getByLabelText("Correction note"), "Synthetic correction for this application");
+    await user.click(within(form).getByRole("button", {name: "Submit correction"}));
+  } else {
+    await user.click(screen.getByRole("button", {name: "Accept held offer"}));
+  }
+  await waitFor(() => expect(requests).toEqual([[readPath, "GET"], [actionPath, "POST"], [readPath, "GET"]]));
+  await waitFor(() => expect(screen.queryByRole(correction ? "form" : "button",
+    {name: correction ? "Submit correction" : "Accept held offer"})).toBeNull());
+  expect(screen.getByText("Application reference: " + ID)).toBeVisible();
+  expect(fetch.mock.calls.every(([, options]) => options.headers.Authorization === "Bearer synthetic-token")).toBe(true);
+});
+
+it("opens a verified member's direct same-record operations route with one registration GET", async () => {
+  const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(httpReply({
+    registration: {...record, first_name: "Synthetic", last_name: "Member", event_public_id: event.public_id},
+    event_public_id: event.public_id, version: 1, booking_state: "pending",
+    review: {state: "awaiting_review"}, allowed_actions: [],
+  }));
+  await setup({view: "operations", role: "user",
+    params: "&event=" + event.public_id + "&registration=" + ID});
+  expect(await screen.findByText("Application reference: " + ID)).toBeVisible();
+  expect(fetch.mock.calls.map(([path, options]) => [path, options.method]).sort())
+    .toEqual([["/api/v2/operations/me/profile", "GET"], ["/api/v2/operations/registrations/" + ID, "GET"]].sort());
+  expect(screen.queryByRole("form", {name: "Review application"})).toBeNull();
+});
+
+it.each([undefined, "leader"])("keeps the direct operations registration route closed for %s", async role => {
+  const fetch = vi.spyOn(globalThis, "fetch");
+  await setup({view: "operations", role, params: "&event=" + event.public_id + "&registration=" + ID});
+  expect(await screen.findByRole("heading", {name: role ? "Organizer account required" : "Log in to continue"})).toBeVisible();
+  expect(screen.queryByRole("heading", {name: "View application", exact: true})).toBeNull();
+  expect(fetch.mock.calls.map(([path, options]) => [path, options.method]))
+    .toEqual(role ? [["/api/v2/operations/me/profile", "GET"]] : []);
+});
+
+it("blocks a saved but unverified member login before any registration read", async () => {
+  const fetch = vi.spyOn(globalThis, "fetch");
+  window.history.replaceState({}, "", "?view=operations&event=" + event.public_id + "&registration=" + ID);
+  const runtime = createRuntime({api: {
+    getMe: vi.fn().mockRejectedValue(new ApiError("unauthorized", "Expired login", 401)),
+  }, storage: {getItem: () => "synthetic-expired-token", removeItem: vi.fn()}});
+  render(<App runtime={runtime}/>);
+  expect(await screen.findByRole("heading", {name: "Log in to continue"})).toBeVisible();
+  expect(runtime.getSnapshot().identityBlocked).toBe(true);
+  expect(screen.queryByRole("form", {name: "Request verification code"})).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+});

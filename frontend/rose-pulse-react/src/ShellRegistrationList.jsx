@@ -121,7 +121,7 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
     }),
   );
   const needsCatalogue = !route.event && state.status === "ready" && state.records.some(row =>
-    !row.event_title || !row.event_start_time || !row.event_timezone || organizer);
+    !row.event_title || !row.event_start_time || !row.event_timezone || organizer || row.id === selected);
   useEffect(() => {
     if (!needsCatalogue || catalogue || !(organizer ? runtime.api?.getOrganizerEvents : runtime.api?.getEvents)) return;
     const request = new AbortController();
@@ -152,7 +152,7 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
     return () => request.abort();
   }, [needsCatalogue, catalogue, organizer, runtime, auth.user?.id, auth.revision]);
   const needsEvent = /^[A-Za-z0-9_-]{21}$/.test(route.event || "") && !eventContext && state.status === "ready" &&
-    state.records.some(row => (!selected || row.id === selected) && (!row.event_public_id || row.event_public_id === route.event && (!row.event_title || organizer)));
+    state.records.some(row => (!selected || row.id === selected) && (!row.event_public_id || row.event_public_id === route.event && (!row.event_title || organizer || !!selected)));
   useEffect(() => {
     if (!needsEvent || !runtime.api?.getEvent) return;
     const request = new AbortController();
@@ -292,6 +292,8 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
     const detail = rawDetail && displayRecord({...listed, ...rawDetail});
     const publicId = detail?.event_public_id || listed?.event_public_id;
     const managedReview = detail && publicId && canReviewManaged(detail);
+    const memberBooking = !organizer && auth.user?.role === "user" && !auth.checking && !auth.identityBlocked &&
+      readMember && managedReview && validRegistrationId(detail.id) && /^[A-Za-z0-9_-]{21}$/.test(publicId);
     return <section className="form-surface record-detail" aria-labelledby="application-detail-title">
       <h1 id="application-detail-title" ref={detailHeading} tabIndex={-1}>{tr("Application details")}</h1>
       <button className="button button-quiet" onClick={() => {
@@ -343,6 +345,8 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
             <React.Fragment key={label}><dt>{tr(label)}</dt><dd>{value}</dd></React.Fragment>)}
         </dl>
         <RecordOutcome record={detail} />
+        {memberBooking && <Link view="operations" params={{event: publicId, registration: detail.id}}
+          className="button button-small">{tr("Continue saved application")}</Link>}
         <CopyApplication key={detail.id} record={detail} titleCase={titleCase} readAt={lastRead}/>
         {organizer && detail.status === "pending" && managedReview && validRegistrationId(detail.id) && (
           <Link view="operations" params={{ event: publicId, registration: detail.id }}
