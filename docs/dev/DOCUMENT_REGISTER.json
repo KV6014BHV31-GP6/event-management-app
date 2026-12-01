@@ -1,8 +1,8 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-01T17:00:01.790367+00:00",
-  "reason": "Refresh source register after verified member continuation route repair",
+  "reviewed_at": "2026-12-01T17:08:47.089030+00:00",
+  "reason": "Record first-install update notification repair and expanded legacy application summary",
   "document_count": 515,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
   "documents": [
@@ -5455,7 +5455,7 @@
     {
       "document_id": "ROSE-V2-7bae697b5dd8",
       "path": "frontend/rose-pulse-react/src/App.jsx",
-      "revision": 16,
+      "revision": 17,
       "owner": "NU ROSE PULSE V2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -5563,18 +5563,25 @@
           "size_bytes": 98898,
           "superseded_at": "2026-12-01T17:00:01.790367+00:00",
           "reason": "Refresh source register after verified member continuation route repair"
+        },
+        {
+          "revision": 16,
+          "sha256": "469eebbe585707b16a30211f97d0c724d418f71c1cdb5c846e715f0522c9c581",
+          "size_bytes": 98946,
+          "superseded_at": "2026-12-01T17:08:47.089030+00:00",
+          "reason": "Record first-install update notification repair and expanded legacy application summary"
         }
       ],
       "dependencies": [
         "USER-ROSE-PULSE-V2-20261102"
       ],
-      "sha256": "469eebbe585707b16a30211f97d0c724d418f71c1cdb5c846e715f0522c9c581",
-      "size_bytes": 98946
+      "sha256": "f69e76ce40fab897b42fcf3db47d619e629027b156b3fe3931e3f1d13f9851fd",
+      "size_bytes": 98958
     },
     {
       "document_id": "ROSE-V2-9d5b331fb52d",
       "path": "frontend/rose-pulse-react/src/App.test.jsx",
-      "revision": 14,
+      "revision": 15,
       "owner": "NU ROSE PULSE V2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -5668,13 +5675,20 @@
           "size_bytes": 52541,
           "superseded_at": "2026-12-01T17:00:01.790367+00:00",
           "reason": "Refresh source register after verified member continuation route repair"
+        },
+        {
+          "revision": 14,
+          "sha256": "86377c6f38f76d519b1281da6c6b15ab666653fa5e44628f7b841234933741e7",
+          "size_bytes": 60729,
+          "superseded_at": "2026-12-01T17:08:47.089030+00:00",
+          "reason": "Record first-install update notification repair and expanded legacy application summary"
         }
       ],
       "dependencies": [
         "USER-ROSE-PULSE-V2-20261102"
       ],
-      "sha256": "86377c6f38f76d519b1281da6c6b15ab666653fa5e44628f7b841234933741e7",
-      "size_bytes": 60729
+      "sha256": "5b7c3aec8aab9777fd843db9ec27d5194bc5205ca093f662b7f410434eedc1d7",
+      "size_bytes": 61450
     },
     {
       "document_id": "ROSE-V2-180cd65ab8ee",
@@ -7896,7 +7910,7 @@
     {
       "document_id": "ROSE-P2-fb47741f4205",
       "path": "frontend/rose-pulse-react/src/pwa/register.js",
-      "revision": 2,
+      "revision": 3,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7906,13 +7920,20 @@
           "size_bytes": 549,
           "superseded_at": "2026-12-01T16:44:40.904495+00:00",
           "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
+        },
+        {
+          "revision": 2,
+          "sha256": "59d1c9f7589507738984bc589302bbe885f5c67d5525cbcac0a746ea795e1688",
+          "size_bytes": 3278,
+          "superseded_at": "2026-12-01T17:08:47.089030+00:00",
+          "reason": "Record first-install update notification repair and expanded legacy application summary"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "59d1c9f7589507738984bc589302bbe885f5c67d5525cbcac0a746ea795e1688",
-      "size_bytes": 3278
+      "sha256": "416fbc8f4f9d21978201609dec7d2ec39c14e17342b87b3036284f4faf6101a6",
+      "size_bytes": 3401
     },
     {
       "document_id": "ROSE-P2-0dd0b00d4982",
@@ -7938,7 +7959,7 @@
     {
       "document_id": "ROSE-P2-f008b7cca8d5",
       "path": "frontend/rose-pulse-react/src/pwa/worker.test.js",
-      "revision": 2,
+      "revision": 3,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7948,13 +7969,20 @@
           "size_bytes": 3801,
           "superseded_at": "2026-12-01T16:44:40.904495+00:00",
           "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
+        },
+        {
+          "revision": 2,
+          "sha256": "18a81c726e23f6bc912cdd09a2c4306bf1e31ec4abd30488cfda5ed06beacc14",
+          "size_bytes": 10548,
+          "superseded_at": "2026-12-01T17:08:47.089030+00:00",
+          "reason": "Record first-install update notification repair and expanded legacy application summary"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "18a81c726e23f6bc912cdd09a2c4306bf1e31ec4abd30488cfda5ed06beacc14",
-      "size_bytes": 10548
+      "sha256": "eda62335203108a19a9730ce7856dd6461e9dcdb7aa5c501bbf8f23fc14dd4cc",
+      "size_bytes": 12339
     },
     {
       "document_id": "ROSE-P2-0a434015aad3",
