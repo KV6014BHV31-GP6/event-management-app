@@ -2160,7 +2160,7 @@ function Application({ event }) {
                       )}
                     </p>
                   )}
-                  <ApplicationSummary runtime={guest ? undefined : runtime} files={supportingFiles} />
+                  <ApplicationSummary runtime={guest ? undefined : runtime} files={supportingFiles} defaultOpen />
                   <p className="form-disclaimer">
                     {tr(
                       "Submitting sends an application. A place is not confirmed.",

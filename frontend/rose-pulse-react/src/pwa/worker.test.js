@@ -85,6 +85,46 @@ describe("production public AppShell boundary", () => {
       vi.unstubAllGlobals();
     }
   });
+  it.each([false, true])("does not report the first installation as an update when already waiting is %s", alreadyWaiting => {
+    const events = new EventTarget();
+    const registration = new EventTarget();
+    const firstWorker = new EventTarget();
+    firstWorker.postMessage = vi.fn();
+    events.controller = null;
+    registration.installing = firstWorker;
+    if (alreadyWaiting) registration.waiting = firstWorker;
+    const updates = vi.fn();
+    vi.stubGlobal("MessageChannel", undefined);
+    const stop = watchPublicShell(registration, events, updates);
+    try {
+      expect(updates).not.toHaveBeenCalled();
+      registration.waiting = firstWorker;
+      firstWorker.dispatchEvent(new Event("statechange"));
+      expect(updates).not.toHaveBeenCalled();
+      expect(firstWorker.postMessage).not.toHaveBeenCalled();
+      events.controller = firstWorker;
+      registration.waiting = null;
+      events.dispatchEvent(new Event("controllerchange"));
+      expect(updates).not.toHaveBeenCalled();
+
+      const nextWorker = new EventTarget();
+      nextWorker.postMessage = vi.fn();
+      registration.installing = nextWorker;
+      registration.dispatchEvent(new Event("updatefound"));
+      registration.waiting = nextWorker;
+      nextWorker.dispatchEvent(new Event("statechange"));
+      expect(updates).toHaveBeenLastCalledWith({ state: "waiting", worker: nextWorker });
+      expect(nextWorker.postMessage).not.toHaveBeenCalled();
+      events.controller = nextWorker;
+      registration.waiting = null;
+      events.dispatchEvent(new Event("controllerchange"));
+      expect(updates).toHaveBeenLastCalledWith({ state: "active", revision: undefined });
+      expect(updates).toHaveBeenCalledTimes(2);
+    } finally {
+      stop();
+      vi.unstubAllGlobals();
+    }
+  });
   it("pre-caches a finite public build list without API, token or uploaded records", async () => {
     const { handlers, cache } = harness();
     let work;

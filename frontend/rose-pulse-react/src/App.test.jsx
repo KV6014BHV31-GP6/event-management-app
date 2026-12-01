@@ -1101,3 +1101,15 @@ it("blocks a saved but unverified member login before any registration read", as
   expect(screen.queryByRole("form", {name: "Request verification code"})).toBeNull();
   expect(fetch).not.toHaveBeenCalled();
 });
+
+it.each([undefined, "user"])("opens the legacy review summary before submission for %s", async role => {
+  const { user } = await setup({role, view: "apply", params: "&event=" + event.public_id});
+  if (!role) await user.click(await screen.findByRole("button", {name: /Continue as guest/}));
+  const firstName = await screen.findByLabelText("First name");
+  const summary = screen.getByText("Review your application").closest("details");
+  expect(summary).toHaveAttribute("open");
+  await user.type(firstName, "Synthetic");
+  expect(within(summary).getByText("Synthetic")).toBeVisible();
+  await user.click(within(summary).getByRole("button", {name: "Edit application details"}));
+  expect(firstName).toHaveFocus();
+});

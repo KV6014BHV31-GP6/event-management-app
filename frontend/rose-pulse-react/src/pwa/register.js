@@ -22,9 +22,11 @@ export async function registerPublicShell({
 export function watchPublicShell(registration, serviceWorker, onUpdate) {
   let installing;
   let waiting;
+  let controlled = Boolean(serviceWorker.controller);
   const checkWaiting = () => {
     const worker = registration.waiting;
-    if (!worker || waiting === worker) return;
+    // A first install can briefly wait before claiming this uncontrolled page.
+    if (!controlled || !worker || worker === serviceWorker.controller || waiting === worker) return;
     waiting = worker;
     onUpdate({ state: "waiting", worker });
     if (typeof MessageChannel === "undefined") return;
@@ -42,10 +44,9 @@ export function watchPublicShell(registration, serviceWorker, onUpdate) {
     installing?.addEventListener("statechange", checkWaiting);
     checkWaiting();
   };
-  let controlled = Boolean(serviceWorker.controller);
   const controllerChanged = () => {
     if (!serviceWorker.controller) return;
-    if (controlled || waiting) onUpdate({ state: "active", revision: undefined });
+    if (controlled) onUpdate({ state: "active", revision: undefined });
     controlled = true;
     waiting = null;
   };
