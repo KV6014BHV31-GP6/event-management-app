@@ -35,6 +35,8 @@ self.addEventListener("activate", (event) => {
 });
 self.addEventListener("message", (event) => {
   if (event.data?.type === "ACTIVATE_PUBLIC_SHELL") self.skipWaiting();
+  if (event.data?.type === "PUBLIC_SHELL_REVISION")
+    event.ports[0]?.postMessage({ revision: CACHE.slice("rose-public-shell-".length) });
 });
 self.addEventListener("fetch", (event) => {
   const request = event.request;

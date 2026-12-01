@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { describe, expect, it, vi } from "vitest";
-import { registerPublicShell } from "./register.js";
+import { registerPublicShell, watchPublicShell } from "./register.js";
 function harness() {
   const handlers = {};
   const cache = {
@@ -54,6 +54,33 @@ describe("production public AppShell boundary", () => {
       }),
     ).toEqual({ available: false });
     expect(register).not.toHaveBeenCalled();
+  });
+  it("observes install and activation without automatically applying or reloading", () => {
+    const events = new EventTarget();
+    const registration = new EventTarget();
+    const worker = new EventTarget();
+    worker.postMessage = vi.fn();
+    events.controller = {};
+    const updates = vi.fn();
+    vi.stubGlobal("MessageChannel", undefined);
+    try {
+      const stop = watchPublicShell(registration, events, updates);
+      registration.installing = worker;
+      registration.dispatchEvent(new Event("updatefound"));
+      expect(updates).not.toHaveBeenCalled();
+      registration.waiting = worker;
+      worker.dispatchEvent(new Event("statechange"));
+      expect(updates).toHaveBeenLastCalledWith({ state: "waiting", worker });
+      expect(worker.postMessage).not.toHaveBeenCalled();
+      registration.waiting = null;
+      events.dispatchEvent(new Event("controllerchange"));
+      expect(updates).toHaveBeenLastCalledWith({ state: "active", revision: undefined });
+      stop();
+      events.dispatchEvent(new Event("controllerchange"));
+      expect(updates).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
   it("pre-caches a finite public build list without API, token or uploaded records", async () => {
     const { handlers, cache } = harness();

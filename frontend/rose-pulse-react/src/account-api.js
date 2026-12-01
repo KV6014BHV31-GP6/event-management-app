@@ -17,6 +17,7 @@ export const ACCOUNT_MESSAGES = {
   STALE_VERSION: 'Your profile changed. Read the current profile before saving again.',
   IMMUTABLE_CONFLICT: 'The original request has different values. Keep its reference and check the result.',
   TRANSACTION_CONFLICT: 'The server rolled back this request because of a conflict. Read the current state.',
+  READ_TIMEOUT: 'The account read timed out. Try reading it again.',
   NOT_FOUND: 'No committed receipt was found for the original request.',
   UNKNOWN: 'The result is unknown. Check the original request before sending anything again.',
   STORAGE: 'The recovery reference could not be confirmed in this browser. Nothing new was sent.',
@@ -81,6 +82,7 @@ export function createAccountClient({
   storage = globalThis.localStorage,
   authorize,
   actorId,
+  timeoutMs = 15000,
   lockManager = globalThis.navigator?.locks,
 } = {}) {
   const requests = new Set();
@@ -216,6 +218,8 @@ export function createAccountClient({
   async function request(path, { token, capability, body, method = 'GET' } = {}) {
     const controller = new AbortController();
     requests.add(controller);
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
     try {
       const response = await fetchImpl(ACCOUNT_PREFIX + path, {
         method, cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal: controller.signal,
@@ -238,9 +242,10 @@ export function createAccountClient({
       }
       return value;
     } catch (error) {
+      if (timedOut) throw new AccountError(method === 'GET' ? 'READ_TIMEOUT' : 'UNKNOWN');
       if (error instanceof AccountError) throw error;
       throw new AccountError('UNKNOWN');
-    } finally { requests.delete(controller); }
+    } finally { clearTimeout(timer); requests.delete(controller); }
   }
   async function protectedAction(action) {
     if (!actorId || !authorize) throw new AccountError('AUTH_REQUIRED', 401);

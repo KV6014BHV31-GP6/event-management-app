@@ -565,3 +565,14 @@ it('accepts actual Backend UTC microseconds and a later credential generation', 
   await client.resetPassword(recoveryCode(CHALLENGE, secret()), password());
   expect(client.pendingRecovery()).toBeNull();
 });
+
+it('aborts a stalled profile read and keeps a timed-out profile write available for reconciliation', async () => {
+  const fetchImpl = vi.fn((url, options) => new Promise((resolve, reject) => {
+    options.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+  }));
+  const client = createAccountClient({actorId:ACTOR, authorize: fn => fn('synthetic', {id:ACTOR}), fetchImpl, timeoutMs:10});
+  await expect(client.getProfile()).rejects.toMatchObject({code:'READ_TIMEOUT'});
+  await expect(client.saveProfile({display_name:'Demo', preferred_language:'en'}, 0)).rejects.toMatchObject({code:'UNKNOWN'});
+  expect(client.pendingProfile()).toMatchObject({unknown:true});
+  expect(fetchImpl).toHaveBeenCalledTimes(2);
+});

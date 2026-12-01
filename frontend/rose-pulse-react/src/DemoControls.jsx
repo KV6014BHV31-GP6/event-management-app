@@ -22,10 +22,37 @@ export function useDemoTool(name, action, enabled = true) {
   }, [enabled, name, register]);
 }
 
-export function DemoImage(props) {
+export function DemoImage({ fallback, ...props }) {
+  return <RetryableImage key={props.src} {...props} fallback={fallback} />;
+}
+
+function RetryableImage({ fallback, announceLoading, onError, onLoad, ...props }) {
   const state = useSyncExternalStore(demoTransport.subscribe, demoTransport.getSnapshot);
-  if (PRESENTER_TOOLS && state.mode === 'offline' && props.src && !/^(blob:|data:|\/images\/)/.test(props.src)) return <span role="img" aria-label={props.alt} className="image-fallback">{tr('Image unavailable in simulated offline mode')}</span>;
-  return <img {...props} />;
+  const [outcome, setOutcome] = useState('pending');
+  const simulatedOffline = PRESENTER_TOOLS && state.mode === 'offline' &&
+    props.src && !/^(blob:|data:|\/images\/)/.test(props.src);
+  useEffect(() => {
+    if (outcome !== 'failed' || !fallback) return;
+    const retry = () => setOutcome('pending');
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [outcome, fallback]);
+  if (simulatedOffline && outcome !== 'loaded')
+    return <span role="img" aria-label={props.alt} className="image-fallback" data-load-state="failed">{tr('Image unavailable in simulated offline mode')}</span>;
+  if (outcome === 'failed' && fallback)
+    return <div className="event-image-retry" data-load-state="failed">
+      {fallback}
+      <button className="button button-quiet button-small" type="button" onClick={() => setOutcome('pending')}>
+        {tr('Retry image')}
+      </button>
+    </div>;
+  return <>
+    <img {...props} data-load-state={props.src ? outcome : undefined}
+      onLoad={event => { setOutcome('loaded'); onLoad?.(event); }}
+      onError={event => { setOutcome('failed'); onError?.(event); }} />
+    {props.src && announceLoading && outcome === 'pending' &&
+      <span className="status event-image-loading" role="status">{tr('Loading event image…')}</span>}
+  </>;
 }
 export function DemoControls({
   onOpenDrafts
@@ -47,6 +74,9 @@ export function DemoControls({
         </button>
         <button className="button button-quiet button-small" disabled={s.loseAck} onClick={() => demoTransport.loseNextAck()}>
           {tr(s.loseAck ? 'Next sync ACK will be lost' : 'Lose next sync acknowledgement')}
+        </button>
+        <button className="button button-quiet button-small" onClick={() => demoTransport.reset()}>
+          {tr('Reset demo controls')}
         </button>
         {onOpenDrafts && <button className="button button-quiet button-small" onClick={onOpenDrafts}>
           {tr('Reconcile')}

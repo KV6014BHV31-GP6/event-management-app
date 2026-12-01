@@ -45,18 +45,21 @@ export function localizeInvalid(event) {
   const field = event.target;
   if (!field?.validity || typeof field.setCustomValidity !== "function") return;
   const validity = field.validity;
-  const key = validity.valueMissing
-    ? "Complete this required field."
-    : validity.typeMismatch || validity.badInput
-      ? "Enter a valid value."
-      : validity.rangeUnderflow || validity.rangeOverflow
-        ? "Enter a value within the displayed limits."
-        : validity.stepMismatch
-          ? "Enter a whole number."
-          : validity.tooLong
-            ? "This value exceeds the displayed maximum length."
-            : "Check this field.";
-  field.setCustomValidity(tr(key));
+  const label = field.labels?.[0];
+  const caption = field.getAttribute("aria-label") || label?.querySelector("span")?.textContent ||
+    Array.from(label?.childNodes || []).filter(node => node.nodeType === 3).map(node => node.textContent.trim()).join(" ").trim() ||
+    field.closest("fieldset")?.querySelector("legend")?.textContent || field.name || tr("Field");
+  const help = (field.getAttribute("aria-describedby") || "").split(/\s+/)
+    .map(id => document.getElementById(id)?.textContent?.trim()).filter(Boolean).join(" ");
+  let instruction;
+  if (validity.valueMissing) instruction = tr("Complete this required field.");
+  else if (validity.rangeUnderflow) instruction = tr("Enter {{limit}} or more.", {limit:field.min});
+  else if (validity.rangeOverflow) instruction = tr("Enter {{limit}} or less.", {limit:field.max});
+  else if (validity.stepMismatch) instruction = tr("Use increments of {{step}}.", {step:field.step});
+  else if (validity.tooLong) instruction = tr("Use up to {{number}} characters.", {number:field.maxLength});
+  else if (validity.patternMismatch) instruction = help || field.title || tr("Check the required format and enter the value again.");
+  else instruction = tr("Enter a valid value.");
+  field.setCustomValidity(caption + " · " + instruction);
 }
 export function clearInvalid(event) {
   event.target?.setCustomValidity?.("");

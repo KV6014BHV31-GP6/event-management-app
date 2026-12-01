@@ -1,19 +1,30 @@
-// Explicit release metadata from EVENT_SOURCE_MANIFEST.json; never infer from titles.
-export const COMMUNITY_EVENT_IDS = new Set([
-  'nu26_9e2df27817a19d6a', 'nu26_f8eddfff6a6f9f0c',
-  'nu26_a3be1706dde219c3', 'nu26_5f4182417579f5e0',
-  'nu26_d45df20b703e6a31', 'nu26_2e5bc6a07cdb4f66',
-]);
+import { locale } from './i18n/index.js';
+import { fixtureContent } from './event-fixture-content.js';
+
+// Historical fixture IDs are explicit. New managed records carry workflow metadata.
+export const COMMUNITY_EVENT_IDS = new Set(Object.keys(fixtureContent));
 export const EXERCISE_EVENT_IDS = new Set(['-AmZswKlKz_Z5Qrzir9US', 'G-jh8E9o09Kb6IeT_rBK8']);
-export const eventGroup = event => COMMUNITY_EVENT_IDS.has(event.public_id) ? 'community'
-  : EXERCISE_EVENT_IDS.has(event.public_id) ? 'demo' : 'other';
+export const eventGroup = event => EXERCISE_EVENT_IDS.has(event.public_id) ? 'demo'
+  : COMMUNITY_EVENT_IDS.has(event.public_id) || event.workflow ? 'community' : 'other';
 const priority = {community: 0, other: 1, demo: 2};
-export function discoveryView(records, group = 'all') {
-  return records.filter(event => group === 'all' || eventGroup(event) === group)
-    .sort((a, b) => priority[eventGroup(a)] - priority[eventGroup(b)]);
+const startDate = event => {
+  const value = Date.parse(event.start_time);
+  return Number.isFinite(value) ? value : Infinity;
+};
+export function isPastEvent(event, now = Date.now()) {
+  const end = Date.parse(event.end_time);
+  return Number.isFinite(end) && end <= now;
 }
-export const publicDiscovery = records =>
-  discoveryView(records).filter(event => !EXERCISE_EVENT_IDS.has(event.public_id));
+export function discoveryView(records, group = 'all', now = Date.now()) {
+  return records.filter(event => {
+    const category = eventGroup(event);
+    if (group === 'demo') return category === 'demo';
+    if (group === 'past') return category !== 'demo' && isPastEvent(event, now);
+    return category !== 'demo' && !isPastEvent(event, now) && (group === 'all' || category === group);
+  }).sort((a, b) => (startDate(a) - startDate(b)) * (group === 'past' ? -1 : 1) ||
+    priority[eventGroup(a)] - priority[eventGroup(b)]);
+}
+export const publicDiscovery = records => records.filter(event => eventGroup(event) !== 'demo');
 
 const bootstrapVenue = {
   dev_synthetic_event_1: 'Community hall 1',
@@ -22,12 +33,24 @@ const bootstrapVenue = {
 };
 const fixtureNotice = " Synthetic demonstration event; no real appointment or medical service is offered. Images are AI-generated demonstration artwork.";
 export function eventPresentation(event) {
-  if (COMMUNITY_EVENT_IDS.has(event.public_id) && event.overview?.endsWith(fixtureNotice))
-    return { ...event, overview: event.overview.slice(0, -fixtureNotice.length) };
+  const fixture = Object.hasOwn(fixtureContent, event.public_id) && fixtureContent[event.public_id];
+  if (fixture) {
+    const copy = { ...event };
+    const language = locale() === 'ms-MY' ? 'ms' : 'en';
+    const overviewWithNotice = event.overview?.endsWith(fixtureNotice);
+    const fields = Object.entries(fixture);
+    const matches = ([key, [english]]) => copy[key] ===
+      (key === 'overview' && overviewWithNotice ? english + fixtureNotice : english);
+    for (const [key, values] of fields)
+      if (matches([key, values])) copy[key] = values[language === 'ms' ? 1 : 0];
+    if (fields.every(([key, [english, malay]]) => copy[key] === (language === 'ms' ? malay : english)))
+      return { ...copy, contentLanguage: language };
+    return { ...copy, originalContent: true };
+  }
   const venue = Object.hasOwn(bootstrapVenue, event.public_id) && bootstrapVenue[event.public_id];
   if (venue && event.location === 'Demo ' + venue.toLowerCase())
     return { ...event, location: venue };
-  return event;
+  return { ...event, originalContent: true };
 }
 
 // Read every matching server page before grouping; a failed page fails the whole read.
@@ -51,7 +74,11 @@ export async function readDiscovery(api, options) {
         snapshotRows.length !== snapshot.total_count) {
       throw new Error("Unable to read the complete event list. Please refresh and try again.");
     }
-    return {...first, total_count: snapshot.total_count, records: discoveryView(snapshotRows), complete: true};
+    return {...first, total_count: snapshot.total_count, records: orderRecords(snapshotRows), complete: true};
   }
-  return {...first, records: discoveryView(unique), complete: true};
+  return {...first, records: orderRecords(unique), complete: true};
+}
+
+function orderRecords(records) {
+  return records.sort((a, b) => priority[eventGroup(a)] - priority[eventGroup(b)]);
 }

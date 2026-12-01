@@ -120,13 +120,17 @@ export function createSession({ api, storage = null }) {
         throw error;
       }
     },
-    async restore() {
+    async restore({ matchesIdentity = () => true } = {}) {
       if (!token) return null;
+      const previous = user;
       const current = ++revision;
       user = null;
       try {
         const profile = await api.getMe(token);
         if (current !== revision) return null;
+        if ((previous && (profile.id !== previous.id || profile.role !== previous.role)) || !matchesIdentity(profile)) {
+          throw new ApiError('unauthorized', 'Your account changed. Verify your login again.', 401);
+        }
         user = profile;
         return user;
       } catch (error) {

@@ -3148,3 +3148,40 @@ summary:focus-visible { outline: 3px solid #bd8d3c; outline-offset: 4px; }
 @media print {
   .approved-flyer .flyer-print-url { display: block; }
 }
+
+
+/* Keep the whole published photograph visible in the detail banner. */
+.detail-photo { height: clamp(180px, 32vw, 360px); background: #e8f0ea; }
+.detail-photo > img { object-fit: contain; object-position: center; }
+.event-image-retry { position: relative; width: 100%; height: 100%; }
+.event-image-retry > .event-placeholder { height: 100%; }
+.event-image-retry > button { position: absolute; bottom: .5rem; right: .5rem; }
+.readback-time { font-size: .875rem; color: var(--muted); }
+.readback-time button { font-size: inherit; }
+.journey-section .journey-form { padding: 0; background: transparent; border: 0; }
+.detail-action > .button:first-of-type { margin-top: .75rem; }
+.toolbar-account .profile-link { min-width: 0; overflow-wrap: anywhere; }
+
+@media (min-width: 701px) and (max-width: 950px) {
+  :root { --sidebar: 155px; }
+  .sidebar .nav-item { justify-content: flex-start; gap: 6px; padding: 8px 4px; font-size: 13px; line-height: 1.35; }
+  .sidebar .nav-item > span { display: block; }
+  .sidebar .nav-item svg { flex-shrink: 0; }
+  .sidebar-bottom .nav-item { font-size: 13px; }
+}
+@media (max-width: 700px) {
+  .profile-link > span:last-child { display: block; line-height: 1.35; font-size: 12px; }
+  .record-main { min-width: 0; flex: 1 1 155px; overflow-wrap: anywhere; }
+  .record-main p, .record-main .eyebrow, .registration-row > .status { font-size: 13px; line-height: 1.5; }
+  .registration-row { flex-wrap: wrap; }
+  .record-actions { flex-wrap: wrap; }
+  .application-summary dt, .application-summary dd { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+}
+
+.application-success textarea[readonly] { display: block; box-sizing: border-box; width: 100%; max-width: 100%; resize: vertical; }
+
+.detail-photo > .event-image-loading { top: .75rem; left: .75rem; bottom: auto; }
+
+.card-image-target { position: absolute; inset: 0; z-index: 1; }
+.card-image-target:focus-visible { outline-offset: -4px; }
+.event-image-retry > button { z-index: 2; }

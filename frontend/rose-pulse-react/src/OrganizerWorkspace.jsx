@@ -1,6 +1,17 @@
 import React, { useEffect, useState } from "react";
 import { tr, locale } from "./i18n/index.js";
 import { validatedQuota } from "../../live/api.mjs";
+import { formatEventTime } from "./shell-event-time.js";
+
+const selectedEventKey = "rose.organizer.selected-event";
+function rememberedEvent() {
+  try {
+    return sessionStorage.getItem(selectedEventKey);
+  } catch {
+    return null;
+  }
+}
+
 function Gate({ auth, navigate, children }) {
   return auth.user?.role === "organizer" ? (
     children
@@ -13,16 +24,18 @@ function Gate({ auth, navigate, children }) {
     </div>
   );
 }
-export function OrganizerEvents({ runtime, auth, navigate }) {
+export function OrganizerEvents({ runtime, auth, navigate, home = false, selectedEvent }) {
   return (
     <>
       <div className="page-heading">
         <div>
           <p className="eyebrow">{tr("ORGANIZER WORKSPACE")}</p>
-          <h1>{tr("Your events")}</h1>
+          <h1>{tr(home ? "Organizer home" : "Your events")}</h1>
           <p className="muted">
             {tr(
-              "Only events owned by your current organizer account are returned by the server.",
+              home
+                ? "Review pending applications and manage your events."
+                : "Only events owned by your current organizer account are returned by the server.",
             )}
           </p>
         </div>
@@ -31,12 +44,12 @@ export function OrganizerEvents({ runtime, auth, navigate }) {
         </button>
       </div>
       <Gate auth={auth} navigate={navigate}>
-        <OwnedEventList runtime={runtime} navigate={navigate} />
+        <OwnedEventList runtime={runtime} navigate={navigate} home={home} selectedEvent={selectedEvent} />
       </Gate>
     </>
   );
 }
-function OwnedEventList({ runtime, navigate }) {
+function OwnedEventList({ runtime, navigate, home, selectedEvent }) {
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
   const [state, setState] = useState({
@@ -44,6 +57,24 @@ function OwnedEventList({ runtime, navigate }) {
     data: null,
     error: "",
   });
+  const [pending, setPending] = useState(null);
+  const [pendingError, setPendingError] = useState(false);
+  const selected = selectedEvent || rememberedEvent();
+  useEffect(() => {
+    if (!home) return;
+    let current = true;
+    setPending(null);
+    setPendingError(false);
+    runtime.withVerifiedAccount(
+      (token) => runtime.api.getOrganizerRegistrations(token, { status: "pending" }),
+      { roles: ["organizer"] },
+    ).then(rows => {
+      if (current) setPending(rows);
+    }).catch(() => {
+      if (current) setPendingError(true);
+    });
+    return () => { current = false; };
+  }, [runtime, home, reload]);
   useEffect(() => {
     let current = true;
     setState({
@@ -53,15 +84,16 @@ function OwnedEventList({ runtime, navigate }) {
     });
     runtime
       .withVerifiedAccount(
-        (token, actor) =>
-          runtime.api.getOrganizerEvents(
-            token,
-            {
-              page,
-              pageSize: 6,
-            },
-            actor,
-          ),
+        async (token, actor) => {
+          const data = await runtime.api.getOrganizerEvents(token, { page, pageSize: 6 }, actor);
+          if (!home || page !== 1 || !selected || data.data.some(event => event.public_id === selected))
+            return data;
+          // The selected event may sit on a later page. Only pin an owned result.
+          const event = await runtime.api.getEvent(selected).catch(() => null);
+          return event?.public_id === selected && event.organizer_id === actor.id
+            ? { ...data, data: [event, ...data.data] }
+            : data;
+        },
         {
           roles: ["organizer"],
         },
@@ -85,7 +117,21 @@ function OwnedEventList({ runtime, navigate }) {
     return () => {
       current = false;
     };
-  }, [runtime, page, reload]);
+  }, [runtime, page, reload, home, selected]);
+  const pendingByEvent = new Map();
+  for (const row of pending || []) pendingByEvent.set(row.event_id, (pendingByEvent.get(row.event_id) || 0) + 1);
+  const events = state.data?.data || [];
+  const ordered = home ? [...events].sort((a, b) =>
+    Number(b.public_id === selected) - Number(a.public_id === selected) ||
+    (pendingByEvent.get(b.id) || 0) - (pendingByEvent.get(a.id) || 0)) : events;
+  const openEvent = (view, event) => {
+    try {
+      sessionStorage.setItem(selectedEventKey, event.public_id);
+    } catch {
+      // Navigation works with browser storage disabled.
+    }
+    navigate(view, { event: event.public_id });
+  };
   return (
     <section>
       {state.loading && (
@@ -104,8 +150,17 @@ function OwnedEventList({ runtime, navigate }) {
           </button>
         </div>
       )}
+      {home && <div className="notice">
+        <h2>{tr("Pending applications")}</h2>
+        {pendingError ? <p role="status">{tr("Pending applications could not be read.")}{" "}
+          <button className="text-button" type="button" onClick={() => setReload(value => value + 1)}>
+            {tr("Try reading again")}
+          </button>
+        </p> : pending ? <p>{tr("Applications awaiting review: {{count}}", { count: pending.length })}</p>
+          : <p role="status">{tr("Loading pending applications…")}</p>}
+      </div>}
       <div className="registration-list">
-        {state.data?.data.map((event) => {
+        {ordered.map((event) => {
           const quota = validatedQuota(event.quota);
           return (
             <article className="registration-row" key={event.public_id}>
@@ -113,11 +168,12 @@ function OwnedEventList({ runtime, navigate }) {
                 <h2>{event.title}</h2>
                 <p className="small muted">
                   {event.location} ·{" "}
-                  {new Intl.DateTimeFormat(locale(), {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  }).format(new Date(event.start_time))}
+                  {formatEventTime(event)}
                 </p>
+                {home && event.public_id === selected && <p className="small">{tr("Selected event")}</p>}
+                {home && pending && <p className="small">{tr("Applications awaiting review: {{count}}", {
+                  count: pendingByEvent.get(event.id) || 0,
+                })}</p>}
                 <p className="small muted">
                   {tr("Status")}:{" "}
                   {tr(
@@ -138,24 +194,18 @@ function OwnedEventList({ runtime, navigate }) {
                 )}
               </div>
               <div className="record-actions">
-                <button className="button button-small" onClick={()=>navigate("operations",{event:event.public_id})}>{tr("Review event applications")}</button>
+                <button className="button button-small" onClick={() => openEvent(event.workflow ? "operations" : "manage", event)}>
+                  {tr("Review event applications")}
+                </button>
                 <button
                   className="button button-quiet button-small"
-                  onClick={() =>
-                    navigate("event", {
-                      event: event.public_id,
-                    })
-                  }
+                  onClick={() => openEvent("event", event)}
                 >
                   {tr("View event")}
                 </button>
                 <button
                   className="button button-small"
-                  onClick={() =>
-                    navigate("edit", {
-                      event: event.public_id,
-                    })
-                  }
+                  onClick={() => openEvent("edit", event)}
                 >
                   {tr("Edit event")}
                 </button>

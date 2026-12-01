@@ -78,10 +78,12 @@ async function runtimeFor(role = USER, methods = {}) {
 describe("React adapter preserves the reviewed write boundary", () => {
   it("preserves exact username Unicode and rejects whitespace-only and bcrypt byte overflow", () => {
     expect(
-      signupPayload({ username: " ABC ", password: "123456" }).username,
+      signupPayload({ username: " ABC ", password: "123456789012" }).username,
     ).toBe(" ABC ");
+    expect(() => signupPayload({ username: "member", password: "123456" })).toThrow("12–72");
+    expect(signupPayload({ username: "member", password: "界".repeat(4) }).password).toBe("界".repeat(4));
     expect(() =>
-      signupPayload({ username: "   ", password: "123456" }),
+      signupPayload({ username: "   ", password: "123456789012" }),
     ).toThrow("3–20");
     expect(() =>
       signupPayload({ username: "測試用戶", password: "密".repeat(25) }),
@@ -100,14 +102,14 @@ describe("React adapter preserves the reviewed write boundary", () => {
     const controller = createSignupController({ api });
     const first = controller.submit({
       username: "synthetic",
-      password: "123456",
+      password: "123456789012",
     });
-    await controller.submit({ username: "synthetic", password: "123456" });
+    await controller.submit({ username: "synthetic", password: "123456789012" });
     expect(api.createUser).toHaveBeenCalledTimes(1);
     reject(new ApiError("network", "Lost response"));
     await first;
     expect(controller.state.status).toBe("uncertain");
-    await controller.submit({ username: "synthetic", password: "123456" });
+    await controller.submit({ username: "synthetic", password: "123456789012" });
     expect(api.createUser).toHaveBeenCalledTimes(1);
   });
   it("allows correcting a known duplicate rejection without an automatic retry", async () => {
@@ -120,10 +122,10 @@ describe("React adapter preserves the reviewed write boundary", () => {
         .mockResolvedValue({ id: ID, username: "changed", role: "user" }),
     };
     const controller = createSignupController({ api });
-    await controller.submit({ username: "synthetic", password: "123456" });
+    await controller.submit({ username: "synthetic", password: "123456789012" });
     expect(controller.state.status).toBe("error");
     expect(api.createUser).toHaveBeenCalledTimes(1);
-    await controller.submit({ username: "changed", password: "123456" });
+    await controller.submit({ username: "changed", password: "123456789012" });
     expect(controller.state.status).toBe("success");
   });
   it("uses strict API signup validation, including rejection of a privileged success response", async () => {
@@ -141,12 +143,12 @@ describe("React adapter preserves the reviewed write boundary", () => {
     );
     const api = createApi({ fetchImpl });
     const controller = createSignupController({ api });
-    await controller.submit({ username: "synthetic", password: "123456" });
+    await controller.submit({ username: "synthetic", password: "123456789012" });
     expect(controller.state.status).toBe("uncertain");
     const options = fetchImpl.mock.calls[0][1];
     expect(JSON.parse(options.body)).toEqual({
       username: "synthetic",
-      password: "123456",
+      password: "123456789012",
     });
     expect(options.headers.Authorization).toBeUndefined();
   });
@@ -239,7 +241,7 @@ describe("React adapter preserves the reviewed write boundary", () => {
     expect(runtime.beginAnotherSignup()).toBe(false);
     await signup.controller.submit({
       username: "synthetic",
-      password: "123456",
+      password: "123456789012",
     });
     expect(runtime.beginAnotherSignup()).toBe(true);
     expect(runtime.store("signup")).not.toBe(signup);
@@ -248,7 +250,7 @@ describe("React adapter preserves the reviewed write boundary", () => {
     );
     await runtime
       .store("signup")
-      .controller.submit({ username: "synthetic", password: "123456" });
+      .controller.submit({ username: "synthetic", password: "123456789012" });
     expect(runtime.beginAnotherSignup()).toBe(false);
     const edit = runtime.store("edit", { event: EVENT });
     expect(runtime.beginAnotherEdit(EVENT.public_id)).toBe(false);
@@ -678,4 +680,99 @@ it('RIR-control readonly Session epoch guard rejects old401 without clearing B',
     await session.signIn(rirCredentials(f.b));const revision=session.revision;old.reject(new ApiError('unauthorized','Controlled old Session refusal.',401));
     expect((await pending).resolved).toBe(false);expect({actor:session.user?.id===f.b.id,revision:session.revision===revision,token:session.hasToken,noOperation:operations===0}).toEqual({actor:true,revision:true,token:true,noOperation:true});
   }finally{await f.close();}
+});
+
+it("coalesces network recovery and gates private data immediately during a forced restore", async () => {
+  const tab = storage();
+  tab.setItem("rose.live.access-token", "synthetic");
+  let finish;
+  const api = { getMe: vi.fn().mockRejectedValueOnce(new ApiError("network", "Offline"))
+    .mockResolvedValueOnce(USER).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })) };
+  const runtime = createRuntime({ api, storage: tab });
+  await runtime.restore();
+  expect(runtime.getSnapshot()).toMatchObject({ retryRestore: true, identityBlocked: true, user: null });
+  await Promise.all([runtime.restore(), runtime.restore()]);
+  expect(runtime.getSnapshot()).toMatchObject({ retryRestore: false, identityBlocked: false, user: USER });
+  expect(api.getMe).toHaveBeenCalledTimes(2);
+  const pending = runtime.restore({ force: true });
+  expect(runtime.getSnapshot()).toMatchObject({ checking: true, user: null, profile: null });
+  await expect(runtime.withVerifiedAccount(vi.fn())).rejects.toMatchObject({status: 401});
+  finish(USER);
+  await pending;
+  expect(runtime.getSnapshot().user).toEqual(USER);
+});
+
+it("recovers allowlisted fields only for the same verified owner and event", async () => {
+  const {runtime, api} = await runtimeFor();
+  const key = "legacy:synthetic-a", revision = runtime.getSnapshot().revision;
+  runtime.saveFormDraft(key, { fields: { first_name: "Demo", password: "excluded", otp: "excluded" }, files: [{}] }, revision);
+  expect(runtime.readFormDraft("legacy:synthetic-b")).toBeNull();
+  api.getMe.mockRejectedValueOnce(new ApiError("unauthorized", "Expired", 401));
+  await runtime.restore({force: true});
+  expect(runtime.readFormDraft(key)).toBeNull();
+  await runtime.signIn({});
+  expect(runtime.readFormDraft(key)).toEqual({fields: {first_name:"Demo"}, files:[], needsReselect:true});
+  runtime.clearFormDraft(key, revision);
+  expect(runtime.readFormDraft(key)).not.toBeNull();
+  api.getMe.mockResolvedValueOnce({ ...USER, id:"other-synthetic" });
+  await runtime.signIn({});
+  expect(runtime.readFormDraft(key)).toBeNull();
+  await runtime.signIn({});
+  expect(runtime.readFormDraft(key)).toBeNull();
+});
+
+it("ignores stale account preferences and restores the guest language on logout", async () => {
+  const {runtime} = await runtimeFor();
+  localStorage.setItem("rose.pulse.language", "en");
+  const revision = runtime.getSnapshot().revision;
+  const profile = { display_name: "Demo Member", preferred_language: "ms", version: 2 };
+  await runtime.applyAccountProfile(profile, revision);
+  expect(runtime.getSnapshot().profile).toEqual(profile);
+  expect(document.documentElement.lang).toBe("ms");
+  expect(localStorage.getItem("rose.pulse.language")).toBe("en");
+  runtime.logout();
+  await runtime.applyAccountProfile(profile, revision);
+  await vi.waitFor(() => expect(document.documentElement.lang).toBe("en"));
+  expect(runtime.getSnapshot().profile).toBeNull();
+});
+
+it("a delayed account read or old save does not overwrite a newer manual language choice", async () => {
+  const {runtime} = await runtimeFor();
+  const {revision, languageChoice} = runtime.getSnapshot();
+  const profile = {display_name:"Demo member", preferred_language:"en", version:1};
+  await runtime.chooseAccountLanguage("ms");
+  await runtime.applyAccountProfile(profile, revision);
+  expect(document.documentElement.lang).toBe("ms");
+  await runtime.applyAccountProfile({...profile, version:2}, revision, languageChoice);
+  expect(document.documentElement.lang).toBe("ms");
+  await runtime.applyAccountProfile({...profile, version:3}, revision, runtime.getSnapshot().languageChoice);
+  expect(document.documentElement.lang).toBe("en");
+  await runtime.applyAccountProfile({...profile, display_name:"Old", version:2}, revision);
+  expect(runtime.getSnapshot().profile.display_name).toBe("Demo member");
+  runtime.logout();
+});
+
+it.each([
+  ["changed id", {...USER, id:"other-synthetic"}, false],
+  ["changed role", {...USER, role:"organizer"}, false],
+  ["changed id after a network failure", {...USER, id:"other-synthetic"}, true],
+  ["changed role after a network failure", {...USER, role:"organizer"}, true],
+])("rejects a different identity on the same bearer: %s", async (_label, changed, offlineFirst) => {
+  const {runtime, api} = await runtimeFor();
+  const states = [];
+  const unsubscribe = runtime.subscribe(() => states.push(runtime.getSnapshot()));
+  runtime.saveFormDraft("legacy:event", {fields:{first_name:"Demo"}});
+  if (offlineFirst) {
+    api.getMe.mockRejectedValueOnce(new ApiError("network", "Offline"));
+    await runtime.restore({force:true});
+    expect(runtime.getSnapshot().retryRestore).toBe(true);
+  }
+  api.getMe.mockResolvedValueOnce(changed);
+  await runtime.restore({force:!offlineFirst});
+  expect(runtime.getSnapshot()).toMatchObject({user:null, hasToken:false, identityBlocked:true, retryRestore:false});
+  expect(states.every(snapshot => snapshot.user === null)).toBe(true);
+  expect(runtime.readFormDraft("legacy:event")).toBeNull();
+  await runtime.signIn({});
+  expect(runtime.readFormDraft("legacy:event").fields.first_name).toBe("Demo");
+  unsubscribe();
 });

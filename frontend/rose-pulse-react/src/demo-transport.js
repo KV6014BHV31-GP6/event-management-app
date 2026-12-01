@@ -1,7 +1,10 @@
 export const DEMO_PROFILE = import.meta.env.VITE_DEMO_PROFILE === 'synthetic';
-// CI and the local presenter keep their existing profile. Public staging retains
-// the same draft data and server contract, but cannot arm transport simulations.
-export const PRESENTER_TOOLS = DEMO_PROFILE && import.meta.env.VITE_DEMO_PRESENTER !== 'off';
+export function isLoopbackHost(hostname) {
+  return ['localhost', '[::1]'].includes(hostname) || /^127(?:\.\d{1,3}){3}$/.test(hostname);
+}
+
+export const PRESENTER_TOOLS = DEMO_PROFILE && import.meta.env.VITE_DEMO_PRESENTER !== 'off' &&
+  isLoopbackHost(globalThis.location?.hostname);
 
 export function createDemoTransport({
   enabled = PRESENTER_TOOLS,
@@ -50,6 +53,13 @@ export function createDemoTransport({
     },
     restore() {
       mode = 'connected';
+      publish();
+    },
+    reset() {
+      mode = 'connected';
+      loseAck = false;
+      requests = 0;
+      blocked = 0;
       publish();
     },
     loseNextAck() {
