@@ -35,9 +35,47 @@ export function FilePicker(props) {
     {...props} actorId={actorId} storageKey={storageKey} />;
 }
 
-function pendingOperation(storageKey) {
-  return storageKey ? localStorage.getItem(storageKey) : null;
+function readUploadJournal(raw) {
+  if (!raw) return null;
+  try {
+    const record = JSON.parse(raw);
+    if (typeof record?.id === "string") {
+      const proof = record.fingerprint;
+      const valid = record.version === 1 && typeof proof?.name === "string" &&
+        typeof proof.mime_type === "string" && Number.isSafeInteger(proof.size) &&
+        proof.size > 0 && /^[0-9a-f]{64}$/.test(proof.sha256);
+      return { id: record.id, ...(valid && { fingerprint: proof }) };
+    }
+  } catch { /* Older journals contain the operation UUID only. */ }
+  return { id: raw };
 }
+
+function pendingOperation(storageKey) {
+  return storageKey ? readUploadJournal(localStorage.getItem(storageKey)) : null;
+}
+
+async function fileFingerprint(file) {
+  try {
+    const bytes = typeof file.arrayBuffer === "function" ? await file.arrayBuffer() :
+      await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.onabort = () => reject(new Error("File read cancelled."));
+        reader.readAsArrayBuffer(file);
+      });
+    const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
+    return {
+      name: file.name, mime_type: file.type, size: file.size,
+      sha256: Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join(""),
+    };
+  } catch {
+    throw new Error("The original file could not be prepared for safe recovery. Select the file again.");
+  }
+}
+
+const sameFileFingerprint = (left, right) => ["name", "mime_type", "size", "sha256"]
+  .every(key => left?.[key] === right?.[key]);
 
 function FilePickerSession({
   runtime,
@@ -65,10 +103,13 @@ function FilePickerSession({
   const [selectionErrors, setSelectionErrors] = useState([]);
   const [progress, setProgress] = useState(null);
   const [checking, setChecking] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const [checkingFile, setCheckingFile] = useState(false);
+  const [missingReceipt, setMissingReceipt] = useState(false);
+  const [retryFile, setRetryFile] = useState(null);
   const [uncertain, setUncertain] = useState(() => {
     try {
-      const id = pendingOperation(storageKey);
-      return id ? { id } : null;
+      return pendingOperation(storageKey);
     } catch {
       return null;
     }
@@ -87,6 +128,7 @@ function FilePickerSession({
   const canChoose = !disabled && !locked && entries.length < 3;
   const useCamera = navigator.maxTouchPoints > 0 && "capture" in HTMLInputElement.prototype;
   const pendingEntries = entries.filter((entry) => !entry.reference);
+  const originalFile = entries.find(entry => entry.key === uncertain?.entryKey)?.file || retryFile;
   const pending = pendingEntries.length > 0;
   const demoSubmitEnabled = PRESENTER_TOOLS && Boolean(ref) && allowDemoSample &&
     purpose === "supporting_document" &&
@@ -110,7 +152,10 @@ function FilePickerSession({
   useEffect(() => {
     const recoverOtherTabUpload = (event) => {
       if (storageKey && event.key === storageKey && event.newValue && !busy.current) {
-        setUncertain((current) => current?.id === event.newValue ? current : { id: event.newValue });
+        const journal = readUploadJournal(event.newValue);
+        setUncertain((current) => current?.id === journal.id ? current : journal);
+        setMissingReceipt(false);
+        setRetryFile(null);
       }
     };
     window.addEventListener("storage", recoverOtherTabUpload);
@@ -193,20 +238,37 @@ function FilePickerSession({
     }
   };
   const forgetOperation = (id) => {
-    if (storageKey && pendingOperation(storageKey) === id) localStorage.removeItem(storageKey);
+    if (storageKey && pendingOperation(storageKey)?.id === id) localStorage.removeItem(storageKey);
   };
   const update = (key, changes) => {
     setEntries((current) => current.map((item) => item.key === key ? { ...item, ...changes } : item));
   };
 
+  const acceptRecoveredFile = (reference, operation) => {
+    forgetOperation(operation.id);
+    if (operation.entryKey) {
+      update(operation.entryKey, { reference, status: "uploaded", error: "" });
+    } else {
+      setEntries((current) => current.some((entry) => entry.reference?.id === reference.id)
+        ? current
+        : [...current, { key: reference.id, reference, status: "uploaded" }]);
+    }
+    setUncertain(null);
+    setMissingReceipt(false);
+    setRetryFile(null);
+    setNotice("Upload confirmed. The server returned the original file.");
+  };
+
   const checkReceipt = async () => {
     if (!uncertain || busy.current || disabled) return;
     const isCurrent = currentIdentity();
-    const { id, entryKey } = uncertain;
+    const operation = uncertain;
+    const { id } = operation;
     const controller = new AbortController();
     receiptRequest.current = controller;
     busy.current = true;
     setChecking(true);
+    setMissingReceipt(false);
     setMessage("");
     try {
       const reference = await runtime.withVerifiedAccount((token, actor) => {
@@ -215,18 +277,10 @@ function FilePickerSession({
         return runtime.api.getUploadReceipt(id, purpose, token, { signal: controller.signal });
       }, { roles: uploadRoles[purpose] });
       if (!isCurrent()) return;
-      forgetOperation(id);
-      if (entryKey) {
-        update(entryKey, { reference, status: "uploaded" });
-      } else {
-        setEntries((current) => current.some((entry) => entry.reference?.id === reference.id)
-          ? current
-          : [...current, { key: reference.id, reference, status: "uploaded" }]);
-      }
-      setUncertain(null);
-      setNotice("Upload confirmed. The server returned the original file.");
+      acceptRecoveredFile(reference, operation);
     } catch (error) {
       if (isCurrent()) {
+        setMissingReceipt(error.status === 404);
         setMessage(error.status === 404 ? receiptMissing
           : "The upload result could not be checked. Wait and check again.");
       }
@@ -234,6 +288,63 @@ function FilePickerSession({
       receiptRequest.current = null;
       busy.current = false;
       if (active.current) setChecking(false);
+    }
+  };
+
+  const chooseOriginalFile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !uncertain?.fingerprint || !missingReceipt || busy.current || disabled) return;
+    const isCurrent = currentIdentity();
+    busy.current = true;
+    setCheckingFile(true);
+    setRetryFile(null);
+    setMessage("");
+    setNotice("");
+    try {
+      const fingerprint = await fileFingerprint(file);
+      if (!isCurrent()) return;
+      if (!sameFileFingerprint(uncertain.fingerprint, fingerprint)) {
+        setMessage("This is not the original file. Choose the same filename, type, size and content.");
+        return;
+      }
+      setRetryFile(file);
+      setNotice("The selected file matches the original upload. Retry when you are ready.");
+    } catch (error) {
+      if (isCurrent()) setMessage(error.message);
+    } finally {
+      busy.current = false;
+      if (active.current) setCheckingFile(false);
+    }
+  };
+
+  const retryOriginalUpload = async () => {
+    if (!uncertain || !missingReceipt || !originalFile || busy.current || disabled) return;
+    const isCurrent = currentIdentity();
+    const operation = uncertain;
+    const file = originalFile;
+    busy.current = true;
+    setRetrying(true);
+    setMissingReceipt(false);
+    setMessage("");
+    setNotice("");
+    try {
+      if (operation.fingerprint && !sameFileFingerprint(operation.fingerprint, await fileFingerprint(file)))
+        throw new Error("This is not the original file. Choose the same filename, type, size and content.");
+      const reference = await runtime.withVerifiedAccount((token, actor) => {
+        if (!isCurrent()) throw new Error("The selected account or record changed.");
+        verifyActor(actor);
+        if (storageKey && pendingOperation(storageKey)?.id !== operation.id)
+          throw new Error("The saved upload reference changed. Reload this form before continuing.");
+        return runtime.api.uploadFile(file, purpose, token, { operationId: operation.id });
+      }, { roles: uploadRoles[purpose] });
+      if (!isCurrent()) return;
+      acceptRecoveredFile(reference, operation);
+    } catch {
+      if (isCurrent()) setMessage("The retry did not confirm the upload. Check the original result again.");
+    } finally {
+      busy.current = false;
+      if (active.current) setRetrying(false);
     }
   };
 
@@ -253,7 +364,10 @@ function FilePickerSession({
         update(entry.key, { status: "uploading", error: "" });
         const operationId = crypto.randomUUID();
         let sent = false;
+        let fingerprint;
         try {
+          fingerprint = await fileFingerprint(entry.file);
+          if (!isCurrent()) return null;
           const reference = await runtime.withVerifiedAccount((token, actor) => {
             const send = () => {
               if (!isCurrent()) throw new Error("The selected account or record changed.");
@@ -262,12 +376,14 @@ function FilePickerSession({
                 let previousId;
                 try {
                   previousId = pendingOperation(storageKey);
-                  if (!previousId) localStorage.setItem(storageKey, operationId);
+                  if (!previousId) localStorage.setItem(storageKey, JSON.stringify({
+                    version: 1, id: operationId, fingerprint,
+                  }));
                 } catch {
                   throw new Error(storageUnavailable);
                 }
                 if (previousId) {
-                  setUncertain({ id: previousId });
+                  setUncertain(previousId);
                   throw new Error(receiptMissing);
                 }
               }
@@ -290,7 +406,7 @@ function FilePickerSession({
             try {
               forgetOperation(operationId);
             } catch {
-              setUncertain({ id: operationId, entryKey: entry.key });
+              setUncertain({ id: operationId, entryKey: entry.key, fingerprint });
             }
           }
           update(entry.key, {
@@ -300,7 +416,7 @@ function FilePickerSession({
               : error.message) : "",
           });
           if (!known) {
-            setUncertain({ id: operationId, entryKey: entry.key });
+            setUncertain({ id: operationId, entryKey: entry.key, fingerprint });
           }
           if (image || !known || error.kind !== "validation") break;
         }
@@ -317,9 +433,9 @@ function FilePickerSession({
     prepareSubmission() {
       if (!active.current || busy.current || locked || disabled || entries.length > 3) return null;
       try {
-        const id = pendingOperation(storageKey);
-        if (id) {
-          setUncertain({ id });
+        const operation = pendingOperation(storageKey);
+        if (operation) {
+          setUncertain(operation);
           return null;
         }
       } catch {
@@ -451,16 +567,32 @@ function FilePickerSession({
               setMessage("");
               setNotice(tr("Unuploaded files cleared ({{count}}). Uploaded files are still selected.", { count: pendingEntries.length }));
             }}>
-            {tr(image ? "Clear selection" : "Clear unuploaded files")}
+            {tr("Clear unuploaded files")}
           </button>
         </div>
       </div>
       {progress && <p role="status">{tr("Uploading file {{current}} of {{total}}. {{done}} completed.", progress)}</p>}
       {uncertain && <div className="notice">
         <p role="alert">{tr("The file upload result is unknown. Check the original upload before sending the file again.")}</p>
-        <button className="button button-quiet button-small" type="button" onClick={checkReceipt} disabled={disabled || checking}>
+        <button className="button button-quiet button-small" type="button" onClick={checkReceipt}
+          disabled={disabled || checking || retrying || checkingFile}>
           {tr(checking ? "Checking upload result…" : "Check upload result")}
         </button>
+        {missingReceipt && <div>
+          <p>{tr("No upload will be sent automatically. A retry uses the original upload reference.")}</p>
+          {!originalFile && uncertain.fingerprint && <label className="field">
+            <span>{tr("Choose the original file to retry this upload")}</span>
+            <input type="file" accept={image ? imageFileAccept : documentFileAccept}
+              disabled={disabled || checking || retrying || checkingFile} onChange={chooseOriginalFile} />
+          </label>}
+          {!originalFile && !uncertain.fingerprint && <p>{tr("This older upload record has no file fingerprint. Keep this reference and check again; do not upload a replacement.")}</p>}
+          <button className="button button-quiet button-small" type="button" onClick={retryOriginalUpload}
+            disabled={disabled || checking || retrying || checkingFile || !originalFile}>
+            {tr("Retry original upload (same reference)")}
+          </button>
+        </div>}
+        {checkingFile && <p role="status">{tr("Comparing the selected file with the original upload…")}</p>}
+        {retrying && <p role="status">{tr("Retrying the original upload…")}</p>}
       </div>}
       {entries.length > 3 && <p role="alert">{tr("Choose no more than three files.")}</p>}
       {message && <p className="notice notice-error" role="alert">{tr(message)}</p>}
