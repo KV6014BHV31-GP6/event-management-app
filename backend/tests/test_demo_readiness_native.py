@@ -16,6 +16,14 @@ from src.events.models import EventModel, EventStatusEnum
 from src.registrations.models import RegistrationModel, RegistrationStatusEnum
 from src.registrations.schemas import RegistrationCreate
 from src.registrations.service import RegistrationService
+from src.journey.waitlist import EventSetting, Preference, event_setting, preference
+
+
+async def allow_auto(sessions, event, registration, users):
+    participant = next(user for user in users if user.id == registration.created_by_user_id)
+    async with sessions() as db:
+        await event_setting(db, event.public_id, users[2], EventSetting(expected_version=0, allow_auto_confirm=True))
+        await preference(db, registration.id, participant, None, Preference(expected_version=0, auto_confirm=True))
 
 
 @pytest.fixture
@@ -67,6 +75,7 @@ async def test_native_last_slot_and_repeated_cancel_race(native):
         rows=(await db.scalars(select(RegistrationModel).where(RegistrationModel.event_id==event.id))).all()
         winner=next(r for r in rows if r.status==RegistrationStatusEnum.approved)
         waiting=next(r for r in rows if r.status==RegistrationStatusEnum.waiting)
+    await allow_auto(sessions, event, waiting, users)
     async def cancel():
         async with sessions() as db:
             try:
@@ -85,6 +94,7 @@ async def test_native_cancel_promotion_rollback(native,monkeypatch):
     sessions,users,event,regs=native
     for reg in regs:
         async with sessions() as db:await RegistrationService.approve_registration(db,reg.id,users[2].id)
+    await allow_auto(sessions, event, regs[1], users)
     async with sessions() as db:
         async def fail_commit():
             await db.flush()  # Both dirty statuses reach PG inside the uncommitted transaction.

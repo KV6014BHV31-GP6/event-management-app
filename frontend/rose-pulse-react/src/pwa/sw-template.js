@@ -85,11 +85,20 @@ self.addEventListener("fetch", (event) => {
     request.mode === "navigate" &&
     ["/", "/index.html"].includes(url.pathname)
   ) {
-    event.respondWith(
-      fetch(request).catch(async () =>
-        (await caches.open(CACHE)).match("/index.html"),
-      ),
-    );
+    event.respondWith((async () => {
+      const response = await fetch(request).catch(() => null);
+      if (response && ![500, 502, 503, 504].includes(response.status)) return response;
+      const shell = await caches.open(CACHE).then(cache => cache.match("/index.html")).catch(() => null);
+      if (!shell) return response || Response.error();
+      if (!response) return shell;
+      // Tag only the returned public shell. Keep the installed copy untouched.
+      const html = await shell.clone().text();
+      if (!html.includes("<html ")) return shell;
+      const headers = new Headers(shell.headers);
+      headers.delete("Content-Length");
+      headers.delete("Content-Encoding");
+      return new Response(html.replace("<html ", '<html data-shell-unavailable="true" '), { headers });
+    })());
     return;
   }
   if (!allowed.has(url.pathname) || url.search) return;

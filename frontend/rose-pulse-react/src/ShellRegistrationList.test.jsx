@@ -229,3 +229,14 @@ it("resolves the managed event for a complete owned detail opened without an eve
   expect(getEvents).toHaveBeenCalledTimes(1);
   expect(detailRead.mock.calls).toEqual([[id, "synthetic-token"]]);
 });
+
+it.each([false, true])('uses the server cancellation eligibility for an organizer record: %s', async canCancel => {
+  setup([{...record, status:'approved', can_cancel:canCancel}], {organizer:true});
+  const cancel=await screen.findByRole('button',{name:'Cancel'});
+  if (canCancel) expect(cancel).toBeEnabled(); else expect(cancel).toBeDisabled();
+});
+it('does not enable cancellation when eligibility cannot be verified', async () => {
+  setup([{...record,status:'approved'}], {organizer:true});
+  expect(await screen.findByRole('button',{name:'Cancel'})).toBeDisabled();
+  expect(await screen.findByText('Cancellation is unavailable. Check the booking details.')).toBeVisible();
+});

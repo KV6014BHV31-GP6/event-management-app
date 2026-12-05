@@ -323,7 +323,9 @@ export function createRuntime({
           if (hadIdentity) identityBlocked = true;
           if (error.status === 401) bearer = null;
           if ([401, 403].includes(error.status)) lockOfflineActor();
-          else if (hadIdentity && error.kind === "network" && error.status === 0)
+          else if (hadIdentity && ((error.kind === "network" && error.status === 0) ||
+            (globalThis.document?.documentElement.dataset.shellUnavailable === "true" &&
+              [500, 502, 503, 504].includes(error.status))))
             recoveryCandidate = eligibleCandidate(readLocalAccess());
           publish({ checking: false, retryRestore: hadIdentity && (["network", "timeout"].includes(error.kind) || error.status >= 500), message: error.message });
         })

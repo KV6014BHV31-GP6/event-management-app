@@ -1,0 +1,41 @@
+import React from 'react';
+import {render, screen, fireEvent, waitFor} from '@testing-library/react';
+import {afterEach, expect, it, vi} from 'vitest';
+import OrganizerWaitlistPolicy from './OrganizerWaitlistPolicy.jsx';
+import {waitlistRequest} from './waitlist-api.js';
+vi.mock('./waitlist-api.js', () => ({waitlistRequest: vi.fn()}));
+const runtime = {}, user = {id:'synthetic-organizer'};
+const policy = {version: 2, allow_auto_confirm:false, offer_minutes:60, editable:true};
+afterEach(() => vi.resetAllMocks());
+it('reads policy and saves the chosen setting with the observed version', async () => {
+  waitlistRequest.mockResolvedValueOnce(policy).mockResolvedValueOnce({...policy, version:3, allow_auto_confirm:true});
+  render(<OrganizerWaitlistPolicy runtime={runtime} user={user} eventId="event123"/>);
+  fireEvent.click(screen.getByText('Waitlist allocation policy'));
+  fireEvent.click(screen.getByRole('button',{name:'Read policy'}));
+  await screen.findByText('Offer hold (minutes): 60');
+  fireEvent.change(screen.getByLabelText('Choose policy'), {target:{value:'auto'}});
+  fireEvent.click(screen.getByRole('button',{name:'Save policy'}));
+  await screen.findByText('Policy saved and read from the server.');
+  expect(waitlistRequest).toHaveBeenLastCalledWith(runtime,user,'/events/event123',{allow_auto_confirm:true,expected_version:2});
+  expect(screen.getByRole('button',{name:'Save policy'})).toBeDisabled();
+});
+it('requires a fresh read after an uncertain or stale write', async () => {
+  waitlistRequest.mockResolvedValueOnce(policy).mockRejectedValueOnce(new Error('timeout'));
+  render(<OrganizerWaitlistPolicy runtime={runtime} user={user} eventId="event123"/>);
+  fireEvent.click(screen.getByText('Waitlist allocation policy'));
+  fireEvent.click(screen.getByRole('button',{name:'Read policy'}));
+  await screen.findByLabelText('Choose policy');
+  fireEvent.change(screen.getByLabelText('Choose policy'), {target:{value:'auto'}});
+  fireEvent.click(screen.getByRole('button',{name:'Save policy'}));
+  await screen.findByText('Policy could not be verified. Read it again before making changes.');
+  expect(screen.queryByRole('button',{name:'Save policy'})).toBeNull();
+  expect(waitlistRequest).toHaveBeenCalledTimes(2);
+});
+it('does not permit edits after the event closes', async () => {
+  waitlistRequest.mockResolvedValueOnce({...policy, editable:false});
+  render(<OrganizerWaitlistPolicy runtime={runtime} user={user} eventId="event123"/>);
+  fireEvent.click(screen.getByText('Waitlist allocation policy'));
+  fireEvent.click(screen.getByRole('button',{name:'Read policy'}));
+  await screen.findByText('This event policy can no longer be changed.');
+  expect(screen.getByLabelText('Choose policy')).toBeDisabled();
+});

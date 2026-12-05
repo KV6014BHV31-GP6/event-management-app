@@ -88,6 +88,23 @@ it("keeps the online identity blocked on warm offline reload and shows the saved
   }
 });
 
+it("offers local consent only after a gateway shell restart, with online identity blocked", async () => {
+  const {api, reload} = await signedInTab();
+  document.documentElement.dataset.shellUnavailable = "true";
+  try {
+    api.getMe.mockRejectedValueOnce(new ApiError("server", "Gateway", 502));
+    const warm = reload();
+    await warm.restore();
+    expect(warm.getSnapshot()).toMatchObject({identityBlocked:true, user:null, offlineActor:null, localDraftRecovery:{id:staff.id}});
+    expect(() => warm.unlockSyntheticWorkspace()).toThrow();
+    warm.unlockSyntheticWorkspace(consent);
+    await expect(warm.withVerifiedAccount(vi.fn())).rejects.toMatchObject({status:401});
+    expect(api.submitOfflineBatch).not.toHaveBeenCalled();
+  } finally {
+    delete document.documentElement.dataset.shellUnavailable;
+  }
+});
+
 it.each([[401, "unauthorized"], [403, "forbidden"]])("persists a restore denial (%s) across a later offline restart", async (status, kind) => {
   const { api, reload } = await signedInTab();
   api.getMe.mockRejectedValueOnce(new ApiError(kind, "Synthetic denial", status));

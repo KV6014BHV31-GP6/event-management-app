@@ -1,0 +1,9 @@
+# Synthetic staff registration drafts
+
+Load public event pages and explicitly download an event with its registration options. Saving, queueing, uploading and accepting a registration are separate steps. While editing, save or discard changes before switching events or drafts. Editing preserves the original deadline and attachments. Server identity and assignment checks still apply on manual sync.
+
+Each sync selects at most 25 submission IDs within the 128 KiB envelope before uploading files. An upload failure can reduce the number submitted. Other IDs stay queued. An uncertain batch keeps its immutable request for explicit reconciliation and same-ID recovery. A verified receipt reports the count received. Acceptance records a pending application at submission. Check the server for its current status.
+
+Review each duplicate or refusal with the organizer and explicitly mark its receipt reviewed for cleanup. This local action leaves the server outcome unchanged. Automatic cleanup preserves the complete batch and its bytes until every draft reaches its original deadline and all receipts are settled. This also covers old batches stored with their earliest deadline. Explicit clearing can remove completed batches earlier. Unknown results and unreviewed receipts block both types of cleanup. Browser storage is unencrypted and can be evicted.
+
+Production public shell navigation can recover from HTTP 500, 502, 503 and 504 using the installed cached page. A notice identifies this fallback. On such a restart a previously verified, unexpired staff account bound to the same tab can consent to local synthetic access if verification also encounters a transient server failure. Online identity remains blocked. API calls, private files, and HTTP denials never use the shell fallback. No automatic sync runs.

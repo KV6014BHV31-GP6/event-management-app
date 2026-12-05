@@ -20,6 +20,9 @@ def registration_state(event, work=None):
     if work:
         if work.data['state'] != 'published':
             return 'closed'
+        checkin_end = work.data.get('policy', {}).get('checkin_closes_at')
+        if checkin_end and instant > dt(checkin_end):
+            return 'closed'
         if instant < dt(work.data['registration_opens_at']):
             return 'upcoming'
         if instant > dt(work.data['registration_closes_at']):
@@ -150,12 +153,12 @@ class EventService:
 
         update_data = event_update.model_dump(exclude_unset=True)
         image_ids=update_data.pop('image_file_ids',None)
-        approved = await self.db.scalar(select(func.count()).select_from(RegistrationModel).where(
-            RegistrationModel.event_id == db_event.id,
-            RegistrationModel.status == RegistrationStatusEnum.approved))
-        capacity = update_data.get("online_quota", db_event.online_quota) + update_data.get("offline_quota", db_event.offline_quota)
-        if capacity < approved:
-            raise HTTPException(status_code=409, detail="Capacity cannot be lower than current approved registrations.")
+        from src.journey.policy import require_capacity, dt, now
+        from src.journey import allocation
+        await require_capacity(self.db, db_event, update_data)
+        was_closed = db_event.status != EventStatusEnum.active or dt(db_event.end_time) <= now()
+        if 'start_time' in update_data and dt(update_data['start_time']) != dt(db_event.start_time):
+            await allocation.invalidate_consents(self.db, db_event)
         if image_ids is not None:await assets.attach_images(self.db,db_event.id,image_ids,db_event.organizer_id)
         for key, value in update_data.items():
             if key == "status" and value is not None:
@@ -163,6 +166,12 @@ class EventService:
             else:
                 setattr(db_event, key, value)
 
+        if was_closed or db_event.status != EventStatusEnum.active or dt(db_event.end_time) <= now():
+            for offer in await allocation.offers(self.db, db_event):
+                if offer.data['state'] == 'offered':
+                    await allocation.settle_offer(self.db, offer, 'invalidated')
+        if db_event.status == EventStatusEnum.active and dt(db_event.end_time) > now():
+            await allocation.reconcile(self.db, db_event)
         self.db.add(db_event)
         await self.db.commit()
 

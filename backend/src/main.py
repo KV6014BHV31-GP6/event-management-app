@@ -13,6 +13,8 @@ from src.offline_sync.router import router as offline_sync_router
 from src.phase2.router import router as phase2_router
 from src.journey.router import router as journey_router
 from src.accounts.router import router as accounts_router
+from src.notifications.router import router as notifications_router
+from src.journey.waitlist import router as waitlist_router
 from src.infrastructure.scheduler import lifespan
 
 
@@ -33,10 +35,12 @@ app.include_router(offline_sync_router, prefix=settings.API_V1_STR)
 app.include_router(phase2_router)
 app.include_router(accounts_router)
 app.include_router(journey_router)
+app.include_router(notifications_router)
+app.include_router(waitlist_router)
 
 @app.exception_handler(RequestValidationError)
 async def bounded_sync_validation(request,exc):
-    if request.url.path.startswith('/api/v2/operations'):
+    if request.url.path.startswith(('/api/v2/operations','/api/v2/waitlist','/api/v2/notifications')):
         return JSONResponse(status_code=422,content={'detail':{'code':'INVALID_INPUT','message':'Invalid operations input'}})
     if request.url.path.startswith('/api/v2/events/') and '/offline-batches' in request.url.path:
         return JSONResponse(status_code=422,content={'detail':'Invalid synchronization envelope; finite JSON and versioned schema required.'})

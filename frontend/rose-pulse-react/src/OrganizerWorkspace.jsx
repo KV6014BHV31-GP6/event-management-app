@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import OrganizerWaitlistPolicy from "./OrganizerWaitlistPolicy.jsx";
 import { tr, locale } from "./i18n/index.js";
 import { validatedQuota } from "../../live/api.mjs";
 import { formatEventTime } from "./shell-event-time.js";
@@ -44,12 +45,12 @@ export function OrganizerEvents({ runtime, auth, navigate, home = false, selecte
         </button>
       </div>
       <Gate auth={auth} navigate={navigate}>
-        <OwnedEventList runtime={runtime} navigate={navigate} home={home} selectedEvent={selectedEvent} />
+        <OwnedEventList runtime={runtime} auth={auth} navigate={navigate} home={home} selectedEvent={selectedEvent} />
       </Gate>
     </>
   );
 }
-function OwnedEventList({ runtime, navigate, home, selectedEvent }) {
+function OwnedEventList({ runtime, auth, navigate, home, selectedEvent }) {
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
   const [state, setState] = useState({
@@ -193,6 +194,7 @@ function OwnedEventList({ runtime, navigate, home, selectedEvent }) {
                   </p>
                 )}
               </div>
+              {!home && !event.workflow && <OrganizerWaitlistPolicy key={auth.user.id + event.public_id} runtime={runtime} user={auth.user} eventId={event.public_id} />}
               <div className="record-actions">
                 <button className="button button-small" onClick={() => openEvent(event.workflow ? "operations" : "manage", event)}>
                   {tr("Review event applications")}

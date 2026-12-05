@@ -3,7 +3,7 @@ import { eventTimeZone, formatEventSchedule, formatEventTime } from "./shell-eve
 import { ShellRegistrationList } from "./ShellRegistrationList.jsx";
 import ShellUpdate from "./pwa/ShellUpdate.jsx";
 import JourneyWorkspace from "./JourneyWorkspace.jsx";
-import { eventGroup, discoveryView, eventPresentation, publicDiscovery, readDiscovery } from "./event-discovery.js";
+import { eventGroup, discoveryView, eventPresentation, publicDiscovery, readDiscovery, matchesDiscovery } from "./event-discovery.js";
 import { AccountProfile, RecoveryWorkspace } from "./AccountWorkspace.jsx";
 import { DemoImage, DemoControls, DemoToolsProvider } from "./DemoControls.jsx";
 import { tr } from "./i18n/index.js";
@@ -30,6 +30,7 @@ import { validatedQuota } from "../../live/api.mjs";
 import OfflineWorkspace from "./offline/OfflineWorkspace.jsx";
 import { FilePicker, PrivateDocuments } from "./FilePicker.jsx";
 import { validateFileReference } from "./phase2-api.js";
+const WhatsAppConversation = React.lazy(() => import("./WhatsAppConversation.jsx"));
 const OrganizerEvents = React.lazy(() =>
   import("./OrganizerWorkspace.jsx").then((module) => ({
     default: module.OrganizerEvents,
@@ -62,6 +63,7 @@ const readLocation = () => {
   const page = Number(params.get("page"));
   return {
     view: params.get("view") || "home",
+    returnView: ["whatsapp", "operations", "registrations"].includes(params.get("returnView")) ? params.get("returnView") : "",
     event: params.get("event") || "",
     ref: params.get("ref") || "",
     guestLookup: params.get("booking") === "1",
@@ -307,6 +309,7 @@ function Shell({ children }) {
       role: "user",
     },
     {view: "operations", icon: "users", label: "Event operations", role: "organizer"},
+    {view: "whatsapp", icon: "ticket", label: "WhatsApp", role: "user"},
     {
       view: "create",
       icon: "plus",
@@ -368,6 +371,7 @@ function Shell({ children }) {
     event.preventDefault();
     navigate("events", {
       keyword: search,
+      group: route.view === "events" ? route.group : "all",
       page: 1,
       pageSize: route.pageSize,
     });
@@ -715,11 +719,11 @@ export function EventCard({ event }) {
           <span>{event.location}</span>
         </p>
         <details className="card-registration-details"><summary>{tr("Registration details")}</summary>
-          <p>{tr("Event status")} · <Status value={eventDisplayState(event)} /></p>
+          <p>{tr(Date.parse(event.end_time) <= Date.now() ? "Publication status" : "Event status")} · <Status value={eventDisplayState(event)} /></p>
           <RegistrationWindow event={event}/>
           <ReportedPlaces event={event}/>
         </details>
-        {capacity !== null && <p className="card-capacity">{tr("{{count}} total places · Subject to approval", { count: capacity })}</p>}
+        {capacity !== null && <p className="card-capacity">{tr(capacity === 1 ? "{{count}} total place · Subject to approval" : "{{count}} total places · Subject to approval", { count: capacity })}</p>}
         <Link
           className="button card-button"
           view="event"
@@ -777,7 +781,7 @@ function Events({ home = false }) {
     readDiscovery(runtime.api, {
         page,
         pageSize,
-        keyword,
+        keyword: "",
         signal: request.signal,
       })
       .then((data) => {
@@ -810,7 +814,8 @@ function Events({ home = false }) {
   const catalogue = home || !PRESENTER_TOOLS
     ? publicDiscovery(state.data?.records || [])
     : state.data?.records || [];
-  const filteredEvents = discoveryView(catalogue, group);
+  const matchingCatalogue = catalogue.filter(event => matchesDiscovery(event, keyword));
+  const filteredEvents = discoveryView(matchingCatalogue, group);
   const totalPages = Math.ceil(filteredEvents.length / pageSize);
   const currentPage = Math.min(page, Math.max(1, totalPages));
   const displayedEvents = (home
@@ -871,13 +876,13 @@ function Events({ home = false }) {
           )}
         </div>
         {!home && <nav className="discovery-tabs" aria-label={tr("Event collections")}>
-          {[["all", "All events"], ["community", "Community events"], ["past", "Past events"], ...(PRESENTER_TOOLS ? [["demo", "Practice activities"]] : [])].map(([value, label]) => <Link key={value} view="events" params={{group: value, keyword, page: 1, pageSize}} aria-current={group === value ? "page" : undefined}>{tr(label)}{state.data && <span>{discoveryView(catalogue, value).length}</span>}</Link>)}
+          {[["all", "All events"], ["community", "Community events"], ["past", "Past events"], ...(PRESENTER_TOOLS ? [["demo", "Practice activities"]] : [])].map(([value, label]) => <Link key={value} view="events" params={{group: value, keyword, page: 1, pageSize}} aria-current={group === value ? "page" : undefined}>{tr(label)}{state.data && <span>{discoveryView(matchingCatalogue, value).length}</span>}</Link>)}
         </nav>}
         {!home && (
           <div className="browse-controls">
             <p className="muted">
               <span>{state.data
-                ? tr("{{count}} events", { count: filteredEvents.length })
+                ? tr(filteredEvents.length === 1 ? "{{count}} event" : "{{count}} events", { count: filteredEvents.length })
                 : tr("Events from the community")}</span>
               {state.readAt && <> · {tr("Last read")} <time dateTime={state.readAt.toISOString()}>{state.readAt.toLocaleTimeString(locale())}</time></>}
               {keyword && (
@@ -943,7 +948,7 @@ function Events({ home = false }) {
               </h3>
               <p>
                 {keyword
-                  ? tr("Try another word in the event title or overview.")
+                  ? tr("Try another word in the event title, overview or location.")
                   : tr("There are no events on this page. Check back soon.")}
               </p>
               {page > 1 && (
@@ -1190,7 +1195,7 @@ function EventDetail() {
                 </div>
               </dl>
               <p className="timezone-note">
-                {tr("Event status")} · <Status value={eventDisplayState(event)} />
+                {tr(Date.parse(event.end_time) <= Date.now() ? "Publication status" : "Event status")} · <Status value={eventDisplayState(event)} />
               </p>
               <RegistrationWindow event={event} />
             </div>
@@ -1261,8 +1266,12 @@ function AuthForm({ signup = false }) {
         attempt.revision = runtime.session.revision;
         const {user} = await signingIn;
         if (!isCurrentLogin(attempt)) return;
+        if (route.returnView && (user.role === "user" || (user.role === "organizer" && route.returnView === "operations"))) {
+          navigate(route.returnView, {event: route.event, registration: route.registration}, {signedInAs: true});
+          return;
+        }
         navigate(route.event ? (user.role === "user" ? "apply" : "event") : "home",
-          route.event ? {event: route.event} : {}, {signedInAs: true});
+          route.event ? {event: route.event, ref: route.ref} : {}, {signedInAs: true});
       }
     } catch (error) {
       if (!signup) reportLoginFailure(attempt, error);
@@ -1467,7 +1476,9 @@ function RoleGate({ role, children }) {
           : tr("Verify your account to access this page.")}
       </p>
       {!auth.user && (
-        <Link view="login" params={route.event ? {event:route.event} : undefined} className="button">
+        <Link view="login" params={route.registration || route.view === "whatsapp"
+          ? {event: route.event, registration: route.registration, returnView: route.view}
+          : route.event ? {event:route.event} : undefined} className="button">
           {tr("Log in")}
           <Icon name="arrow" size={17} />
         </Link>
@@ -1854,6 +1865,7 @@ function Apply() {
   return (
     <>
       <Back event={route.event} />
+      <Notice>{tr("Independent educational project. All activities are fictional. No medical appointments are booked.")}</Notice>
       <Heading
         eyebrow={tr("MAKE TIME FOR COMMUNITY")}
         title={tr("Join this event")}
@@ -2229,7 +2241,7 @@ function Profile() {
   return (
     <>
       <Heading eyebrow={tr("YOUR ACCOUNT")} title={tr("Profile")}>
-        {tr("Your identity is verified with the server.")}
+        {auth.user && tr("Your identity is verified with the server.")}
       </Heading>
       {auth.user ? (
         <section className="profile-panel">
@@ -2334,7 +2346,7 @@ function Help({ leader = false }) {
             <h2>{tr("Available in this version")}</h2>
             <p>
               {tr(
-                "Public browsing, account access and online writes require a connection. Synthetic local capture is available only in Offline drafts. Messages and automated notifications are not connected.",
+                "Public browsing, account access and online writes require a connection. Synthetic local capture is available only in Offline drafts. WhatsApp shows saved notifications in preview. No messages are sent.",
               )}
             </p>
           </>
@@ -2453,6 +2465,7 @@ export default function App({ runtime }) {
         create: "Create event",
         edit: "Edit event",
         registrations: "My registrations",
+        whatsapp: "WhatsApp",
         manage: "Manage registrations",
         profile: "Profile",
         help: "Help",
@@ -2466,6 +2479,15 @@ export default function App({ runtime }) {
   }, [route.view, route.guestLookup, i18n.resolvedLanguage]);
   let content;
   switch (route.view) {
+    case "whatsapp":
+      if (!auth.checking && auth.user?.role === "user") {
+        return <React.Suspense fallback={<p role="status">{tr("Loading current workspace…")}</p>}>
+          <WhatsAppConversation key={auth.user.id + route.registration}
+            runtime={runtime} auth={auth} navigate={navigate} registrationId={route.registration} />
+        </React.Suspense>;
+      }
+      content = <RoleGate role="user" />;
+      break;
     case "operations": {
       const workspace = <JourneyWorkspace runtime={runtime} auth={auth}
         initialEvent={route.event}

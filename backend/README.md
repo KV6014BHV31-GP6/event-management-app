@@ -6,6 +6,8 @@ Run the commands below from `backend/`. Use a dedicated local database and synth
 
 ## Managed lifecycle and Demo readback
 
+The authenticated `GET /api/v2/me/leader-events` lists only the current enabled leader's active managed-event assignments, including rehearsal events. An empty list means no current assignments; each subsequent event operation rechecks authorization. The response is private and marked `no-store`.
+
 The registration window controls new submissions. Authorized organizers can review existing applications while the event is published and before it ends. An offered participant can accept or decline until the offer expires, subject to the same published-event boundary. New offers expire at the earlier of the configured offer duration and the event end. The existing scheduler reconciles expired holds under the event lock and can offer the freed place to the next eligible participant. It follows the existing `NU_NOTIFICATION_SCHEDULER` and `NU_NOTIFICATION_INTERVAL_SECONDS` settings.
 
 The existing synthetic guest verification path can also look up an unlinked assisted offline application using its reference and submitted phone. Each grant applies to one registration and lasts 15 minutes. The on-screen code is simulated. Recovery of a committed anonymous application with its original `X-Application-Key` lasts 24 hours from `recorded_at`. Later reads and exact replays return HTTP 410 with `RECOVERY_EXPIRED`. The original booking and duplicate protection remain in effect.
@@ -428,3 +430,6 @@ restores DOB NOT NULL if every historic DOB exists and no age selections/new no-
 applications exist; it keeps additive lookup/column provenance. Otherwise it refuses;
 restore a reviewed pre-migration snapshot rather than inventing DOB or deleting rows.
 See [task](../docs/dev/tasks/REGISTRATION-GROUPS-20261117.md) for gates and evidence.
+
+## Local adaptive candidate
+The event policy and registration opt-in use versioned Journey state rows. GET/PUT /api/v2/waitlist/events/{public_id} requires ownership. GET/PUT /api/v2/waitlist/registrations/{id} is scoped to the participant. Missing consent never authorizes automatic confirmation. Keep the scheduler running to reconcile holds, account changes and reminders. Use NU_NOTIFICATION_TRANSPORT=dry_run in isolated synthetic environments. The notification conversation is private. Back up both database and files before any migration. Do not run an older allocator on new state.

@@ -86,6 +86,39 @@ async function setup({ failReadback = false, managed = false, restored = false }
   );
   return { store, api, runtime, readDrafts, user: userEvent.setup(), verifyIdentity };
 }
+it("reports zero received and specific next steps when the entire batch is refused", async () => {
+  const {store, api, user} = await setup();
+  api.submitOfflineBatch.mockImplementation(async (_,request) => ({
+    items:request.items.map(({client_submission_id},i)=>({
+      client_submission_id,outcome:"rejected",code:["EVENT_CLOSED","EVENT_FULL","INVALID_APPLICATION"][i],
+    })),
+  }));
+  await user.click(screen.getByRole("button",{name:"Manually sync selected event"}));
+  await screen.findByText("Batch verified. 0 of 3 applications received.");
+  await screen.findByText(/^Registration has closed/);
+  expect(screen.getByText(/^This event is full/)).toBeVisible();
+  expect(screen.getByText(/^Check participant details/)).toBeVisible();
+  expect(screen.queryByText(/pending at submission/i)).toBeNull();
+  await store.close();
+});
+
+it("lets staff choose a public event beyond the first page", async () => {
+  const {store, api, user} = await setup();
+  const next = {...event, public_id:"ZYXWVUTSRQPONMLKJIHGF", title:"Second page event"};
+  api.getEvents = vi.fn(async ({page})=>({data:page===1?[event]:[next],total_pages:2}));
+  await user.click(screen.getByRole("button",{name:"Load available events"}));
+  const nextButton = await screen.findByRole("button",{name:"Next page"});
+  await waitFor(()=>expect(nextButton).toBeEnabled());
+  await user.click(nextButton);
+  await screen.findByRole("option",{name:next.title});
+  await waitFor(()=>expect(screen.getByLabelText("Online event")).toBeEnabled());
+  await user.selectOptions(screen.getByLabelText("Online event"),next.public_id);
+  expect(api.getEvents).toHaveBeenLastCalledWith({page:2,pageSize:24});
+  expect(nextButton).toBeDisabled();
+  expect(api.getEvent).not.toHaveBeenCalled();
+  await store.close();
+});
+
 describe("offline workspace after a durable unknown write", () => {
   it("rereads needs_review after the coordinator throws, exposes reconciliation and disables another sync", async () => {
     const { store, api, user, verifyIdentity } = await setup();
@@ -261,7 +294,16 @@ it("uses downloaded options after offline restart and edits only the original un
     fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Unsaved other person" } });
     expect(savedNotice().getByText("Synthetic Example", { exact: true })).toBeVisible();
     expect(savedNotice().queryByText("Unsaved other person", { exact: true })).toBeNull();
+    const discard = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await userEvent.selectOptions(screen.getByLabelText("Downloaded event"), "");
+    expect(screen.getByLabelText("Downloaded event")).toHaveValue(event.public_id);
+    expect(screen.getByLabelText("First name")).toHaveValue("Unsaved other person");
+    discard.mockReturnValue(true);
     await userEvent.click(edit);
+    discard.mockRestore();
+    expect(screen.getByRole("button", { name: "Queue for manual sync" })).toBeDisabled();
+    expect(screen.queryByLabelText("Local retention")).toBeNull();
+    expect(screen.getAllByText(/^Retention date /)).toHaveLength(2);
     expect(screen.getByLabelText("First name")).toHaveValue("Synthetic");
     fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Synthetic edited" } });
     await userEvent.click(consent());

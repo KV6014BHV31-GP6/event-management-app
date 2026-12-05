@@ -2,7 +2,7 @@
 import uuid
 import pytest
 from sqlalchemy import select,func
-from tests.test_demo_readiness import actors,FORM,PUBLIC,auth
+from tests.test_demo_readiness import actors,FORM,PUBLIC,auth,enable_auto
 from src.registrations.models import RegistrationModel
 from src.users.models import UserRoleEnum
 from src.users.models import UserModel
@@ -93,6 +93,7 @@ async def test_owner_analytics_and_organizer_cancel(client,actors):
     a=(await client.post('/api/v1/events/'+PUBLIC+'/registrations',json=FORM,headers=auth(actors['a']))).json()
     b=(await client.post('/api/v1/events/'+PUBLIC+'/registrations',json={**FORM,'national_id':'OTHER'},headers=auth(actors['b']))).json()
     for r in [a,b]: assert (await client.post('/api/v1/registrations/'+r['id']+'/approve',headers=auth(actors['org']))).status_code==200
+    await enable_auto(client, PUBLIC, b['id'], actors['org'], actors['b'])
     path='/api/v2/registrations/'+a['id']+'/cancel'
     assert (await client.post(path,headers=auth(actors['other']))).status_code==403
     assert (await client.post(path,headers=auth(actors['org']))).status_code==200

@@ -4,8 +4,7 @@ from fastapi import HTTPException, status
 from typing import List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-from sqlalchemy import func
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from functools import wraps
 from src.users.models import UserModel
 
@@ -27,12 +26,21 @@ async def registration_context(db, registration, *, event=None, work=None, metad
     if event is None:
         event = await db.get(EventModel, registration.event_id)
         work = await journey.workflow(db, event)
-    if work and metadata is None:
+    if metadata is None:
         metadata = await allocator.meta(db, registration, create=False)
+    offer, expired = await allocator.offer_status(db, event, work, registration, metadata)
+    arrived = bool(await journey.state(db, 'arrival:' + registration.id))
+    open_state = (journey.corrections_open(event, work) if work else
+                  event.status == EventStatusEnum.active and journey.now() < journey.dt(event.end_time))
     review = metadata.data if metadata else {}
     requested = review.get('review') == 'correction_requested'
     rejected = registration.status == RegistrationStatusEnum.rejected
     return {
+        'offer': {key: offer[key] for key in ('id','version','state','expires_at')} if offer else None,
+        'offer_expired': bool(expired and registration.status == RegistrationStatusEnum.waiting),
+        'confirmation_method': review.get('confirmation_method') if registration.status == RegistrationStatusEnum.approved else None,
+        'arrived': arrived,
+        'can_cancel': open_state and not arrived and registration.status.value in {'pending','approved','waiting'},
         'event_title': event.title,
         'event_public_id': event.public_id,
         'event_timezone': work.data.get('timezone') if work else None,
@@ -60,6 +68,11 @@ def rollback_write(operation):
             await db.rollback()
             if getattr(exc.orig, "sqlstate", None) == "23505" or "UNIQUE constraint failed" in str(exc.orig):
                 raise HTTPException(status_code=409, detail="A conflicting participant or registration already exists.") from None
+            raise
+        except DBAPIError as exc:
+            await db.rollback()
+            if getattr(exc.orig, 'sqlstate', None) in {'40P01', '40001'}:
+                journey.fail('TRANSACTION_CONFLICT')
             raise
         except Exception:
             await db.rollback()
@@ -247,63 +260,20 @@ class RegistrationService:
                 detail="Access denied. You do not possess structural ownership permissions over this registration."
             )
 
-        if await journey.workflow(db,event):
-            actor=await journey.fresh(db,user_id)
-            if not organizer_owner:
-                person=await db.get(ParticipantModel,registration.participant_id)
-                if person.user_id!=user_id:journey.fail('FORBIDDEN',403)
-            await allocator.cancel(db,event,registration,user_id)
-            await journey.bump(db,event)
-            await db.commit(); await db.refresh(registration)
-            return registration
-
-        # 4. Validate Status criteria (Rejected and Cancelled cannot be changed)
-        if registration.status in (RegistrationStatusEnum.rejected, RegistrationStatusEnum.cancelled):
+        work = await journey.workflow(db, event)
+        if not organizer_owner:
+            person = await db.get(ParticipantModel, registration.participant_id, populate_existing=True)
+            if not person or person.user_id != user_id:
+                journey.fail('FORBIDDEN', 403)
+        if not work and registration.status in (RegistrationStatusEnum.rejected, RegistrationStatusEnum.cancelled):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Cancellation rejected. Cannot transition from current status '{registration.status.value}'."
             )
-
-        # Snapshot prior status condition
-        was_approved = registration.status == RegistrationStatusEnum.approved
-        now_utc = datetime.now(timezone.utc)
-
-        # 5. Record the status of the registration (Update cancellation logs)
-        registration.status = RegistrationStatusEnum.cancelled
-        registration.cancelled_at = now_utc
-        registration.cancelled_by_user_id = user_id
-        registration.updated_at = now_utc
-        db.add(registration)
-
-        # 6. Check if registration was approved before to trigger queue promotion
-        if was_approved and event.status == EventStatusEnum.active:
-            await db.flush()
-            # Find the oldest waitlisted entry sorted strictly by waitlisted_at ascending (FIFO)
-            queue_stmt = (
-                select(RegistrationModel)
-                .where(
-                    RegistrationModel.event_id == registration.event_id,
-                    RegistrationModel.status == RegistrationStatusEnum.waiting
-                )
-                .order_by(RegistrationModel.waitlisted_at.asc(), RegistrationModel.created_at.asc(), RegistrationModel.id.asc())
-                .with_for_update().execution_options(populate_existing=True)
-                .limit(1)
-            )
-            queue_res = await db.execute(queue_stmt)
-            next_in_line = queue_res.scalar_one_or_none()
-
-            # 7. Elevate waitlist candidate to approved
-            if next_in_line:
-                next_in_line.status = RegistrationStatusEnum.approved
-                # next_in_line.waitlist_position = None
-                # next_in_line.waitlisted_at = None
-                next_in_line.updated_at = now_utc
-                db.add(next_in_line)
-
-        # 8. Commit changes transactionally
+        await allocator.cancel(db, event, registration, user_id)
+        await journey.bump(db, event)
         await db.commit()
         await db.refresh(registration)
-
         return registration
 
     @classmethod
@@ -374,71 +344,10 @@ class RegistrationService:
             raise HTTPException(403, "Owning event organizer required.")
 
         await journey.enabled(db,organizer_id)
-        if await journey.workflow(db,event):
-            await allocator.allocate(db,event,registration,organizer_id)
-            await journey.bump(db,event)
-            await db.commit();await db.refresh(registration)
-            return registration
-
-        # 2. Verify the registrations.status = "pending", otherwise -> 409 Conflict
-        if registration.status != RegistrationStatusEnum.pending:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=f"Approval rejected. Action can only be executed on 'pending' records. Current state is '{registration.status.value}'."
-            )
-
-        if event.status != EventStatusEnum.active:
-            raise HTTPException(status_code=409, detail="Approval requires an active event.")
-
-        # 4. Calculate capacity
-        total_capacity = event.online_quota + event.offline_quota
-
-        # 5. Calculate already approved registrations
-        count_stmt = (
-            select(func.count())
-            .select_from(RegistrationModel)
-            .where(
-                RegistrationModel.event_id == registration.event_id,
-                RegistrationModel.status == RegistrationStatusEnum.approved
-            )
-        )
-        count_res = await db.execute(count_stmt)
-        approved_count = count_res.scalar_one()
-
-        # 6 & 7. Determine final status & Save review information to registrations table
-        now_utc = datetime.now(timezone.utc)
-
-        if approved_count < total_capacity:
-            # Capacity Available -> Update the status = approved
-            registration.status = RegistrationStatusEnum.approved
-        else:
-            # Full -> Update the status = waiting and waitlisted_at = NOW()
-            registration.status = RegistrationStatusEnum.waiting
-            registration.waitlisted_at = now_utc
-
-            # (Optional but recommended) Calculate the next sequential waitlist position
-            # position_stmt = (
-            # select(func.count())
-            # .select_from(RegistrationModel)
-            # .where(
-            # RegistrationModel.event_id == registration.event_id,
-            # RegistrationModel.status == RegistrationStatusEnum.waiting
-            # )
-            # )
-            # position_res = await db.execute(position_stmt)
-            # current_waiting_count = position_res.scalar_one()
-            # registration.waitlist_position = current_waiting_count + 1
-
-        # Save universal review audit footprints
-        registration.reviewed_by_user_id = organizer_id
-        registration.reviewed_at = now_utc
-        registration.updated_at = now_utc
-
-        # Persist everything safely down within an atomic transaction block context boundary
-        db.add(registration)
+        await allocator.allocate(db, event, registration, organizer_id)
+        await journey.bump(db, event)
         await db.commit()
         await db.refresh(registration)
-
         return registration
 
     @staticmethod

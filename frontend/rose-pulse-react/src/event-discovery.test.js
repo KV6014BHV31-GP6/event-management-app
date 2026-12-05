@@ -124,3 +124,17 @@ it('R3 rejects an incomplete one-page collection after only one bounded recovery
   await expect(readDiscovery(api,options)).rejects.toThrow('complete');
   expect(api.getEvents.mock.calls).toEqual([[options],[{...options,pageSize:100}]]);
 });
+
+
+it('matches displayed Malay fixture and venue while retaining original text', async () => {
+  const {matchesDiscovery} = await import('./event-discovery.js');
+  const public_id = [...COMMUNITY_EVENT_IDS][0], fixture = fixtureContent[public_id];
+  const event = {public_id, ...Object.fromEntries(Object.entries(fixture).map(([field, pair]) => [field, pair[0]]))};
+  await changeLanguage('ms', null);
+  try {
+    expect(matchesDiscovery(event, fixture.title[1])).toBe(true);
+    expect(matchesDiscovery(event, fixture.location[1])).toBe(true);
+    expect(matchesDiscovery(event, fixture.title[0])).toBe(true);
+    expect(matchesDiscovery(event, 'no-such-event')).toBe(false);
+  } finally { await changeLanguage('en', null); }
+});

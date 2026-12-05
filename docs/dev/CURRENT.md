@@ -407,3 +407,6 @@ Detailed [validation receipt](evidence/FE-LIVE-20261014/VALIDATION.json), [brows
 3. Proceed through reviewed `dev → uat → main` promotion only when separately authorized. Run the new Create Event five-step native demo before accepting that UI; the broader guest-booking/dashboard scope remains later work.
 
 The former static-shell and initial implementation stop points are historical. On 2026-10-14 the user explicitly authorized review and merge of PR #3 into `dev`. This does not approve production deployment or broaden the feature scope. The task records the source hashes, review checks and evidence limits; original cloud evidence remains unchanged.
+
+## Isolated candidate 2026-12-05
+Task [NUU05](tasks/NUU05.md) extends the demo branch locally. Team deployment, Figma and approval state remain unchanged.

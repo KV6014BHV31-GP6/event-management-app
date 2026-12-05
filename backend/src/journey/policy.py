@@ -37,8 +37,33 @@ def validate_schedule(start, end, registration_open, registration_close, checkin
              field='checkin_closes_at')
 
 
+def booking_cutoff(event, work):
+    end = dt(event.end_time)
+    checkin_end = work.data.get('policy', {}).get('checkin_closes_at') if work else None
+    return min(end, dt(checkin_end)) if checkin_end else end
+
+
 def booking_actions_open(event, work):
-    return work is not None and work.data['state'] == 'published' and now() < dt(event.end_time)
+    return work is not None and work.data['state'] == 'published' and now() < booking_cutoff(event, work)
+
+
+async def assignment_active(db, assignment):
+    if not assignment or not assignment.data['active']:
+        return False
+    leader_id = assignment.data['leader_id']
+    leader = await db.get(UserModel, leader_id, populate_existing=True)
+    access = await state(db, 'account:' + leader_id)
+    return bool(leader and leader.role.value == 'leader' and
+                (not access or access.data.get('enabled', True)))
+
+
+async def require_capacity(db, event, updates):
+    from src.journey.allocation import capacity_breakdown
+    quota, _ = await capacity_breakdown(db, event)
+    for pool, counts in quota.items():
+        committed = counts['approved'] + counts['offer_holds'] + counts['reserved_remaining']
+        if updates.get(pool + '_quota', counts['capacity']) < committed:
+            fail('CAPACITY_UNAVAILABLE')
 
 
 def require_booking_actions(event, work):
@@ -79,8 +104,9 @@ async def admission(db,event,actor_id=None,staff=False):
     actor=await fresh(db,actor_id) if actor_id else None
     if work:
         if staff or actor and actor.role.value in {"leader","organizer"}:await authorize_staff(db,event,actor_id)
-        require_booking_actions(event, work)
-        if not dt(work.data['registration_opens_at'])<=now()<=dt(work.data['registration_closes_at']):fail('WINDOW_CLOSED')
+        instant = now()
+        if work.data['state'] != 'published' or instant >= dt(event.end_time):fail('EVENT_CLOSED')
+        if not dt(work.data['registration_opens_at'])<=instant<=min(dt(work.data['registration_closes_at']),booking_cutoff(event,work)):fail('WINDOW_CLOSED')
     elif dt(event.end_time) <= now():
         fail('EVENT_CLOSED', 400, 'Registration rejected. This event has ended.')
     return work

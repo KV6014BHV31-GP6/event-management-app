@@ -11,6 +11,7 @@ export const OFFLINE_STATES = [
   "synced",
   "failed",
   "needs_review",
+  "reviewed",
 ];
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -50,6 +51,32 @@ const requireUUID = (value) => {
 };
 const keyFor = (actor, id) => `${actor}:${id}`;
 const attemptedDocument = row => row.documents?.some(doc => doc.state === "unknown");
+const settled = row => (row?.receipt?.outcome === "accepted" && row.state === "synced") ||
+  (["duplicate", "rejected"].includes(row?.receipt?.outcome) && row.state === "reviewed" && Number.isFinite(row.reviewed_at));
+const requestFor = (batchId, rows) => ({
+  contract_version: "rose.offline-sync.v2", batch_id: batchId,
+  items: rows.map(row => ({client_submission_id: row.client_submission_id, application: row.application})),
+});
+// Reserve the complete wire envelope before any document leaves this device.
+// Server file references are 26 ASCII characters (ULID).
+export function selectBatchRows(rows, eventId) {
+  const selected = [], projected = [];
+  for (const row of rows.filter(row => row.event_public_id === eventId &&
+    row.state === "pending_sync" && !row.batch_id)
+    .sort((a, b) => a.client_submission_id.localeCompare(b.client_submission_id))) {
+    const application = {...row.application};
+    if (row.documents?.some(doc => !doc.reference))
+      application.file_ids = [...(application.file_ids ?? []), ...row.documents.map(doc => doc.reference?.id ?? "0".repeat(26))];
+    projected.push({...row, application});
+    if (new TextEncoder().encode(JSON.stringify(requestFor("0".repeat(36), projected))).length > 128 * 1024) {
+      if (!selected.length) throw new LocalStoreError("offline_envelope_too_large");
+      break;
+    }
+    selected.push(row);
+    if (selected.length === 25) break;
+  }
+  return selected;
+}
 async function removeDraft(transaction, row) {
   for (const doc of row.documents ?? [])
     await transaction.objectStore("documentBytes").delete(keyFor(row.key, doc.operation_id));
@@ -345,31 +372,21 @@ export function createOfflineStore({
         return safeFailure(error);
       }
     },
-    async prepareBatch(actor, eventId) {
+    async prepareBatch(actor, eventId, selectedIds) {
       try {
         const actorId = requireActor(actor);
         const database = await db();
         const candidates = (await database.getAllFromIndex("drafts", "actor_id", actorId))
-          .filter(
-            (row) =>
-              row.event_public_id === eventId &&
-              row.state === "pending_sync" &&
-              !row.batch_id && (row.documents ?? []).every(doc => doc.reference),
-          )
-          .sort((a,b)=>a.client_submission_id.localeCompare(b.client_submission_id));
-        if (!candidates.length) {
+          .filter(row => (!selectedIds || selectedIds.includes(row.client_submission_id)) &&
+            (row.documents ?? []).every(doc => doc.reference));
+        const entries = selectBatchRows(candidates, eventId);
+        if (!entries.length) {
           throw new LocalStoreError("offline_no_pending");
         }
         const batchId = uuid();
         requireUUID(batchId);
-        const entries = [];
-        const requestFor = rows => ({contract_version:"rose.offline-sync.v2",batch_id:batchId,items:rows.map(row=>({client_submission_id:row.client_submission_id,application:structuredClone(row.application)}))});
-        for (const row of candidates) {
-          if (entries.length >= 25 || new TextEncoder().encode(JSON.stringify(requestFor([...entries,row]))).length > 128*1024) break;
-          entries.push(row);
-        }
-        if (!entries.length) throw new LocalStoreError("offline_envelope_too_large");
-        const fingerprint = await payloadFingerprint(requestFor(entries));
+        const request = requestFor(batchId, entries);
+        const fingerprint = await payloadFingerprint(request);
         const transaction = database.transaction(["drafts","batches"],"readwrite");
         for (const row of entries) {
           const fresh = await transaction.objectStore("drafts").get(row.key);
@@ -387,15 +404,8 @@ export function createOfflineStore({
           state: "syncing",
           created_at: timestamp,
           updated_at: timestamp,
-          expires_at: Math.min(...entries.map((row) => row.expires_at)),
-          request: {
-            contract_version: "rose.offline-sync.v2",
-            batch_id: batchId,
-            items: entries.map((row) => ({
-              client_submission_id: row.client_submission_id,
-              application: structuredClone(row.application),
-            })),
-          },
+          expires_at: Math.max(...entries.map((row) => row.expires_at)),
+          request,
         };
         for (const row of entries)
           await transaction.objectStore("drafts").put({
@@ -549,6 +559,7 @@ export function createOfflineStore({
                   ? "needs_review"
                   : "failed",
             receipt: structuredClone(receipt),
+            reviewed_at: null,
             reason_code: receipt.code ?? null,
             updated_at: timestamp,
           });
@@ -562,6 +573,14 @@ export function createOfflineStore({
       } catch (error) {
         return safeFailure(error);
       }
+    },
+    async reviewReceipt(actor, id) {
+      const tx = (await db()).transaction("drafts", "readwrite");
+      const row = await tx.store.get(keyFor(requireActor(actor), id));
+      if (!["duplicate", "rejected"].includes(row?.receipt?.outcome))
+        throw new LocalStoreError("offline_record_unavailable");
+      await tx.store.put({...row, state: "reviewed", reviewed_at: now()});
+      await tx.done;
     },
     async deleteDraft(actor, id) {
       try {
@@ -590,12 +609,12 @@ export function createOfflineStore({
         const batches = await owned("batches");
         const drafts = await owned("drafts");
         const byId = new Map(drafts.map(row => [row.client_submission_id, row]));
-        const settled = new Set(batches.filter(batch => batch.state === "synced" &&
-          batch.client_submission_ids.every(id => byId.get(id)?.receipt)).map(batch => batch.batch_id));
+        const completed = new Set(batches.filter(batch => batch.state === "synced" &&
+          batch.client_submission_ids.every(id => settled(byId.get(id)))).map(batch => batch.batch_id));
         const keepEvents = new Set();
         let removed = 0;
         for (const row of drafts) {
-          if (settled.has(row.batch_id)) {
+          if (completed.has(row.batch_id)) {
             await removeDraft(transaction, row);
             removed++;
           } else {
@@ -603,7 +622,7 @@ export function createOfflineStore({
           }
         }
         for (const batch of batches) {
-          if (settled.has(batch.batch_id)) await transaction.objectStore("batches").delete(batch.key);
+          if (completed.has(batch.batch_id)) await transaction.objectStore("batches").delete(batch.key);
           else keepEvents.add(batch.event_public_id);
         }
         for (const row of await owned("events"))
@@ -629,7 +648,7 @@ export function createOfflineStore({
         const expiredBatches = new Set(
           batches
             .filter((batch) => batch.state === "synced" && batch.expires_at <= timestamp &&
-              batch.client_submission_ids.every(id => byId.get(id)?.receipt))
+              batch.client_submission_ids.every(id => settled(byId.get(id)) && byId.get(id).expires_at <= timestamp))
             .map((batch) => batch.batch_id),
         );
         let count = 0;

@@ -105,6 +105,10 @@ function registrationRead(row, detail = false) {
     event_timezone: isText,
     event_start_time: isDate,
     event_end_time: isDate,
+    offer_expired: value => typeof value === "boolean",
+    arrived: value => typeof value === "boolean",
+    can_cancel: value => typeof value === "boolean",
+    confirmation_method: isText,
     review_reason: isText,
     correction_reason: isText,
     review_state: isText,
@@ -118,6 +122,12 @@ function registrationRead(row, detail = false) {
   }
   if (detail && Object.hasOwn(row, "supporting_documents"))
     record.supporting_documents = fileList(row.supporting_documents, "supporting_document");
+  if (row.offer != null) {
+    const { id, state, expires_at, version } = row.offer;
+    if (!isText(id) || !/^[A-Za-z0-9_-]{1,128}$/.test(id) || state !== "offered" ||
+        !isDate(expires_at) || !Number.isSafeInteger(version) || version < 1) bad();
+    record.offer = { id, state, expires_at, version };
+  }
   return record;
 }
 

@@ -53,6 +53,15 @@ export function eventPresentation(event) {
   return { ...event, originalContent: true };
 }
 
+// Search both what is displayed in the current language and original event fields.
+export function matchesDiscovery(event, keyword) {
+  const query = String(keyword || '').trim().toLocaleLowerCase();
+  if (!query) return true;
+  const shown = eventPresentation(event);
+  return [event.title, event.overview, event.location, shown.title, shown.overview, shown.location]
+    .some(value => typeof value === 'string' && value.toLocaleLowerCase().includes(query));
+}
+
 // Read every matching server page before grouping; a failed page fails the whole read.
 export async function readDiscovery(api, options) {
   const first = await api.getEvents(options);

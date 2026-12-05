@@ -419,22 +419,23 @@ describe("React application workflows (controlled API fixtures)", () => {
     expect(screen.getByRole("button", { name: "Bahasa Melayu" })).toBeEnabled();
     expect(screen.queryByText("5,000")).not.toBeInTheDocument();
   });
-  it("uses only the server keyword search contract and resets pagination", async () => {
+  it("searches displayed event content and resets pagination", async () => {
     const { user, api } = await setup({
       view: "events",
-      params: "&page=3&pageSize=12&keyword=old",
+      params: "&page=3&pageSize=12",
     });
     await screen.findByRole("heading", { name: event.title });
     const search = screen.getByRole("searchbox", { name: "Search events" });
     await user.clear(search);
-    await user.type(search, "health");
+    await user.type(search, "Synthetic community hall");
     await user.click(screen.getByRole("button", { name: "Search events" }));
     await waitFor(() =>
       expect(api.getEvents).toHaveBeenLastCalledWith(
-        expect.objectContaining({ page: 1, pageSize: 12, keyword: "health" }),
+        expect.objectContaining({ page: 1, pageSize: 12, keyword: "" }),
       ),
     );
-    expect(window.location.search).toContain("keyword=health");
+    expect(new URLSearchParams(window.location.search).get("keyword")).toBe("Synthetic community hall");
+    expect(await screen.findByRole("heading", { name: event.title })).toBeVisible();
     expect(screen.queryByLabelText("Category")).not.toBeInTheDocument();
   });
   it("keeps API failure visible and provides a read-only retry without mock fallback", async () => {
@@ -828,7 +829,7 @@ it.each([
   const catalogue={page:1,page_size:24,total_pages:1,total_count:1,data:[managedEvent]};
   const pool={available:1,approved:0,capacity:1,offer_holds:0};
   vi.spyOn(globalThis,'fetch').mockImplementation(async path => ({
-    ok:true, status:200, json:async()=>path.endsWith('/stats') ? {
+    ok:true, status:200, json:async()=>path.endsWith('/me/leader-events') ? {events:[managedEvent]} : path.endsWith('/stats') ? {
       counts:{pending:0,approved:0,waiting:0,offer_holds:0,applications:0},
       quota:{online:pool,offline:pool},attribution:{direct:0,leader_referral:0,unknown:0},
       alert:{state:'normal'},instruction:{text:''},
@@ -1112,4 +1113,34 @@ it.each([undefined, "user"])("opens the legacy review summary before submission 
   expect(within(summary).getByText("Synthetic")).toBeVisible();
   await user.click(within(summary).getByRole("button", {name: "Edit application details"}));
   expect(firstName).toHaveFocus();
+});
+
+
+it('does not claim a guest profile is verified', async () => {
+  await setup({view:'profile'});
+  expect(screen.getByText('Log in to see your account and registrations.')).toBeVisible();
+  expect(screen.queryByText('Your identity is verified with the server.')).toBeNull();
+});
+
+it('retains Past events on search and shows singular event and place counts', async () => {
+  const past = {...event, end_time:'2020-01-01T00:00:00Z', start_time:'2019-12-31T23:00:00Z'};
+  const {user} = await setup({view:'events',params:'&group=past',methods:{getEvents:async()=>({data:[past],page:1,total_count:1,total_pages:1})}});
+  expect(await screen.findByText('1 event')).toBeVisible();
+  expect(screen.getByText('1 total place · Subject to approval')).toBeVisible();
+  await user.type(screen.getByRole('searchbox',{name:'Search events'}),'Synthetic community hall');
+  await user.click(screen.getByRole('button',{name:'Search events'}));
+  expect(new URLSearchParams(window.location.search).get('group')).toBe('past');
+  expect(await screen.findByRole('heading',{name:event.title})).toBeVisible();
+});
+
+
+it('returns the same event and referral after participant login', async () => {
+  const ref = 'abcdefghijklmnopqrstuvwx';
+  const {user} = await setup({view:'login',params:'&event='+event.public_id+'&ref='+ref});
+  await user.type(screen.getByLabelText('Username'),'synthetic-user');
+  await user.type(screen.getByLabelText('Password'),'synthetic-password');
+  await user.click(screen.getByRole('button',{name:/^Log in/}));
+  await waitFor(() => expect(new URLSearchParams(location.search).get('view')).toBe('apply'));
+  expect(new URLSearchParams(location.search).get('event')).toBe(event.public_id);
+  expect(new URLSearchParams(location.search).get('ref')).toBe(ref);
 });

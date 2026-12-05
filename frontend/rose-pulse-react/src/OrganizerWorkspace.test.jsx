@@ -59,3 +59,13 @@ it("omits a pinned selection owned by another organizer", async () => {
   expect(screen.queryByRole("heading", { name: managed.title })).not.toBeInTheDocument();
   expect(screen.queryByText("Selected event")).not.toBeInTheDocument();
 });
+
+it('offers a waitlist policy entry for an owned legacy event', async () => {
+  const auth = {user:{id:event.organizer_id,role:'organizer'}};
+  const runtime = {withVerifiedAccount: read => read('synthetic',auth.user), api:{
+    getOrganizerEvents: vi.fn().mockResolvedValue({data:[event],total_pages:1}),
+  }};
+  render(<OrganizerEvents runtime={runtime} auth={auth} navigate={vi.fn()}/>);
+  await screen.findByRole('heading',{name:event.title});
+  expect(screen.getByText('Waitlist allocation policy')).toBeInTheDocument();
+});

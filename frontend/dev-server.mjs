@@ -44,6 +44,9 @@ const operationsAllowed = (method, path) => {
   ].some(pattern => new RegExp(pattern).test(suffix));
 };
 const v2Allowed = (method, path) => {
+  if (method === 'GET' && ['/api/v2/notifications/whatsapp', '/api/v2/me/leader-events'].includes(path)) return true;
+  if (['GET', 'PUT'].includes(method) && new RegExp(`^/api/v2/waitlist/(events/${V2_EVENT}|registrations/${V2_ID})$`).test(path)) return true;
+  if (method === 'POST' && new RegExp(`^/api/v2/waitlist/offers/${OP_ID}/(accept|decline)$`).test(path)) return true;
   if (path.startsWith('/api/v2/operations/')) return operationsAllowed(method, path);
   if (isV2FileUpload(method, path) || (method === 'GET' && V2_DOCUMENT.test(path))) return true;
   if (method === 'GET' && new RegExp(`^/api/v2/files/receipts/${V2_UUID}$`).test(path)) return true;

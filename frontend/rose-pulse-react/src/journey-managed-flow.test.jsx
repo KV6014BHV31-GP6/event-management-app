@@ -153,6 +153,7 @@ it('refreshes assignment and quota after revocation and retries a failed stats r
   const readAssignments = panel.getByRole('button', {name: 'Read assignments'});
   await waitFor(() => expect(readAssignments).toBeEnabled());
   await userEvent.click(readAssignments);
+  vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
   await userEvent.click(await panel.findByRole('button', {name: 'Revoke assignment'}));
   const retry = await screen.findByRole('button', {name: 'Refresh saved information'});
   expect(screen.queryByText(/Updated from server\./)).toBeNull();
@@ -214,7 +215,7 @@ it.each(['event', 'account'])('locks the submitted %s form and keeps saving feed
 it.each([['organizer', 'edit'], ['leader', 'event']])('opens the supported legacy event route for %s', async (role, route) => {
   const page = {page: 1, total_pages: 1, total_count: 1, data: [{public_id: eventId, title: 'Synthetic legacy event'}]};
   const api = {getOrganizerEvents: vi.fn(async () => page), getEvents: vi.fn(async () => page)};
-  const {calls, navigate} = mount(() => {throw new Error('Unexpected managed request');},
+  const {calls, navigate} = mount(({path}) => { if(role === 'leader' && path.endsWith('/me/leader-events')) return json({events:[{...page.data[0], workflow:null}]}); throw new Error('Unexpected managed request');},
     {openEventWorkspace: true}, {id: 'synthetic-' + role, role}, api);
   if (role === 'organizer') await userEvent.click(screen.getByRole('button', {name: 'Choose an event'}));
   const option = await screen.findByRole('option', {name: 'Synthetic legacy event'});

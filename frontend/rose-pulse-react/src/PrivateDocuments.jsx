@@ -1,3 +1,4 @@
+import {createPortal} from 'react-dom';
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { tr } from './i18n/index.js';
 const noop = () => () => {};
@@ -146,7 +147,10 @@ function DocumentViewer({
     panel.current?.querySelector('button')?.focus();
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const outside = Array.from(document.body.children).filter(element => !element.inert && !element.contains(panel.current));
+    outside.forEach(element => { element.inert = true; });
     return () => {
+      outside.forEach(element => { element.inert = false; });
       document.body.style.overflow = previous;
     };
   }, []);
@@ -173,7 +177,7 @@ function DocumentViewer({
     onNavigate(next);
     title.current?.focus();
   };
-  return <div className="document-backdrop"><section ref={panel} className="document-viewer" role="dialog" aria-modal="true" aria-label={shownName(file)} onKeyDown={keyboard}>
+  return createPortal(<div className="document-backdrop"><section ref={panel} className="document-viewer" role="dialog" aria-modal="true" aria-label={shownName(file)} onKeyDown={keyboard}>
  <h2 ref={title} tabIndex={-1} className="document-file-name" title={file.name}>{shownName(file)}</h2>
  {contextLabel && <p className="small muted">{contextLabel}</p>}
  <p className="small" aria-live="polite">{tr('Document {{current}} of {{total}}', { current: index + 1, total: files.length })}</p>
@@ -185,7 +189,7 @@ function DocumentViewer({
    </>}
  </div>
  <DocumentPreview key={file.id} runtime={runtime} file={file} />
- </section></div>;
+ </section></div>, document.body);
 }
 
 function DocumentPreview({ runtime, file }) {

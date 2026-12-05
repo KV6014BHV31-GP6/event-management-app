@@ -184,7 +184,10 @@ async def test_native_organizer_cancel_role_change_while_event_locked(setup_nati
     async with sessions() as db:assert (await RegistrationService.cancel_user_registration(db,regs[0].id,org_id,organizer_owner=True)).status.value=='cancelled'
     async with sessions() as db:
         a=await db.get(RegistrationModel,regs[0].id);b=await db.get(RegistrationModel,regs[1].id)
-        assert a.cancelled_by_user_id==org_id and b.status.value=='approved'
+        from src.journey import allocation
+        assert a.cancelled_by_user_id==org_id and b.status.value=='waiting'
+        assert [o.data['registration_id'] for o in await allocation.offers(db,event)
+                if o.data['state']=='offered'] == [b.id]
     native_evidence('BE-R1',{'event_lock_wait_observed':True,'role_before_wait':'organizer','demotion_committed_before_unlock':True,'result':403,'state_after_refusal':status,'restored_role_authorized_cancel_and_promotion':'PASS'})
 
 @pytest.mark.parametrize('collision',['submission','identity'])

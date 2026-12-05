@@ -1,3 +1,5 @@
+import { ParticipantWaitlist } from './ParticipantWaitlist.jsx';
+import OrganizerWaitlistPolicy from './OrganizerWaitlistPolicy.jsx';
 import * as registrationGroups from './RegistrationGroups.jsx';
 import { zonedInputToIso, isoToZonedInput, formatEventDateTime } from './event-time.js';
 import { ApplicationDraftBoundary, clearApplicationDraft } from './journey-application-draft.jsx';
@@ -12,6 +14,7 @@ import { FilePicker, PrivateDocuments } from './FilePicker.jsx';
 import ApplicationSuccess from './ApplicationSuccess.jsx';
 import { eventPresentation, publicDiscovery, readDiscovery } from './event-discovery.js';
 import { ApplicationOptions, ApplicationSummary, ParticipantFields, applicationSources } from './ApplicationFields.jsx';
+import { demoTransport } from './demo-transport.js';
 const {RegistrationGroups, loadRegistrationOptions: readGroupOptions} = registrationGroups;
 const channelLabels = {flyer: 'Flyer', whatsapp_manual: 'Manual WhatsApp sharing', community_visit: 'Community visit',
   direct: 'Direct contact', unknown: 'Source not recorded', leader_referral: 'Leader referral'};
@@ -71,8 +74,9 @@ function ActionForm({title, fields = [], submit, busy, blocked = false, button =
     if (busy || submitting || blocked) return;
     const form = e.currentTarget;
     const values = Object.fromEntries(new FormData(form));
+    form.dataset.submitting = 'true';
     setSubmitting(true);
-    try { await submit(values, form); } finally { setSubmitting(false); }
+    try { await submit(values, form); } finally { delete form.dataset.submitting; setSubmitting(false); }
   }}>
     <h3>{tr(title)}</h3>
     <fieldset key={resetCount} className="application-fields-group" disabled={busy || submitting}>
@@ -176,6 +180,7 @@ function JourneySession({
   const [groupOptions, setGroupOptions] = useState(null);
   const editSection = useRef(null);
   const dirtyForm = useRef(null);
+  const dirtyForms = useRef(new Set());
   const recordDocs = useRef(null);
   const registrationDetails = useRef(null);
   const attendanceSection = useRef(null);
@@ -290,6 +295,9 @@ function JourneySession({
   const mutate = (path, data, version) => {
     const isApplication = path.endsWith('/applications');
     if (!guestWriteAllowed(path)) return;
+    if ([...dirtyForms.current].some(form => form.isConnected && form.dataset.submitting !== 'true')) {
+      setError(locale().startsWith('ms') ? 'Simpan atau buang perubahan borang sebelum tindakan lain.' : 'Save or discard the unsaved form before another action.'); return;
+    }
     return run(async () => {
       const mutationEpoch=recordEpoch.current;
       const targetRegistration=registrationId;
@@ -300,7 +308,8 @@ function JourneySession({
       if (path.startsWith('/registrations/') || path.startsWith('/offers/')) detailRead.current?.abort();
       const receipt = await client.mutate(path, isApplication ? prepared.payload : prepared, version);
       if (!active.current || mutationEpoch!==recordEpoch.current) return;
-      if (!dirtyForm.current?.isConnected || dirtyForm.current.getAttribute('aria-busy') === 'true') dirtyForm.current = null;
+      for (const form of dirtyForms.current) if (!form.isConnected || form.dataset.submitting === 'true') dirtyForms.current.delete(form);
+      if (!dirtyForm.current?.isConnected || dirtyForm.current.dataset.submitting === 'true') dirtyForm.current = null;
       setRetryRead(null);
       if (isApplication) {
         clearApplicationDraft(auth, eventId, initialRef);
@@ -337,7 +346,7 @@ function JourneySession({
           if ((path === root + '/offers/reconcile' || path === root + '/postpone' || path === root + '/cancel') && registration)
             await read('registration', '/registrations/' + targetRegistration, mutationEpoch);
           if (path.startsWith('/accounts')) await read('accounts', '/accounts', mutationEpoch);
-          if (path.startsWith('/outbox/') || path.endsWith('/reminders'))
+          if (loaded.outbox || path.startsWith('/outbox/') || path.endsWith('/reminders'))
             await read('outbox', '/outbox?event_public_id=' + encodeURIComponent(eventId), mutationEpoch);
         }
         if (active.current && mutationEpoch === recordEpoch.current) {
@@ -366,15 +375,23 @@ function JourneySession({
     if (owner) await Promise.all([read('stats', root + '/stats'), loadRegistrationOptions()]);
     else {
       await read('leaders', root + '/leaders');
-      await Promise.all([read('promotion', root + '/promotion'), read('outreach', root + '/outreach')]);
+      await Promise.all([read('stats', root + '/stats'), read('promotion', root + '/promotion'), read('outreach', root + '/outreach')]);
     }
   });
-  const loadEventOptions = () => run(async () => {
-    const options = {page: 1, pageSize: 24};
-    const events = owner
-      ? (await runtime.withVerifiedAccount((token, actor) => runtime.api.getOrganizerEvents(token, options, actor))).data
-      : publicDiscovery((await readDiscovery(runtime.api, options)).records);
-    if (active.current) setLoaded(old => ({...old, eventOptions: events}));
+  const loadEventOptions = (page = 1) => run(async () => {
+    const options = {page, pageSize: 24};
+    const result = owner
+      ? await runtime.withVerifiedAccount((token, actor) => runtime.api.getOrganizerEvents(token, options, actor))
+      : null;
+    const events = owner ? result.data : !staff ? publicDiscovery((await readDiscovery(runtime.api, options)).records) : await runtime.withVerifiedAccount(async token => {
+      const response = await demoTransport.fetch('/api/v2/me/leader-events', {headers: {Authorization: 'Bearer ' + token, Accept: 'application/json'}, cache:'no-store', credentials:'omit', redirect:'error'});
+      if (!response.ok) throw new Error('Unable to read assigned events. Please try again.');
+      const data = await response.json();
+      if (!Array.isArray(data.events) || data.events.some(event => !event.public_id || !event.title || !Object.hasOwn(event,"workflow")))
+        throw new Error('Assigned events could not be verified. Please try again.');
+      return data.events;
+    });
+    if (active.current) setLoaded(old => ({...old, eventOptions: events, eventOptionsPage: page, eventOptionsPages: result?.total_pages || 1}));
   });
   useEffect(() => {
     if (createOnly || !auth.user || !staff || initialRegistration) return;
@@ -569,15 +586,17 @@ function JourneySession({
   const readAgain = retryRead && <button type="button" className="button button-quiet" disabled={busy}
     onClick={() => run(retryRead, {keepMessage: true})}>{tr('Refresh saved information')}</button>;
   const manualRefresh = fn => {
-    if (dirtyForm.current?.isConnected && !window.confirm(tr('Discard unsaved edits and refresh this record?'))) return;
-    if (dirtyForm.current?.isConnected) {
-      if (dirtyForm.current.getAttribute('aria-label') === tr('Submit application')) clearApplicationDraft(auth, eventId, initialRef);
-      dirtyForm.current.reset();
+    const forms = [...dirtyForms.current].filter(form => form.isConnected);
+    if (forms.length && !window.confirm(tr('Discard unsaved edits and refresh this record?'))) return;
+    for (const form of forms) {
+      if (form.getAttribute('aria-label') === tr('Submit application')) clearApplicationDraft(auth, eventId, initialRef);
+      form.reset();
     }
+    dirtyForms.current.clear();
     dirtyForm.current = null;
     return fn();
   };
-  const markDirty = e => { if (e.target.form) dirtyForm.current = e.target.form; };
+  const markDirty = e => { if (e.target.form) { dirtyForm.current = e.target.form; dirtyForms.current.add(e.target.form); } };
   const groupName = (list, code) => {
     const ageLabel = Reflect.get(registrationGroups, 'storedAgeLabel');
     if (ageLabel && groupOptions)
@@ -603,21 +622,28 @@ function JourneySession({
       </button>
     )}{person && <>
       <h3>{personName}</h3>
+      {registration.offer && <section className="booking-offer">
+        {registration.offer?.expires_at && <OfferExpiry expires={registration.offer.expires_at} zone={zone}/>}
+        {!staff && registration.offer?.state === 'offered' && <div className="form-actions"><button className="button" disabled={busy || !registration.allowed_actions?.includes('accept_offer')} onClick={() => mutate('/offers/' + registration.offer.id + '/accept', {}, registration.offer.version)}>{tr('Accept held offer')}</button><button className="button button-quiet" disabled={busy || !registration.allowed_actions?.includes('decline_offer')} onClick={() => mutate('/offers/' + registration.offer.id + '/decline', {}, registration.offer.version)}>{tr('Decline offer')}</button></div>}
+      </section>}
+      {auth.user?.role === 'user' && typeof person.can_cancel === 'boolean' && <ParticipantWaitlist key={registrationId + ':' + registration.version}
+        runtime={runtime} auth={auth} registrationId={registrationId} navigate={navigate}
+        eventTimeZone={zone} onChanged={refreshRegistration} showOfferActions={false} />}
       <p>{tr('Application reference')}: {person.id}</p>{eventTitle && <p>{tr('Event')}: {eventTitle}</p>}
       <dl className="receipt">
         <dt>{tr('Age group')}</dt><dd>{groupName('age_groups', person.age_group_code)}</dd>
         <dt>{tr('Income group (optional)')}</dt><dd>{groupName('income_bands', person.income_band_code)}</dd>
         <dt>{tr('Phone')}</dt><dd>{person.phone || tr('Unavailable')}</dd>
         <dt>{tr('Source')}</dt><dd>{tr(channelLabels[registration.attribution?.source_kind] || 'Source not recorded')}</dd>
-        <dt>{tr('Booking')}</dt><dd><strong>{tr(registration.booking_state)}</strong></dd>
+        <dt>{tr('Booking')}</dt><dd><strong>{person.offer_expired && registration.booking_state === 'waitlisted' ? tr('Offer expired') : tr(registration.booking_state)}</strong></dd>
         <dt>{tr('Review')}</dt><dd>{tr(registration.review.state)} · {registration.review.reason || registration.review_reason}</dd>
       </dl>
       {registration.review.state === 'correction_requested' && Array.isArray(registration.review.correction_fields) &&
         <p>{tr('Correction requested')}: {registration.review.correction_fields.filter(k => correctionLabels[k] && (auth.user || k !== 'supporting_documents'))
           .map(k => tr(correctionLabels[k])).join(' · ')}</p>}
-      {registration.booking_state === 'waitlisted' && <p>{tr('Wait for a place to be offered. Check this booking for an update.')}</p>}
+      {!person.offer_expired && registration.booking_state === 'waitlisted' && <p>{tr('Wait for a place to be offered. Check this booking for an update.')}</p>}
       {registration.allocation && <p>{tr('Places available for this application')}: {registration.allocation.allocatable} · {tr(registration.allocation.pool)}</p>}
-      {registration.offer?.expires_at && <OfferExpiry expires={registration.offer.expires_at} zone={zone}/>}
+
       <button type="button" className="button button-quiet" onClick={() => setReceiptForRecord(true)}>{tr('Open application receipt')}</button>
       <div tabIndex={-1} ref={recordDocs}><PrivateDocuments runtime={runtime} recordId={registrationId} files={existingDocs} contextLabel={[eventTitle, personName, registrationId].filter(Boolean).join(' · ')} /></div>
       {(registration.correction_history || person.correction_history || []).map((entry, i) => <p key={i}>
@@ -644,7 +670,7 @@ function JourneySession({
           onChange={correctionChanged} onBlocked={setCorrectionBlocked} disabled={busy} />}
         {reReview && <label><input type="checkbox" name="confirm_re_review" required/>
           {tr('Changing these documents sends the booking for review and can release its place or offer.')}</label>}
-      </ActionForm>} {registration.allowed_actions?.includes('cancel') && <ActionForm title="Cancel booking" busy={busy} fields={[field('reason', 'Cancellation reason', 'textarea')]} submit={v => mutate('/registrations/' + registrationId + '/cancel', v, registration.version)} />} {!owner && registration.offer?.state === 'offered' && <div className="form-actions"><button className="button" disabled={busy || !registration.allowed_actions?.includes('accept_offer')} onClick={() => mutate('/offers/' + registration.offer.id + '/accept', {}, registration.offer.version)}>{tr('Accept held offer')}</button><button className="button button-quiet" disabled={busy || !registration.allowed_actions?.includes('decline_offer')} onClick={() => mutate('/offers/' + registration.offer.id + '/decline', {}, registration.offer.version)}>{tr('Decline offer')}</button></div>}</>}</details>
+      </ActionForm>} {registration.allowed_actions?.includes('cancel') && <ActionForm title="Cancel booking" busy={busy} fields={[field('reason', 'Cancellation reason', 'textarea')]} submit={v => mutate('/registrations/' + registrationId + '/cancel', v, registration.version)} />} </>}</details>
   );
   async function openCreated(id, epoch) {
     setLoaded(old => ({...old, createdId:id}));
@@ -707,7 +733,7 @@ function JourneySession({
       </div>
     );
   }
-  const outreachPanel = <details className="journey-section" ref={outreachDetails} open={owner ? undefined : true}><summary>{tr('Promotion and outreach')}</summary><button className="button button-quiet" disabled={busy} onClick={() => run(async()=>{await read('promotion',root+'/promotion');if(auth.user?.role==='leader')await read('leaders',root+'/leaders');})}>{tr('Read promotion')}</button><p>{tr('DEMO_TEMPLATE — editable text requires Organizer approval. WhatsApp sharing is manual.')}</p>{promotion && <><p>{tr('Status')}: {tr(promotion.state)} · {tr(promotion.paused?'Promotion paused':'Promotion active')}</p>{owner&&<button className="button button-quiet" disabled={busy} onClick={()=>mutate(root+'/promotion/pause',{paused:!promotion.paused},promotion.version)}>{tr(promotion.paused?'Resume promotion':'Pause promotion')}</button>}{owner && <button className="button" disabled={busy || promotion.state === 'approved'} onClick={() => mutate(root + '/promotion/approve', {}, promotion.version)}>{tr('Approve exact promotion text')}</button>}{promotion.state === 'approved' && !promotion.paused && !!promotion.public_url && <article className="approved-flyer">{location.protocol !== 'https:' && <p>{tr('This local link works on this device only.')}</p>}<h2>{promotion.flyer_data?.title}</h2><p>{promotion.approved_text}</p><p>{promotion.flyer_data?.location} · {flyerSchedule(promotion.flyer_data)}</p><a href={promotion.public_url}>{tr('Public event link')}</a><p className="flyer-print-url">{promotion.public_url}</p><div className="form-actions"><button className="button" onClick={()=>run(async()=>downloadApprovedFlyer(promotion))}>{tr('Download flyer')}</button><button className="button button-quiet" onClick={() => window.print()}>{tr('Print flyer')}</button><a className="button flyer-share" target="_blank" rel="noopener noreferrer" href={`https://wa.me/?text=${encodeURIComponent(promotion.approved_text + '\n' + promotion.public_url)}`}>{tr('Share on WhatsApp')}</a><button className="text-button" onClick={() => run(async () => {
+  const outreachPanel = <details className="journey-section" ref={outreachDetails} open={owner ? undefined : true}><summary>{tr('Promotion and outreach')}</summary><button className="button button-quiet" disabled={busy} onClick={() => manualRefresh(() => run(async()=>{await read('promotion',root+'/promotion');if(auth.user?.role==='leader')await read('leaders',root+'/leaders');}))}>{tr('Read promotion')}</button><p>{tr('DEMO_TEMPLATE — editable text requires Organizer approval. WhatsApp sharing is manual.')}</p>{promotion && <><p>{tr('Status')}: {tr(promotion.state)} · {tr(promotion.paused?'Promotion paused':'Promotion active')}</p><p>{(locale().startsWith('ms') ? 'Teks promosi yang disimpan' : 'Saved promotion text')}: {promotion.text || '—'}</p>{owner&&<button className="button button-quiet" disabled={busy} onClick={()=>mutate(root+'/promotion/pause',{paused:!promotion.paused},promotion.version)}>{tr(promotion.paused?'Resume promotion':'Pause promotion')}</button>}{owner && <button className="button" disabled={busy || promotion.state === 'approved'} onClick={() => { if (window.confirm((locale().startsWith('ms') ? 'Luluskan teks promosi yang disimpan ini?' : 'Approve this saved promotion text?') + '\n\n' + promotion.text)) mutate(root + '/promotion/approve', {}, promotion.version); }}>{tr('Approve exact promotion text')}</button>}{promotion.state === 'approved' && !promotion.paused && !!promotion.public_url && <article className="approved-flyer">{location.protocol !== 'https:' && <p>{tr('This local link works on this device only.')}</p>}<h2>{promotion.flyer_data?.title}</h2><p>{promotion.approved_text}</p><p>{promotion.flyer_data?.location} · {flyerSchedule(promotion.flyer_data)}</p><a href={promotion.public_url}>{tr('Public event link')}</a><p className="flyer-print-url">{promotion.public_url}</p><div className="form-actions"><button className="button" onClick={()=>run(async()=>downloadApprovedFlyer(promotion))}>{tr('Download flyer')}</button><button className="button button-quiet" onClick={() => window.print()}>{tr('Print flyer')}</button><a className="button flyer-share" target="_blank" rel="noopener noreferrer" href={`https://wa.me/?text=${encodeURIComponent(promotion.approved_text + '\n' + promotion.public_url)}`}>{tr('Share on WhatsApp')}</a><button className="text-button" onClick={() => run(async () => {
               await navigator.clipboard.writeText(promotion.approved_text + '\n' + promotion.public_url);
               setMessage(tr('Approved text copied.'));
             })}>{tr('Copy approved text')}</button></div></article>}</>}<details><summary>{tr('Edit promotion draft')}</summary><ActionForm key={promotion?.version} title="Save promotion draft" busy={busy} fields={[field('text', 'Promotion text', 'textarea', {
@@ -720,7 +746,7 @@ function JourneySession({
         ...v,
         reported_at: zonedInputToIso(v.reported_at, current?.workflow.timezone),
         quantity: +v.quantity
-      }))} />}<button className="button button-quiet" disabled={busy} onClick={() => run(() => read('outreach', root + '/outreach'))}>{tr('Read outreach reports')}</button>{loaded.outreach?.reports.length === 0 && <p>{tr('No outreach reports yet.')}</p>}{loaded.outreach?.reports.map(report => <article className="journey-message" key={report.id}><p>{tr(channelLabels[report.channel] || 'Unavailable')} · {report.quantity} · {momentLabel(report.reported_at, current?.workflow.timezone)}</p><p>{report.notes}</p></article>)}</details>;
+      }))} />}<button className="button button-quiet" disabled={busy} onClick={() => run(() => read('outreach', root + '/outreach'))}>{tr('Read outreach reports')}</button>{loaded.outreach?.reports.length === 0 && <p>{tr('No outreach reports yet.')}</p>}{loaded.outreach?.reports.map(report => <article className="journey-message" key={report.id}><p>{tr(channelLabels[report.channel] || 'Unavailable')} · {report.quantity} · {momentLabel(report.reported_at, current?.workflow.timezone)}</p>{owner && <p>{tr('Leader')}: {loaded.leaderAccounts?.accounts.find(a => a.id === report.leader_id)?.username || report.leader_id}</p>}<p>{report.notes}</p></article>)}</details>;
   const guestLookup = <details className="journey-section" ref={guestAccess} open={initialGuestLookup || undefined}><summary>{tr('Guest booking access — DEMO OTP')}</summary><p>{tr('Simulated local delivery. This does not verify real phone ownership. Codes and grants stay in page memory.')}</p><ActionForm key={loaded.applicationReceipt?.registration_id || ""} title="Request Demo OTP" busy={busy} fields={[field('registration_id', 'Registration reference', 'text', {
         value: registrationId
       }), field('phone', 'Phone')]} submit={v => {
@@ -825,7 +851,7 @@ function JourneySession({
    />
  )}
  {recordReceipt}{readAgain}{capacityChange && <CapacityChange {...capacityChange}/>} {pendingOperations}
- <section className="journey-section">{(staff || !loaded.publicEvent) && <h2>{tr('Selected event')}</h2>}{!staff && loaded.publicEvent && <PublicEventContext event={loaded.publicEvent}/>} {(staff||!eventId)&&<><button className="button button-quiet" disabled={busy} onClick={loadEventOptions}>{tr('Choose an event')}</button><label>{tr('Event')}<select value={eventId} disabled={busy} onChange={e => {
+ <section className="journey-section">{(staff || !loaded.publicEvent) && <h2>{tr('Selected event')}</h2>}{!staff && loaded.publicEvent && <PublicEventContext event={loaded.publicEvent}/>} {(staff||!eventId)&&<><button className="button button-quiet" disabled={busy} onClick={() => loadEventOptions()}>{tr('Choose an event')}</button><label>{tr('Event')}<select value={eventId} disabled={busy} onChange={e => {
           const selectedEvent = e.target.value;
           recordEpoch.current++;
           if (selectedEvent) {
@@ -847,11 +873,18 @@ function JourneySession({
           setGrant(null);
           setChallenge(null);
           setDemoCode('');
-        }}><option value="">{tr('Select event')}</option>{eventId && !loaded.eventOptions?.some(e => e.public_id === eventId) && <option value={eventId}>{current?.event.title || loaded.publicEvent?.title || tr('Selected event')}</option>}{loaded.eventOptions?.map(e => <option value={e.public_id} key={e.public_id}>{e.title}{loaded.eventOptions.some(other => other.public_id !== e.public_id && other.title === e.title) && ' · #' + e.public_id.slice(-6)}</option>)}</select></label></>}{staff && <button className="button" disabled={busy || !eventId} onClick={() => manualRefresh(openEventWorkspace ? openSelectedEvent : loadEvent)}>{tr('Read current event')}</button>}{current && <><h3>{current.event.title}</h3><p>{tr('Workflow')}: {tr(current.workflow.state)}</p><p>{current.event.location} · {momentLabel(current.event.start_time, current.workflow.timezone)}</p><button className="text-button" onClick={() => navigate('event', {
+        }}><option value="">{tr('Select event')}</option>{eventId && !loaded.eventOptions?.some(e => e.public_id === eventId) && <option value={eventId}>{current?.event.title || loaded.publicEvent?.title || tr('Selected event')}</option>}{loaded.eventOptions?.map(e => <option value={e.public_id} key={e.public_id}>{e.title}{loaded.eventOptions.some(other => other.public_id !== e.public_id && other.title === e.title) && ' · #' + e.public_id.slice(-6)}</option>)}</select></label>{owner && loaded.eventOptionsPages > 1 && <div className="pagination"><button type="button" disabled={busy || loaded.eventOptionsPage <= 1} onClick={() => loadEventOptions(loaded.eventOptionsPage - 1)}>{tr('Previous page')}</button><span>{tr('Page')} {loaded.eventOptionsPage} {tr('of')} {loaded.eventOptionsPages}</span><button type="button" disabled={busy || loaded.eventOptionsPage >= loaded.eventOptionsPages} onClick={() => loadEventOptions(loaded.eventOptionsPage + 1)}>{tr('Next page')}</button></div>}</>}{staff && <button className="button" disabled={busy || !eventId} onClick={() => manualRefresh(openEventWorkspace ? openSelectedEvent : loadEvent)}>{tr('Read current event')}</button>}{current && <><h3>{current.event.title}</h3><p>{tr('Workflow')}: {tr(current.workflow.state)}</p><p>{current.event.location} · {momentLabel(current.event.start_time, current.workflow.timezone)}</p><button className="text-button" onClick={() => navigate('event', {
           event: eventId
         })}>{tr('View public event')}</button></>}</section>
  {!owner && staff && current && outreachPanel}
  {!owner && staff && !eventId && <p>{tr('Choose an event assigned to you to open outreach and check-in.')}</p>}
+ {!owner && staff && !eventId && loaded.eventOptions?.length === 0 && <p>{tr('No events are currently assigned to you. Ask an Organizer about an assignment.')}</p>}
+ {!owner && staff && current && <section className="journey-section"><h2>{tr('Your assignment')}</h2>
+   {ownAssignment && <p>{tr('Reserved quota')}: {ownAssignment.reserved_quota}</p>}
+   {loaded.stats?.quota?.offline && <p>{tr('Offline places available to you')}: {loaded.stats.quota.offline.allocatable_for_viewer} · {tr('Your remaining reservation')}: {loaded.stats.quota.offline.reserved_remaining_by_leader?.[staffActor.id] ?? 0}</p>}
+   <p>{tr('Applications are subject to server review and current capacity.')}</p>
+   <button className="button" onClick={() => navigate('offline', {event:eventId})}>{tr('Open offline applications and recovery')}</button>
+ </section>}
  {owner && eventId && openEventWorkspace && <>
    <section className="journey-section">
      <h2>{tr('Applications and places')}</h2>
@@ -867,6 +900,7 @@ function JourneySession({
      {loaded.stats && <PoolPlaces data={loaded.stats}/>}
    </section>
    {registrationReview}
+   <OrganizerWaitlistPolicy key={auth.user.id + eventId} runtime={runtime} user={auth.user} eventId={eventId} />
  </>}
  {staff&&eventId&&current&&<div ref={attendanceSection} tabIndex={-1} id={receiptId + "-attendance"}><AttendanceWorkspace key={staffActor.id+eventId} runtime={runtime} client={client} actor={staffActor} eventId={eventId} onError={setError} onQueueState={setAttendanceBlocked}/></div>}
  {owner && !openEventWorkspace && <details className="journey-section"><summary>{tr('Create managed event')}</summary>{createForm}</details>}
@@ -899,28 +933,29 @@ function JourneySession({
           image_file_ids:editFiles.map(f=>f.id)}, timezone:v.timezone, registration_opens_at:times.registration_opens_at,
           registration_closes_at:times.registration_closes_at, ...(times.checkin_opens_at && {checkin_opens_at:times.checkin_opens_at,
             checkin_closes_at:times.checkin_closes_at})};
-      }, eventVersion)}><FilePicker key={current.workflow.version} runtime={runtime} purpose="event_image" disabled={busy} operationScope={'managed-edit:' + eventId} initialFiles={current.event.image_files||[]} onChange={editFilesChanged} onBlocked={editBlockedChanged}/></ActionForm><div className="form-actions"><button className="button" disabled={busy || current.workflow.state !== 'draft'} onClick={() => mutate(root + '/publish', {}, eventVersion)}>{tr('Publish')}</button><button className="button button-quiet" disabled={busy || current.workflow.state !== 'postponed'} onClick={() => mutate(root + '/resume', {
+      }, eventVersion)}><FilePicker key={current.workflow.version} runtime={runtime} purpose="event_image" disabled={busy} operationScope={'managed-edit:' + eventId} initialFiles={current.event.image_files||[]} onChange={editFilesChanged} onBlocked={editBlockedChanged}/></ActionForm><div className="form-actions"><button className="button" disabled={busy || current.workflow.state !== 'draft'} onClick={() => { if (window.confirm((locale().startsWith('ms') ? 'Terbitkan acara yang disimpan ini?' : 'Publish this saved event?') + '\n\n' + [current.event.title, current.event.overview, current.event.location, current.event.start_time, current.event.end_time, current.workflow.timezone, 'Online: ' + current.event.online_quota, 'Offline: ' + current.event.offline_quota, 'Version: ' + eventVersion].join('\n'))) mutate(root + '/publish', {}, eventVersion); }}>{tr('Publish')}</button><button className="button button-quiet" disabled={busy || current.workflow.state !== 'postponed'} onClick={() => mutate(root + '/resume', {
           notice: 'Synthetic event resumed.'
-        }, eventVersion)}>{tr('Resume event')}</button></div><ActionForm title="Postpone event" busy={busy} fields={[field('start_time', 'New start', 'datetime-local'), field('end_time', 'New end', 'datetime-local'), field('registration_closes_at', 'Registration closes', 'datetime-local'), field('checkin_opens_at', 'Check-in opens', 'datetime-local'), field('checkin_closes_at', 'Check-in closes', 'datetime-local'), field('notice', 'Change notice', 'textarea')]} submit={v => mutate(root + '/postpone', () => ({...schedule(v, current.workflow.timezone, current.workflow.registration_opens_at), notice:v.notice}), eventVersion)} /><ActionForm title="Cancel event" busy={busy} fields={[field('reason', 'Cancellation reason', 'textarea')]} submit={v => mutate(root + '/cancel', v, eventVersion)} /></details>}
- {staff && eventId && <details className="journey-section"><summary>{tr('Leader assignments and referral')}</summary><button className="button button-quiet" disabled={busy} onClick={() => run(() => read('leaders', root + '/leaders'))}>{tr('Read assignments')}</button>{loaded.leaders?.leaders.map(leader => <article key={leader.leader_id}><p>{tr('Reserved quota')}: {leader.reserved_quota} · {tr(leader.active ? 'Active' : 'Inactive')}</p>{leader.public_url && <a href={leader.public_url}>{tr('Public referral link')}</a>}</article>)}{owner && current && <ActionForm title="Assign leader" busy={busy} fields={[field('reserved_quota', 'Reserved quota', 'number', {
+        }, eventVersion)}>{tr('Resume event')}</button></div><ActionForm title="Postpone event" busy={busy} blocked={['completed','cancelled'].includes(current.workflow.state)} fields={[field('start_time', 'New start', 'datetime-local'), field('end_time', 'New end', 'datetime-local'), field('registration_closes_at', 'Registration closes', 'datetime-local'), field('checkin_opens_at', 'Check-in opens', 'datetime-local'), field('checkin_closes_at', 'Check-in closes', 'datetime-local'), field('notice', 'Change notice', 'textarea')]} submit={v => mutate(root + '/postpone', () => ({...schedule(v, current.workflow.timezone, current.workflow.registration_opens_at), notice:v.notice}), eventVersion)} /><ActionForm title="Cancel event" busy={busy} blocked={['completed','cancelled'].includes(current.workflow.state)} fields={[field('reason', 'Cancellation reason', 'textarea')]} submit={v => mutate(root + '/cancel', v, eventVersion)} /></details>}
+ {staff && eventId && <details className="journey-section"><summary>{tr('Leader assignments and referral')}</summary><button className="button button-quiet" disabled={busy} onClick={() => run(() => read('leaders', root + '/leaders'))}>{tr('Read assignments')}</button>{loaded.leaders?.leaders.map(leader => <article key={leader.leader_id}><p>{loaded.leaderAccounts?.accounts.find(a => a.id === leader.leader_id)?.username || leader.leader_id} · {tr('Reserved quota')}: {leader.reserved_quota} · {tr(leader.active ? 'Active' : 'Inactive')}</p>{leader.active && leader.public_url && <a href={leader.public_url}>{tr('Public referral link')}</a>}</article>)}{owner && current && <ActionForm title="Assign leader" busy={busy} fields={[field('reserved_quota', 'Reserved quota', 'number', {
         min: 0
       })]} submit={v => mutate(root + '/leaders', {
         leader_id: v.leader_id,
         reserved_quota: +v.reserved_quota,
         active: true
-      }, eventVersion)}><button type="button" className="text-button" disabled={busy} onClick={() => run(() => read('accounts', '/accounts?scope=assignable_leaders'))}>{tr('Load leader accounts')}</button><label>{tr('Leader')}<select name="leader_id" required>{loaded.accounts?.accounts.filter(a => a.role === 'leader' && a.enabled).map(a => <option key={a.id} value={a.id}>{a.username}</option>)}</select></label></ActionForm>} {owner && loaded.leaders?.leaders.map(leader => <div key={leader.leader_id}><p>{loaded.accounts?.accounts.find(a => a.id === leader.leader_id)?.username || tr('Assigned leader')} · {tr('Reserved quota')}: {leader.reserved_quota}</p><button className="button button-quiet" disabled={busy} onClick={() => mutate(root + '/leaders/' + leader.leader_id, {
+      }, eventVersion)}><button type="button" className="text-button" disabled={busy} onClick={() => run(() => read('leaderAccounts', '/accounts?scope=assignable_leaders'))}>{tr('Load leader accounts')}</button><label>{tr('Leader')}<select name="leader_id" required>{loaded.leaderAccounts?.accounts.filter(a => a.role === 'leader' && a.enabled).map(a => <option key={a.id} value={a.id}>{a.username}</option>)}</select></label></ActionForm>} {owner && loaded.leaders?.leaders.map(leader => <div key={leader.leader_id}><p>{loaded.leaderAccounts?.accounts.find(a => a.id === leader.leader_id)?.username || leader.leader_id} · {tr('Reserved quota')}: {leader.reserved_quota}</p><button className="button button-quiet" disabled={busy} onClick={() => { if (!leader.active || window.confirm((locale().startsWith('ms') ? 'Batalkan penugasan untuk' : 'Revoke assignment for') + ' ' + (loaded.leaderAccounts?.accounts.find(a => a.id === leader.leader_id)?.username || leader.leader_id) + '?')) mutate(root + '/leaders/' + leader.leader_id, {
           active: !leader.active
-        }, leader.version)}>{tr(leader.active ? 'Revoke assignment' : 'Activate assignment')}</button></div>)}</details>}
+        }, leader.version); }}>{tr(leader.active ? 'Revoke assignment' : 'Activate assignment')}</button></div>)}</details>}
  {owner && current && outreachPanel}
  {staff && eventId && <details className="journey-section"><summary>{tr('Demand, quota and instructions')}</summary><button className="button button-quiet" disabled={busy} onClick={() => run(() => read('stats', root + '/stats'))}>{tr('Read current statistics')}</button>{loaded.stats && <Statistics data={loaded.stats} actor={staffActor} />} {owner && current && <><ActionForm title="Save leader instruction" busy={busy} fields={[field('text', 'Instruction', 'textarea', {
           value: loaded.stats?.instruction?.text
         })]} submit={v => mutate(root + '/instruction', v, eventVersion)} /><button className="button button-quiet" disabled={busy} onClick={() => mutate(root + '/alerts', {}, eventVersion)}>{tr('Process demand alerts')}</button></>}</details>}
  {(!loaded.applicationReceipt || staff) && <details className="journey-section application-primary" open={!staff}>
    <summary>{tr('Your application')}</summary>
+   <p className="notice">{tr('Independent educational project. All activities are fictional. No medical appointments are booked.')}</p>
    {!loaded.applicationReceipt && auth.user?.role === 'user' && <p className="notice">{tr('Applying with your verified participant account: {{username}}', {username: auth.user.username})}</p>}
    {!loaded.applicationReceipt && guestAllowed && <p className="notice">
-     {tr('Guest application — no account will be created.')}{' '}
-     <button className="button button-quiet" onClick={() => navigate('login', {event: eventId})}>{tr('Log in as a participant')}</button>
+     <span>{tr('Guest application — no account will be created.')}</span> {tr('Guest form details, including sensitive information, are discarded when you leave this page.')}{' '}
+     <button className="button button-quiet" onClick={() => { if (window.confirm(tr('Going to login will discard the details entered in this guest form, including sensitive information. Continue?'))) navigate('login', {event: eventId, ref: initialRef}); }}>{tr('Log in as a participant')}</button>
    </p>}
    {!loaded.applicationReceipt && <p className="small muted">{tr('Pending means the organizer has received your application for review. No place is reserved.')}</p>}
    {loaded.applicationReceipt ? (
@@ -975,9 +1010,12 @@ function JourneySession({
           application: appCopy(v),
           eligibility_confirmed: true,
           eligibility_note: v.eligibility_note
-        }), eventVersion)}><RegistrationGroups /><p>{tr('Submitting explicitly confirms synthetic eligibility review. A cancelled booking is not reused.')}</p></ActionForm><button className="button button-quiet" disabled={busy} onClick={() => run(() => read('closeout', root + '/closeout'))}>{tr('Read closeout preview')}</button>{loaded.closeout && <Closeout data={loaded.closeout} actor={staffActor} />} <ActionForm title="Finalize completed event" busy={busy} blocked={!loaded.closeout || attendanceBlocked || pending.some(row=>row.path.startsWith(root+"/attendance"))} fields={[field('attestation', 'Local attendance reconciliation', 'text', {
+        }), eventVersion)}><RegistrationGroups /><p>{tr('Submitting explicitly confirms synthetic eligibility review. A cancelled booking is not reused.')}</p></ActionForm><button className="button button-quiet" disabled={busy} onClick={() => run(() => read('closeout', root + '/closeout'))}>{tr('Read closeout preview')}</button>{loaded.closeout && <Closeout data={loaded.closeout} actor={staffActor} />} <ActionForm title="Finalize completed event" busy={busy} blocked={!loaded.closeout || loaded.closeout.blockers.length > 0 || attendanceBlocked || pending.some(row=>row.path.startsWith(root+"/attendance"))} fields={[field('attestation', 'Local attendance reconciliation', 'text', {
           options: ['not confirmed', 'all local actions reconciled']
         })]} submit={v => run(async()=>{
+          if ([...dirtyForms.current].some(form => form.isConnected && form.dataset.submitting !== 'true')) {
+            setError(locale().startsWith('ms') ? 'Simpan atau buang perubahan borang sebelum tindakan lain.' : 'Save or discard the unsaved form before another action.'); return;
+          }
           const attendanceStore=createAttendanceStore();
           const unresolved=await attendanceStore.unresolved(staffActor,eventId);await attendanceStore.close();
           const unsyncedForms=(await runtime.offline.drafts(staffActor)).some(row=>row.event_public_id===eventId&&['draft','pending_sync','syncing','needs_review'].includes(row.state));
@@ -990,6 +1028,7 @@ function JourneySession({
            if (!active.current || epoch !== recordEpoch.current) return;
            setMessage(tr('Saved by server.') + ' · ' + tr('Finalize completed event'));
            const refresh = async () => {
+             await read('event', root, epoch);
              await read('closeout', root + '/closeout', epoch);
              setRetryRead(null);
              setMessage(tr('Finalize completed event') + ' · ' + tr('Updated from server.'));
@@ -1030,6 +1069,7 @@ function CapacityChange({before, after}) {
 function Statistics({
   data, actor
 }) {
+  if (!data.counts || !data.quota?.online || !data.quota?.offline || !data.attribution || !data.alert || !data.instruction) return <p role="status">{tr('Statistics unavailable. Refresh to retry.')}</p>;
   return <section><p>{tr('As of')}: {data.as_of_utc}</p><div className="journey-metrics">{Object.entries(data.counts).map(([name, value]) => <div key={name}><strong>{value}</strong><span>{tr(name)}</span></div>)}</div>{['online', 'offline'].map(pool => <p key={pool}>{tr(pool)}: {tr('Approved')} {data.quota[pool].approved} / {data.quota[pool].capacity} · {tr('Offer holds')} {data.quota[pool].offer_holds} · {tr('Available')} {data.quota[pool].available}</p>)}<PoolPlaces data={data}/><p>{tr('Attribution')}: {tr('direct')} {data.attribution.direct} · {tr('leader_referral')} {data.attribution.leader_referral} · {tr('unknown')} {data.attribution.unknown}</p><LeaderBreakdown data={data.leader_breakdown} actor={actor} total={data.counts.applications}/><p>{tr('Demand alert')}: {tr(data.alert.state)} · {tr('Threshold')} {data.alert.threshold} · {tr('Observed ratio')} {data.alert.observed_ratio}</p><p>{tr('Leader instruction')}: {data.instruction.text || tr('No instruction yet')}</p></section>;
 }
 function Closeout({

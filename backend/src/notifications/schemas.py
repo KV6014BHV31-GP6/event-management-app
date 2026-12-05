@@ -79,5 +79,6 @@ class RegistrationContext(BaseModel):
     event_end_time: datetime
     registration_status: str
     event_timezone: str = 'UTC'
+    booking_access: Literal['member', 'guest'] | None = None
 
     model_config = ConfigDict(from_attributes=True)

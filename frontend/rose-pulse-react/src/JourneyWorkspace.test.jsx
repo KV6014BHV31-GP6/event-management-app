@@ -656,6 +656,25 @@ it.each(['success','failed verification','delayed previous read','mismatched rea
 const outreachEventId='ABCDEFGHIJKLMNOPQRSTU';
 const secondOutreachEventId='BCDEFGHIJKLMNOPQRSTUV';
 const referralUrl='/?view=event&event='+outreachEventId+'&ref=approved-leader';
+it('leader selects only assigned events including rehearsal and can open offline drafts', async () => {
+  const actor={id:'leader-test',role:'leader'};
+  const rehearsal={public_id:'-AmZswKlKz_Z5Qrzir9US',title:'Rehearsal',workflow:{state:'published'},reserved_quota:2};
+  vi.spyOn(globalThis,'fetch').mockImplementation(async path => {
+    if (path === '/api/v2/me/leader-events') return response({events:[rehearsal]});
+    throw new Error('Unexpected request');
+  });
+  const navigate=vi.fn();
+  render(<JourneyWorkspace runtime={{withVerifiedAccount:fn=>fn('test-token',actor)}} auth={{user:actor,revision:1}} openEventWorkspace navigate={navigate}/>);
+  expect(await screen.findByRole('option',{name:'Rehearsal'})).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Offline drafts'}));
+  expect(navigate).toHaveBeenCalledWith('offline',{event:''});
+});
+it('leader sees an explicit empty assignment state', async () => {
+  const actor={id:'leader-test',role:'leader'};
+  vi.spyOn(globalThis,'fetch').mockResolvedValue(response({events:[]}));
+  render(<JourneyWorkspace runtime={{withVerifiedAccount:fn=>fn('test-token',actor)}} auth={{user:actor,revision:1}} openEventWorkspace navigate={()=>{}}/>);
+  expect(await screen.findByText('No events are currently assigned to you. Ask an Organizer about an assignment.')).toBeInTheDocument();
+});
 function outreachFixture(mode) {
   const actor={id:'outreach-leader',role:'leader'};
   const event=public_id=>({event:{...publicEvent,public_id,location:'Community hall'},workflow:{version:1,state:'published'}});
@@ -667,6 +686,7 @@ function outreachFixture(mode) {
     const [,id,suffix]=match;
     if(suffix==='') return response(event(id));
     if(suffix==='/leaders') return response({leaders:[{active:true,leader_id:actor.id,public_url:referralUrl}]});
+    if(suffix==='/stats') return response({...attributionStats(),quota:{...attributionStats().quota,offline:{...attributionStats().quota.offline,allocatable_for_viewer:2,reserved_remaining_by_leader:{[actor.id]:1}}}});
     if(suffix==='/promotion') return response({
       state:mode==='draft'?'draft':'approved',approved_text:'Meet at the hall.',paused:false,
       flyer_data:{title:'Community workshop',location:'Community hall',start_time:publicEvent.start_time,
@@ -862,4 +882,34 @@ it('S1 hides legacy offer identifiers and ignores a late receipt after a grant c
   expect(fetch.mock.calls.filter(([path]) => /\/(offers|receipts)\//.test(path))
     .map(([path, request]) => [path, request.method]))
     .toEqual([['/api/v2/operations/receipts/' + row.body.operation_id, 'GET']]);
+});
+
+it('lets the organizer reach an owned event beyond the first page', async () => {
+  const actor = {id:'synthetic-page-owner', role:'organizer'};
+  const getOrganizerEvents = vi.fn(async (_token, options) => ({
+    data: options.page === 1 ? Array.from({length:24}, (_,i)=>({public_id:`page-one-${i}`, title:`Event ${i+1}`, workflow:{state:'published'}})) :
+      [{public_id:'page-two-event', title:'Event 25', workflow:{state:'published'}}], total_pages:2,
+  }));
+  const runtime = {withVerifiedAccount: fn => fn('synthetic',actor), api:{getOrganizerEvents}};
+  render(<JourneyWorkspace runtime={runtime} auth={{user:actor,revision:1}} navigate={vi.fn()} openEventWorkspace/>);
+  fireEvent.click(screen.getByRole('button',{name:'Choose an event'}));
+  await screen.findByRole('option',{name:'Event 24'});
+  fireEvent.click(screen.getByRole('button',{name:'Next page'}));
+  await screen.findByRole('option',{name:'Event 25'});
+  expect(getOrganizerEvents).toHaveBeenLastCalledWith('synthetic',{page:2,pageSize:24},actor);
+});
+
+
+it('warns before guest form loss and carries the referral to login', async () => {
+  const navigate = vi.fn();
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => response({event_public_id:'123456789012345678901',active:true,attribution_kind:'leader_referral',leader_display_name:'Synthetic Leader'}));
+  render(<JourneyWorkspace runtime={{}} auth={{user:null,revision:1}} initialEvent="123456789012345678901" initialPublicEvent={publicEvent} initialRef="opaque-ref" navigate={navigate}/>);
+  await screen.findByText(/Referred by.*Synthetic Leader/);
+  const button = screen.getByRole('button',{name:'Log in as a participant'});
+  await userEvent.click(button);
+  expect(navigate).not.toHaveBeenCalled();
+  expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/discard.*sensitive/));
+  await userEvent.click(button);
+  expect(navigate).toHaveBeenCalledWith('login',{event:'123456789012345678901',ref:'opaque-ref'});
 });

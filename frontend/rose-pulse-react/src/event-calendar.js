@@ -1,3 +1,5 @@
+import { tr } from './i18n/index.js';
+
 const validId = id => /^[A-Za-z0-9_-]{21}$/.test(id);
 const dateField = date => new Date(date).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 const escapeText = value => String(value ?? '').replace(/\\/g, '\\\\')
@@ -32,6 +34,7 @@ export function eventCalendar(event, url, now = Date.now()) {
     'DTSTAMP:' + dateField(now), 'DTSTART:' + dateField(event.start_time),
     'DTEND:' + dateField(event.end_time), 'SUMMARY:' + escapeText(event.title),
     'LOCATION:' + escapeText(event.location),
+    'DESCRIPTION:' + escapeText(tr('Fictional educational activity. No medical appointment is booked.')),
     ...(url ? ['URL:' + url] : []),
     'END:VEVENT', 'END:VCALENDAR',
   ].map(foldLine).join('\r\n') + '\r\n';

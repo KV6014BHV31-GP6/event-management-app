@@ -1,0 +1,43 @@
+.nu-wa { --ink:#1e3930; --green:#215943; --muted:#64776c; height:100dvh; min-height:400px; display:flex; flex-direction:column; background:#f4f2e9; color:var(--ink); font:15px/1.5 Inter, 'Segoe UI', sans-serif; }
+.nu-wa *, .nu-wa *::before, .nu-wa *::after {box-sizing:border-box}
+.nu-wa button, .nu-wa select {font:inherit; cursor:pointer}
+.nu-wa button:focus-visible, .nu-wa select:focus-visible, .nu-wa summary:focus-visible {outline:3px solid #76b899; outline-offset:3px}
+.nu-wa button:disabled {opacity:.55; cursor:wait}
+.nu-wa-header {display:flex; align-items:center; gap:12px; padding:15px max(20px,calc((100vw - 1000px)/2)); background:#fff; border-bottom:1px solid #dce5db; flex:none}
+.nu-wa-header h1,.nu-wa-header p {margin:0}
+.nu-wa-header h1 {font-size:17px; line-height:1.25; letter-spacing:-.02em}
+.nu-wa-header p {font-size:12px; color:var(--muted); margin-top:2px}
+.nu-wa-back {border:0; background:transparent; color:var(--green); font-size:32px!important; line-height:1; padding:4px 8px}
+.nu-wa-avatar {display:grid; place-items:center; flex:none; width:43px; height:43px; background:#235d48; border-radius:50%; color:#fff; font-family:Georgia,serif; font-size:23px}
+.nu-wa-identity {flex:1; min-width:0}
+.nu-wa-refresh,.nu-wa-language select {background:transparent; border:1px solid #d5e2d8; border-radius:10px; color:var(--green); padding:8px 10px; font-size:12px!important; font-weight:700}
+.nu-wa-notice {display:flex; gap:12px; justify-content:center; align-items:center; padding:10px 20px; color:#625c3e; background:#faf5dd; font-size:12px; text-align:center}
+.nu-wa-notice strong {white-space:nowrap}
+.nu-wa-thread {flex:1; min-height:0; overflow:auto; background-color:#f3f1e9; background-image:radial-gradient(#9bb29f40 .8px,transparent .8px); background-size:19px 19px;}
+.nu-wa-thread-inner {max-width:740px; margin:auto; padding:25px 24px 50px}
+.nu-wa-list {list-style:none; padding:0; margin:0}
+.nu-wa-item {margin:0 0 25px}
+.nu-wa-date {text-align:center; color:#718175; font-size:11px; margin:0 0 11px}
+.nu-wa-bubble {background:#fff; padding:20px 23px 14px; border-radius:3px 18px 18px 18px; box-shadow:0 3px 16px #2745330c; border:1px solid #e5ebe3; max-width:620px; overflow-wrap:anywhere}
+.nu-wa-top {display:flex; justify-content:space-between; align-items:start; gap:12px; font-size:11px; font-weight:700; color:#48745e; letter-spacing:.02em; text-transform:uppercase}
+.nu-wa-top span:last-child {color:#718175; text-align:right}
+.nu-wa-bubble h2 {font-family:Georgia,serif; font-size:22px; line-height:1.25; margin:15px 0 10px; letter-spacing:-.02em}
+.nu-wa-payload {white-space:pre-wrap; margin:0; line-height:1.65; color:#31463c}
+.nu-wa-small {font-size:12px; color:#667b6d; margin:12px 0 0}
+.nu-wa-deadline {font-size:13px; font-weight:700; color:#74591a; background:#fbf6e3; padding:10px 12px; border-radius:8px; margin:15px 0 0}
+.nu-wa-actions {display:flex; gap:8px; flex-wrap:wrap; border-top:1px solid #e8eee8; padding-top:16px; margin-top:18px}
+.nu-wa-actions button,.nu-wa-state button {min-height:42px; border:1px solid var(--green); border-radius:9px; background:var(--green); color:#fff; padding:9px 16px; font-size:13px; font-weight:700}
+.nu-wa-actions .nu-wa-secondary {background:white; color:var(--green)}
+.nu-wa-actions .nu-wa-link {border-color:transparent; background:transparent; color:var(--green); margin-left:auto}
+.nu-wa-meta {font-size:11px; color:#738478; margin-top:14px}
+.nu-wa-meta summary {cursor:pointer}
+.nu-wa-meta p {margin:5px 0}
+.nu-wa-state {text-align:center; max-width:500px; padding:16px; margin:15px auto; color:#52695b}
+.nu-wa-state p {margin:0 0 12px}
+.nu-wa-error {background:#fff4eb; color:#7a473a; border-radius:12px}
+.nu-wa-sr {position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0)}
+@media(max-width:600px) { .nu-wa-header {padding:11px 13px; gap:8px} .nu-wa-header h1 {font-size:15px} .nu-wa-avatar {width:38px;height:38px} .nu-wa-refresh,.nu-wa-language select {padding:7px;font-size:11px!important} .nu-wa-notice {display:block; padding:8px 16px} .nu-wa-notice strong {margin-right:6px} .nu-wa-thread-inner {padding:20px 15px 35px} .nu-wa-bubble {padding:18px 17px 13px} .nu-wa-bubble h2 {font-size:20px} .nu-wa-actions .nu-wa-link {width:100%; text-align:left; margin-left:0; padding-left:0} }
+
+.nu-wa-header {background:#16543e; border-color:#16543e; color:#fff}
+.nu-wa-header p {color:#c3ded0} .nu-wa-back {color:#fff} .nu-wa-avatar {background:#f5f5e9;color:#16543e} .nu-wa-refresh,.nu-wa-language select {color:#fff;border-color:#ffffff55} .nu-wa-language option {color:#1e3930}
+.nu-wa-bubble {max-width:540px;padding:15px 17px 11px} .nu-wa-bubble h2 {font-size:19px;margin:10px 0 6px} .nu-wa-payload {line-height:1.5} .nu-wa-item {margin-bottom:18px} .nu-wa-date {margin-bottom:7px} .nu-wa-actions {margin-top:12px;padding-top:10px} .nu-wa-meta {margin-top:8px} .nu-wa-meta pre {white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; color:#52695b} .nu-wa-future {margin:22px 0; color:#52695b} .nu-wa-future > summary {cursor:pointer; background:#e5eee4; padding:12px 16px; border-radius:10px; font-weight:700} .nu-wa-future .nu-wa-list {margin-top:16px}
