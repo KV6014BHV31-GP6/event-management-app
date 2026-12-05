@@ -1,7 +1,7 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-05T15:27:34.559970+00:00",
+  "reviewed_at": "2026-12-05T15:40:36.649370+00:00",
   "reason": "Isolated adaptive booking, alerts, four-role UX and offline recovery candidate",
   "document_count": 541,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
@@ -13269,7 +13269,7 @@
     },
     {
       "path": "frontend/rose-pulse-react/src/WhatsAppConversation.jsx",
-      "revision": 4,
+      "revision": 5,
       "owner": "NUU05 candidate",
       "status": "draft",
       "revision_history": [
@@ -13293,16 +13293,23 @@
           "size_bytes": 21265,
           "superseded_at": "2026-12-05T15:27:34.559970+00:00",
           "reason": "Isolated adaptive booking, alerts, four-role UX and offline recovery candidate"
+        },
+        {
+          "revision": 4,
+          "sha256": "37b1b950547e9bc735086582ab6afe3976e240e55c9fcaa8b52a0d9df47eb924",
+          "size_bytes": 22912,
+          "superseded_at": "2026-12-05T15:40:36.649370+00:00",
+          "reason": "Isolated adaptive booking, alerts, four-role UX and offline recovery candidate"
         }
       ],
       "dependencies": [],
       "document_id": "NUU05-531",
-      "sha256": "37b1b950547e9bc735086582ab6afe3976e240e55c9fcaa8b52a0d9df47eb924",
-      "size_bytes": 22912
+      "sha256": "0b75bdceea04782fedb4e5b6d1be3fad77b303ba5434691374c09d60233b6188",
+      "size_bytes": 23265
     },
     {
       "path": "frontend/rose-pulse-react/src/WhatsAppConversation.test.jsx",
-      "revision": 4,
+      "revision": 5,
       "owner": "NUU05 candidate",
       "status": "draft",
       "revision_history": [
@@ -13326,12 +13333,19 @@
           "size_bytes": 14672,
           "superseded_at": "2026-12-05T15:27:34.559970+00:00",
           "reason": "Isolated adaptive booking, alerts, four-role UX and offline recovery candidate"
+        },
+        {
+          "revision": 4,
+          "sha256": "41cd6325a3e9e10aeece876d3317ad8cdbf5c52452c705e278cf069497dfefff",
+          "size_bytes": 18481,
+          "superseded_at": "2026-12-05T15:40:36.649370+00:00",
+          "reason": "Isolated adaptive booking, alerts, four-role UX and offline recovery candidate"
         }
       ],
       "dependencies": [],
       "document_id": "NUU05-532",
-      "sha256": "41cd6325a3e9e10aeece876d3317ad8cdbf5c52452c705e278cf069497dfefff",
-      "size_bytes": 18481
+      "sha256": "e75b5781b8a29c211fb9fc28c9756188a807ba4afbf6eeb85dd95cf2fe5e4f00",
+      "size_bytes": 19261
     },
     {
       "path": "frontend/rose-pulse-react/src/offline/README.md",

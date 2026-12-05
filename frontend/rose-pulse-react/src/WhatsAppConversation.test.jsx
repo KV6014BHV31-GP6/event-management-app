@@ -243,3 +243,18 @@ it('replaces uncertainty when a later read reveals the terminal status', async (
   expect(await screen.findByText('The latest booking read showed Confirmed. The response to your request was not verified; open the booking to check its receipt.')).toBeTruthy();
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
 });
+
+it('shows a terminal expiry without recommending a retry', async () => {
+  let sent = 0;
+  vi.spyOn(demoTransport,'fetch').mockImplementation(async url => {
+    if (url.startsWith('/api/v2/notifications/')) return reply({messages:[sent ? {...offer,cta:{kind:'view_booking',href:offer.cta.href}} : offer]});
+    sent++;
+    return {ok:false,status:409,json:async()=>({detail:{code:'OFFER_EXPIRED',message:'Offer expired'}})};
+  });
+  show();
+  fireEvent.click(await screen.findByRole('button',{name:'Accept place'}));
+  expect(await screen.findByText(/offer expired before your reply arrived/)).toBeTruthy();
+  expect(screen.queryByRole('button',{name:'Try again'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
+  expect(sent).toBe(1);
+});
