@@ -196,3 +196,50 @@ it('bounds a read even if the transport does not settle after abort', async () =
   expect(screen.getByText('Updates could not be verified. Refresh to respond to an offer.')).toBeTruthy();
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
 });
+
+it('labels dry-run adapter payloads as local previews in EN and BM without relabelling provider attempts', async () => {
+  const delivered={...offer,id:'delivered',registration_id:'reg2',event_title:'Delivered event',delivery_status:'accepted',cta:null};
+  vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[offer,delivered]}));
+  render(<I18nextProvider i18n={i18n}><WhatsAppConversation runtime={runtime} auth={auth} navigate={vi.fn()}/></I18nextProvider>);
+  expect(await screen.findByText('Message source: Local preview payload')).toBeTruthy();
+  expect(screen.getByText('Message source: Provider request payload')).toBeTruthy();
+  await act(async()=>{await i18n.changeLanguage('ms');});
+  expect(screen.getByText('Sumber mesej: Kandungan pratonton setempat')).toBeTruthy();
+});
+it('exposes the complete selected title outside the native selector', async () => {
+  const title='A very long synthetic event title for a narrow phone viewport';
+  const other={...offer,id:'other',registration_id:'reg2',event_title:title,kind:'waitlisted',cta:null};
+  vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[other,offer]}));
+  const {container}=render(<I18nextProvider i18n={i18n}><WhatsAppConversation runtime={runtime} auth={auth} navigate={vi.fn()}/></I18nextProvider>);
+  fireEvent.change(await screen.findByLabelText('Choose a booking'),{target:{value:'reg2'}});
+  expect(container.querySelector('.nu-wa-filter-selected').textContent).toBe('Selected booking: '+title);
+});
+it.each([['accept','approved','Confirmed'],['decline','cancelled','Cancelled']])('reports a fresh %s readback without claiming receipt recovery', async (choice,status,label) => {
+  let reads=0,writes=0;
+  vi.spyOn(demoTransport,'fetch').mockImplementation(async url => {
+    if(url.startsWith('/api/v2/notifications/')) {reads++; return reply({messages:[reads===1 ? offer : {...offer,registration_status:status,cta:{kind:'view_booking',href:offer.cta.href}}]});}
+    writes++; throw new TypeError('lost response');
+  });
+  show(); await screen.findByRole('button',{name:choice==='accept'?'Accept place':'Decline offer'});
+  fireEvent.click(screen.getByRole('button',{name:choice==='accept'?'Accept place':'Decline offer'}));
+  expect(await screen.findByText(`The latest booking read showed ${label}. The response to your request was not verified; open the booking to check its receipt.`)).toBeTruthy();
+  expect(screen.queryByText('The result could not be confirmed. Refresh your booking before trying again.')).toBeNull();
+  expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Decline offer'})).toBeNull();
+  expect(writes).toBe(1);
+  expect(JSON.parse(localStorage.getItem('rose.demo.synthetic.operations.person1'))).toHaveLength(1);
+});
+
+it('replaces uncertainty when a later read reveals the terminal status', async () => {
+  let reads=0;
+  vi.spyOn(demoTransport,'fetch').mockImplementation(async url => {
+    if (!url.startsWith('/api/v2/notifications/')) throw new TypeError('lost response');
+    reads++; return reply({messages:[reads < 3 ? offer : {...offer,registration_status:'approved',cta:{kind:'view_booking',href:offer.cta.href}}]});
+  });
+  show(); await screen.findByRole('button',{name:'Accept place'});
+  fireEvent.click(screen.getByRole('button',{name:'Accept place'}));
+  expect(await screen.findByText('The result could not be confirmed. Refresh your booking before trying again.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:'Refresh'}));
+  expect(await screen.findByText('The latest booking read showed Confirmed. The response to your request was not verified; open the booking to check its receipt.')).toBeTruthy();
+  expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
+});
