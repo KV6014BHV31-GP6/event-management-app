@@ -507,7 +507,7 @@ function Shell({ children }) {
             : tr(items.find(item => item.view === route.view)?.label || "ROSE · PULSE")}</p>
         </header>
         <div className="toolbar">
-          {!taskView && <form className="search" role="search" onSubmit={submitSearch}>
+          {!taskView && route.view !== "home" && <form className="search" role="search" onSubmit={submitSearch}>
             <Icon name="search" size={18} />
             <label className="sr-only" htmlFor="global-search">
               {tr("Search events")}
@@ -887,12 +887,25 @@ function Events({ home = false }) {
           <p className="eyebrow">{tr("WOMEN’S HEALTH · ROSE PULSE")}</p>
           <h1 id="intro-title">{tr("Cervical screening, closer to home.")}</h1>
           <p>{tr("Free screening for women in B40 communities. Apply online or get help from a community leader.")}</p>
-          <div className="intro-actions">
-            <Link view="events" className="button">{tr("Find events")}</Link>
-            <Link view={auth.user ? "registrations" : "operations"} params={auth.user ? undefined : {booking: "1"}} className="button button-quiet">{tr("Check my application")}</Link>
+        </div>
+        <div className="home-actions">
+          <form role="search" onSubmit={event => {
+            event.preventDefault();
+            navigate("events", {keyword: event.currentTarget.elements.term.value.trim(), group:"all", page:1, pageSize:6});
+          }}>
+            <label htmlFor="home-search">{tr("Search events")}</label>
+            <div className="home-search-row">
+              <input id="home-search" name="term" type="search" maxLength={120}
+                placeholder={tr("Topic, venue")} />
+              <button type="submit" className="button">{tr("Find events")}</button>
+            </div>
+          </form>
+          <div className="home-next">
+              <Link view={auth.user ? "registrations" : "operations"} params={auth.user ? undefined : {booking:"1"}}>{tr("Check my application")}</Link>
+              {auth.user?.role === "user" && <Link view="whatsapp">{tr("Booking updates")} · WhatsApp</Link>}
+
           </div>
         </div>
-        <img className="community-intro-photo" src="/images/community-lake.jpg" width="360" height="180" alt="" />
       </section>}
       {!home && (
         <Heading

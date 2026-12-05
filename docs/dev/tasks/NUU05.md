@@ -3,3 +3,5 @@ Parent 62dc6a3f7a52b73e46b6d7ec24b2431f4138060f. Verify chronological eligibilit
 Run backend pytest with isolated native fixtures, frontend npm test and npm run build, then node --test frontend/dev-server.test.mjs. Local gate results, launcher and build receipts live in the accompanying NUU05 workspace. Independent gate precedes capture. No formal release approved.
 
 Guarded UX revision. Compare 220aca4 and this revision on one frozen booking state. Includes form focus and live review, public discovery cache (30s), accessible menu, per-pool review, draft recovery and urgent booking navigation.
+
+Experience revision extends recording SHA dd158e3 with homepage search, pending shortcut and a foreground WhatsApp refresh every 20s. Core booking, policy and transport contracts unchanged. Use Start.cmd -Recording -Replay to reproduce the film build.

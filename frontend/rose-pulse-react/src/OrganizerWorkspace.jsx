@@ -125,13 +125,22 @@ function OwnedEventList({ runtime, auth, navigate, home, selectedEvent }) {
   const ordered = home ? [...events].sort((a, b) =>
     Number(b.public_id === selected) - Number(a.public_id === selected) ||
     (pendingByEvent.get(b.id) || 0) - (pendingByEvent.get(a.id) || 0)) : events;
-  const openEvent = (view, event) => {
+  // Private preview is always re-fetched at the destination. Match only this
+  // owner's visible managed events, never undefined internal IDs.
+  const reviewable = home && !state.loading && !state.error && !pendingError
+    ? (pending || []).filter(r => r.status === "pending" && /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/.test(r.id))
+      .map(row => ({row, event: events.find(e => e.workflow && (row.event_public_id
+        ? row.event_public_id === e.public_id : e.id != null && row.event_id === e.id))}))
+      .filter(x => x.event)
+      .sort((a,b) => (Date.parse(a.row.created_at) || Infinity) - (Date.parse(b.row.created_at) || Infinity)
+        || a.row.id.localeCompare(b.row.id))[0] : null;
+  const openEvent = (view, event, registration) => {
     try {
       sessionStorage.setItem(selectedEventKey, event.public_id);
     } catch {
       // Navigation works with browser storage disabled.
     }
-    navigate(view, { event: event.public_id });
+    navigate(view, { event: event.public_id, ...(registration ? {registration} : {}) });
   };
   return (
     <section>
@@ -159,6 +168,12 @@ function OwnedEventList({ runtime, auth, navigate, home, selectedEvent }) {
           </button>
         </p> : pending ? <p>{tr("Applications awaiting review: {{count}}", { count: pending.length })}</p>
           : <p role="status">{tr("Loading pending applications…")}</p>}
+        {reviewable && <div className="pending-shortcut">
+          <div><strong>{reviewable.event.title}</strong><br/>{reviewable.row.first_name} {reviewable.row.last_name}</div>
+          <button className="button" onClick={() => openEvent("operations",reviewable.event,reviewable.row.id)}>
+            {tr("Open pending application")} →
+          </button>
+        </div>}
       </div>}
       <div className="registration-list">
         {ordered.map((event) => {

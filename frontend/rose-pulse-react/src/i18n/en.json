@@ -1390,5 +1390,9 @@
   "Select for review": "Select for review",
   "More applications are available in the review list.": "More applications are available in the review list.",
   "Select a person, then read the registration to review their details and supporting documents.": "Select a person, then read the registration to review their details and supporting documents.",
-  "No applications are awaiting review for this event.": "No applications are awaiting review for this event."
+  "No applications are awaiting review for this event.": "No applications are awaiting review for this event.",
+  "Booking updates": "Booking updates",
+  "Search events, places or topics": "Search events, places or topics",
+  "Topic, venue": "Topic, venue",
+  "Open pending application": "Open pending application"
 }

@@ -1,6 +1,6 @@
 import React from 'react';
 import {afterEach, expect, it, vi} from 'vitest';
-import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {I18nextProvider} from 'react-i18next';
 import {i18n} from './i18n/index.js';
 import WhatsAppConversation from './WhatsAppConversation.jsx';
@@ -11,7 +11,7 @@ const runtime = {withVerifiedAccount: fn => fn('synthetic-token',actor)};
 const offer = {id:'notice1',kind:'waitlist_offer',message:'Exact payload\nVenue: Test hall',event_public_id:'event1',event_title:'Sample event',registration_id:'reg1',registration_status:'waiting',delivery_status:'dry_run',external_delivery:false,message_source:'adapter_argument',cta:{kind:'review_offer',href:'/?view=operations&event=event1&registration=reg1',offer_id:'offer1',offer_version:3,expires_at:'2030-01-01T00:00:00Z'}};
 const reply = data => ({ok:true,json:async()=>data});
 function show() {return render(<I18nextProvider i18n={i18n}><WhatsAppConversation runtime={runtime} auth={auth} registrationId="reg1" navigate={vi.fn()}/></I18nextProvider>);}
-afterEach(async () => {cleanup();localStorage.clear();vi.restoreAllMocks();await i18n.changeLanguage('en');});
+afterEach(async () => {cleanup();vi.useRealTimers();localStorage.clear();vi.restoreAllMocks();await i18n.changeLanguage('en');});
 it('posts the active offer decision with its version and rereads booking messages', async () => {
   let reads = 0, body;
   vi.spyOn(demoTransport,'fetch').mockImplementation(async (url, options) => {
@@ -102,4 +102,97 @@ it('shows a recoverable message when the inbox cannot load', async () => {
   show();
   expect(await screen.findByText('Could not load the latest updates. Check your connection and try again.')).toBeTruthy();
   expect(screen.getByRole('button',{name:'Try again'})).toBeTruthy();
+});
+
+const deferred = () => {let resolve, reject; const promise = new Promise((yes,no) => {resolve=yes;reject=no;}); return {promise,resolve,reject};};
+it('polls without blanking, coalesces focus reads and preserves selected booking', async () => {
+  const other={...offer,id:'other',registration_id:'reg2',event_title:'Another event',kind:'waitlisted',cta:null};
+  const wait=deferred(); let reads=0;
+  vi.spyOn(demoTransport,'fetch').mockImplementation(async () => ++reads === 1 ? reply({messages:[other]}) : wait.promise);
+  vi.useFakeTimers(); render(<I18nextProvider i18n={i18n}><WhatsAppConversation runtime={runtime} auth={auth} navigate={vi.fn()}/></I18nextProvider>);
+  await act(async()=>{}); expect(screen.getByRole('heading',{name:'Another event'})).toBeTruthy();
+  await act(async()=>{vi.advanceTimersByTime(20000);});
+  expect(reads).toBe(2); expect(screen.getByRole('heading',{name:'Another event'})).toBeTruthy();
+  await act(async()=>{fireEvent(window,new Event('focus'));}); expect(reads).toBe(2);
+  await act(async()=>{wait.resolve(reply({messages:[other,offer]}));});
+  expect(screen.getByRole('button',{name:'Accept place'})).toBeTruthy();
+  const selector=screen.getByLabelText('Choose a booking'); fireEvent.change(selector,{target:{value:'reg2'}});
+  expect(selector.value).toBe('reg2'); selector.focus();
+  await act(async()=>{fireEvent(window,new Event('focus'));});
+  expect(screen.getByLabelText('Choose a booking').value).toBe('reg2');
+  expect(document.activeElement).toBe(selector);
+});
+it('discards a pre-decision read and queues focus refresh until the decision finishes', async () => {
+  const oldRead=deferred(), post=deferred(); let reads=0,writes=0;
+  vi.spyOn(demoTransport,'fetch').mockImplementation(async (url,options) => {
+    if (url.startsWith('/api/v2/notifications/')) {reads++; if(reads===1)return reply({messages:[offer]}); if(reads===2)return oldRead.promise; return reply({messages:[{...offer,registration_status:'approved',cta:{kind:'view_booking',href:offer.cta.href}}]});}
+    writes++; const body=JSON.parse(options.body); await post.promise; return reply({...body,outcome:'applied'});
+  });
+  vi.useFakeTimers(); show(); await act(async()=>{}); expect(screen.getByRole('button',{name:'Accept place'})).toBeTruthy();
+  await act(async()=>{vi.advanceTimersByTime(20000);}); expect(reads).toBe(2);
+  fireEvent.click(screen.getByRole('button',{name:'Accept place'}));
+  await act(async()=>{fireEvent(window,new Event('focus'));}); expect(reads).toBe(2);
+  await act(async()=>{post.resolve();});
+  expect(writes).toBe(1); expect(reads).toBeGreaterThanOrEqual(3);
+  expect(screen.getByText('Current booking status: Confirmed')).toBeTruthy();
+  await act(async()=>{oldRead.resolve(reply({messages:[offer]}));});
+  expect(screen.getByText('Current booking status: Confirmed')).toBeTruthy();
+  expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
+});
+it('on refresh failure keeps the thread but disables stale offers until a successful foreground read', async () => {
+  let reads=0; vi.spyOn(demoTransport,'fetch').mockImplementation(async()=>{reads++;if(reads===2)throw new TypeError('offline');return reply({messages:[offer]});});
+  vi.useFakeTimers(); show(); await act(async()=>{}); expect(screen.getByRole('button',{name:'Accept place'})).toBeTruthy();
+  await act(async()=>{vi.advanceTimersByTime(20000);});
+  expect(screen.getByRole('heading',{name:'Sample event'})).toBeTruthy();
+  expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
+  expect(screen.getByText('Updates could not be verified. Refresh to respond to an offer.')).toBeTruthy();
+  await act(async()=>{fireEvent(window,new Event('focus'));});
+  expect(screen.getByRole('button',{name:'Accept place'})).toBeTruthy();
+});
+it('does not poll in the background or offline and checks promptly on return', async () => {
+  let visible='visible', online=true, reads=0;
+  Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>visible});
+  Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>online});
+  vi.spyOn(demoTransport,'fetch').mockImplementation(async()=>{reads++;return reply({messages:[offer]});});
+  vi.useFakeTimers(); show(); await act(async()=>{}); expect(screen.getByRole('button',{name:'Accept place'})).toBeTruthy();
+  visible='hidden'; fireEvent(document,new Event('visibilitychange'));
+  await act(async()=>{vi.advanceTimersByTime(40000);}); expect(reads).toBe(1);
+  visible='visible'; online=false; fireEvent(document,new Event('visibilitychange'));
+  await act(async()=>{vi.advanceTimersByTime(20000);}); expect(reads).toBe(1);
+  online=true; await act(async()=>{fireEvent(window,new Event('online'));}); expect(reads).toBe(2);
+  delete document.visibilityState; delete navigator.onLine;
+});
+
+it('discards an in-flight read after logout and stops later polling', async () => {
+  const wait=deferred();let reads=0;
+  vi.spyOn(demoTransport,'fetch').mockImplementation(async()=>{reads++;return reads===1 ? reply({messages:[offer]}) : wait.promise;});
+  vi.useFakeTimers();
+  const view=render(<I18nextProvider i18n={i18n}><WhatsAppConversation runtime={runtime} auth={auth} navigate={vi.fn()}/></I18nextProvider>);
+  await act(async()=>{}); expect(screen.getByRole('button',{name:'Accept place'})).toBeTruthy();
+  await act(async()=>{vi.advanceTimersByTime(20000);}); expect(reads).toBe(2);
+  view.rerender(<I18nextProvider i18n={i18n}><WhatsAppConversation runtime={runtime} auth={{user:null,revision:2,checking:false}} navigate={vi.fn()}/></I18nextProvider>);
+  await act(async()=>{wait.resolve(reply({messages:[offer]}));vi.advanceTimersByTime(40000);});
+  expect(screen.queryByRole('heading',{name:'Sample event'})).toBeNull(); expect(reads).toBe(2);
+});
+
+it('does not re-enable an offer with an unresolved decision after successful refresh', async () => {
+  let writes=0;
+  vi.spyOn(demoTransport,'fetch').mockImplementation(async url => {if(url.startsWith('/api/v2/notifications/')) return reply({messages:[offer]}); writes++; throw new TypeError('response lost');});
+  show(); await screen.findByRole('button',{name:'Accept place'});
+  fireEvent.click(screen.getByRole('button',{name:'Accept place'}));
+  expect(await screen.findByText('A response is awaiting verification. Open your booking to reconcile it.')).toBeTruthy();
+  expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Refresh'}));
+  await waitFor(()=>expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull());
+  expect(writes).toBe(1);
+});
+
+it('bounds a read even if the transport does not settle after abort', async () => {
+  let reads=0; const never=deferred();
+  vi.spyOn(demoTransport,'fetch').mockImplementation(async()=>{reads++; return reads===1 ? reply({messages:[offer]}) : never.promise;});
+  vi.useFakeTimers(); show(); await act(async()=>{});
+  await act(async()=>{vi.advanceTimersByTime(20000);}); expect(reads).toBe(2);
+  await act(async()=>{vi.advanceTimersByTime(15000);});
+  expect(screen.getByText('Updates could not be verified. Refresh to respond to an offer.')).toBeTruthy();
+  expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
 });
