@@ -40,10 +40,9 @@ function DocumentSession({ runtime, files, thumbnailOnly, contextLabel, initialI
      {tr('View submitted documents')}
    </button>}
  {cards}
- {selected && <DocumentViewer runtime={runtime} files={files} index={selected.index} contextLabel={contextLabel}
+ {selected && <DocumentViewer runtime={runtime} files={files} index={selected.index} contextLabel={contextLabel} trigger={selected.trigger}
    onNavigate={index => setSelected(current => ({ ...current, index }))} onClose={() => {
       setSelected(null);
-      selected.trigger?.focus();
     }} />}</section>;
 }
 function usePrivateBlob(runtime, file, enabled = true, attempt = 0) {
@@ -134,6 +133,7 @@ function DocumentCard({
 }
 function DocumentViewer({
   runtime,
+  trigger,
   files,
   index,
   contextLabel,
@@ -152,8 +152,9 @@ function DocumentViewer({
     return () => {
       outside.forEach(element => { element.inert = false; });
       document.body.style.overflow = previous;
+      if (trigger?.isConnected) trigger.focus({preventScroll:true});
     };
-  }, []);
+  }, [trigger]);
   const keyboard = event => {
     if (['Escape','Tab'].includes(event.key)) event.stopPropagation();
     if (event.key === 'Escape') {

@@ -1,7 +1,7 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-05T14:21:29.473618+00:00",
+  "reviewed_at": "2026-12-05T14:29:56.385502+00:00",
   "reason": "Isolated adaptive booking, alerts, four-role UX and offline recovery candidate",
   "document_count": 541,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
@@ -9368,7 +9368,7 @@
     {
       "document_id": "DEMO-DOC-0BE31B8D84278C30",
       "path": "frontend/rose-pulse-react/src/PrivateDocuments.jsx",
-      "revision": 5,
+      "revision": 6,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -9399,13 +9399,20 @@
           "size_bytes": 9807,
           "superseded_at": "2026-12-05T13:51:39.293735+00:00",
           "reason": "Isolated adaptive booking, alerts, four-role UX and offline recovery candidate"
+        },
+        {
+          "revision": 5,
+          "sha256": "85de93fdd60a2d4b674e5d8f0abf79129d14c9546fd65b439a6c6db4db18bc02",
+          "size_bytes": 10123,
+          "superseded_at": "2026-12-05T14:29:56.385502+00:00",
+          "reason": "Isolated adaptive booking, alerts, four-role UX and offline recovery candidate"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "85de93fdd60a2d4b674e5d8f0abf79129d14c9546fd65b439a6c6db4db18bc02",
-      "size_bytes": 10123
+      "sha256": "8fcc6630b33c89e4a0630a9406f2a37c9da7d0821b541b63b0118d971ade60d5",
+      "size_bytes": 10204
     },
     {
       "document_id": "DEMO-DOC-84C1EC662C97296B",
