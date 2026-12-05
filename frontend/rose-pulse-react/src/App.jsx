@@ -1,4 +1,5 @@
 import { legacyEventFormValues, legacyEventControllerValues } from "./legacy-event-time.js";
+import "./guest.css";
 import { eventTimeZone, formatEventSchedule, formatEventTime } from "./shell-event-time.js";
 import { ShellRegistrationList } from "./ShellRegistrationList.jsx";
 import ShellUpdate from "./pwa/ShellUpdate.jsx";
@@ -243,12 +244,31 @@ function Shell({ children }) {
   const { auth, route, runtime, navigate } = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuTrigger = useRef(null);
+  const menuPanel = useRef(null);
+  const closeNavigation = () => {
+    setMenuOpen(false);
+    menuTrigger.current?.focus();
+  };
   useEffect(() => {
     if (!menuOpen) return;
+    const panel = menuPanel.current;
+    const focusable = () => Array.from(panel?.querySelectorAll('a[href], button:not([disabled])') || []);
+    focusable()[0]?.focus();
     const close = e => {
       if (e.key === "Escape") {
-        setMenuOpen(false);
-        menuTrigger.current?.focus();
+        e.preventDefault();
+        closeNavigation();
+      } else if (e.key === "Tab") {
+        const controls = focusable();
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last?.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first?.focus();
+        }
       }
     };
     document.addEventListener("keydown", close);
@@ -283,12 +303,16 @@ function Shell({ children }) {
   useEffect(() => {
     const media = window.matchMedia?.("(max-width: 700px)");
     if (!media) return;
-    const changed = () => setMobile(media.matches);
+    const changed = () => {
+      setMobile(media.matches);
+      if (!media.matches) setMenuOpen(false);
+    };
     media.addEventListener("change", changed);
     return () => media.removeEventListener("change", changed);
   }, []);
   useEffect(() => {
     setSearch(route.keyword);
+    if (menuOpen) document.getElementById("main")?.focus();
     setMenuOpen(false);
   }, [route.view, route.keyword]);
   const nav = [
@@ -383,6 +407,11 @@ function Shell({ children }) {
       </a>
       <aside
         className={`sidebar ${menuOpen ? "is-open" : ""}`}
+        ref={menuPanel}
+        id="main-navigation-panel"
+        role={mobile && menuOpen ? "dialog" : undefined}
+        aria-modal={mobile && menuOpen ? true : undefined}
+        aria-label={mobile && menuOpen ? tr("Main navigation") : undefined}
         inert={mobile && !menuOpen}
         aria-hidden={mobile && !menuOpen ? true : undefined}
       >
@@ -390,9 +419,14 @@ function Shell({ children }) {
           view="home"
           className="sidebar-mark"
           aria-label={tr("ROSE PULSE home")}
+          onClick={() => { if (mobile) { setMenuOpen(false); document.getElementById("main")?.focus(); } }}
         >
           <Brand compact />
         </Link>
+        <button className="sidebar-close icon-button" type="button"
+          aria-label={tr("Close navigation")} onClick={closeNavigation}>
+          <Icon name="close" />
+        </button>
         <nav aria-label={tr("Main navigation")}>
           {items.map((item) => (
             <Link
@@ -402,6 +436,7 @@ function Shell({ children }) {
               className={`nav-item ${currentItem(item) ? "is-active" : ""}`}
               aria-label={tr(item.label)}
               aria-current={currentItem(item) ? "page" : undefined}
+              onClick={() => { if (mobile) { setMenuOpen(false); document.getElementById("main")?.focus(); } }}
             >
               <Icon name={item.icon} />
               <span>{tr(item.label)}</span>
@@ -418,6 +453,7 @@ function Shell({ children }) {
             view="help"
             className="nav-item"
             aria-label={tr("Help & information")}
+            onClick={() => { if (mobile) { setMenuOpen(false); document.getElementById("main")?.focus(); } }}
           >
             <Icon name="help" />
             {tr("Help & information")}
@@ -445,8 +481,9 @@ function Shell({ children }) {
       {menuOpen && (
         <button
           className="menu-shade"
-          aria-label={tr("Close navigation")}
-          onClick={() => setMenuOpen(false)}
+          aria-hidden="true"
+          tabIndex={-1}
+          onClick={closeNavigation}
         />
       )}
       <div className="workspace">
@@ -456,6 +493,7 @@ function Shell({ children }) {
             className="icon-button mobile-menu" ref={menuTrigger}
             aria-label={tr("Open navigation")}
             aria-expanded={menuOpen}
+            aria-controls="main-navigation-panel"
             onClick={() => setMenuOpen(!menuOpen)}
           >
             <Icon name="menu" />
@@ -738,6 +776,9 @@ export function EventCard({ event }) {
     </article>
   );
 }
+// Only public catalogue data is cached, scoped to its API and for a short interval.
+const discoveryCache = new WeakMap();
+const discoveryCacheLifetime = 30_000;
 function Events({ home = false }) {
   const { runtime, route, navigate, auth } = useApp();
   const [state, setState] = useState({
@@ -772,6 +813,11 @@ function Events({ home = false }) {
     pageSize = home ? 24 : route.pageSize,
     keyword = home ? "" : route.keyword;
   useEffect(() => {
+    const cached = discoveryCache.get(runtime.api);
+    if (reload === 0 && cached && Date.now() - cached.readAt.getTime() < discoveryCacheLifetime) {
+      setState({status: "ready", ...cached, error: ""});
+      return;
+    }
     const request = new AbortController();
     setState({
       status: "loading",
@@ -779,30 +825,39 @@ function Events({ home = false }) {
       error: "",
     });
     readDiscovery(runtime.api, {
-        page,
-        pageSize,
+        page: 1,
+        pageSize: 24,
         keyword: "",
         signal: request.signal,
       })
       .then((data) => {
-        if (!request.signal.aborted)
+        if (!request.signal.aborted) {
+          const readAt = new Date();
+          discoveryCache.set(runtime.api, {data, readAt});
           setState({
             status: "ready",
             data,
-            readAt: new Date(),
+            readAt,
             error: "",
           });
+        }
       })
       .catch((error) => {
-        if (!request.signal.aborted && error.kind !== "aborted")
+        if (!request.signal.aborted && error.kind !== "aborted") {
+          discoveryCache.delete(runtime.api);
           setState({
             status: "error",
             data: null,
             error: error.message,
           });
+        }
       });
     return () => request.abort();
-  }, [runtime, page, pageSize, keyword, reload]);
+  }, [runtime, reload]);
+  useEffect(() => {
+    if (state.status === "ready" && Date.now() - state.readAt.getTime() >= discoveryCacheLifetime)
+      setReload(value => value + 1);
+  }, [page, pageSize, keyword, group]);
   useEffect(() => setJump(String(page)), [page]);
   const goPage = (next) =>
     navigate("events", {
@@ -857,7 +912,7 @@ function Events({ home = false }) {
                 ? tr("Upcoming community events")
                 : keyword
                   ? tr("Results for {{keyword}}", {keyword})
-                  : tr("All community events")}
+                  : tr(group === "past" ? "Past events" : group === "community" ? "Community events" : group === "demo" ? "Practice activities" : "All events")}
             </h2>
           </div>
           {home ? (
@@ -881,14 +936,14 @@ function Events({ home = false }) {
         {!home && (
           <div className="browse-controls">
             <p className="muted">
-              <span>{state.data
+              <span role="status" aria-live="polite">{state.data
                 ? tr(filteredEvents.length === 1 ? "{{count}} event" : "{{count}} events", { count: filteredEvents.length })
                 : tr("Events from the community")}</span>
               {state.readAt && <> · {tr("Last read")} <time dateTime={state.readAt.toISOString()}>{state.readAt.toLocaleTimeString(locale())}</time></>}
               {keyword && (
                 <>
                   {" "}
-                  · <Link view="events">{tr("Clear search")}</Link>
+                  · <Link view="events" params={{group, page: 1, pageSize}}>{tr("Clear search")}</Link>
                 </>
               )}
             </p>
@@ -951,6 +1006,8 @@ function Events({ home = false }) {
                   ? tr("Try another word in the event title, overview or location.")
                   : tr("There are no events on this page. Check back soon.")}
               </p>
+              {keyword && <Link className="button button-quiet" view="events" params={{group, page: 1, pageSize}}>{tr("Clear search")}</Link>}
+              {group !== "all" && <Link className="text-link" view="events" params={{page: 1, pageSize}}>{tr("View all events")}</Link>}
               {page > 1 && (
                 <button className="button" onClick={() => goPage(1)}>
                   {tr("Back to first page")}
@@ -961,7 +1018,7 @@ function Events({ home = false }) {
         {!home && state.data && totalPages > 0 && (
           <div className="pagination" aria-label={tr("Event pages")}>
             <span>
-              {tr("Page")}
+              {tr("Page")}{" "}
               {currentPage} {tr("of")} {totalPages}
             </span>
             <div>
@@ -1200,7 +1257,6 @@ function EventDetail() {
               <RegistrationWindow event={event} />
             </div>
             <aside className="detail-action">
-              <Quota event={event} />
               {organizer || leader ? (
                 organizer && event.organizer_id !== auth.user.id
                   ? <Link view="organizer-events" className="button">{tr("Your events")}</Link>
@@ -1210,6 +1266,7 @@ function EventDetail() {
               ) : availability === "Applications open" && !state.error ? (
                 <Link view="apply" params={{event:event.public_id}} className="button">{tr("Apply for this event")}<Icon name="arrow" size={17} /></Link>
               ) : <Notice>{state.error ? tr("Refresh to check registration availability.") : tr(availability)}</Notice>}
+              <Quota event={event} />
               {!auth.user && !auth.hasToken && !auth.identityBlocked && availability === "Applications open" &&
                 <Link view="login" params={{event:event.public_id}} className="text-link">{tr("Log in as a participant")}</Link>}
               {!organizer && !leader && <p className="muted small">{tr("An application does not confirm a place.")}</p>}
@@ -1427,6 +1484,9 @@ function AuthForm({ signup = false }) {
         <p className="small muted">
           {tr("You can also browse events and apply as a guest.")}
         </p>
+        {!auth.user && !auth.hasToken && !auth.identityBlocked && <Link className="auth-guest-link text-link" view={route.event ? "apply" : "events"} params={route.event ? {event: route.event} : undefined}>
+          {tr(route.event ? "Continue as guest" : "Browse events")}
+        </Link>}
       </section>
     </div>
   );

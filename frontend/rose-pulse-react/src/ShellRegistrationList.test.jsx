@@ -16,7 +16,7 @@ const record = {id, created_by_user_id: "member", participant_id: "participant",
 function setup(rows, { organizer = false, selected = "", detailRead, event, getEvent, getEvents, getOrganizerEvents } = {}) {
   const session = {
     user: {id: "member", role: organizer ? "organizer" : "user"}, revision: 1,
-    getMyRegistrations: vi.fn(async () => [...rows]),
+    getMyRegistrations: vi.fn(async options => options?.status ? rows.filter(row => row.status === options.status) : [...rows]),
     getOrganizerRegistrations: vi.fn(async () => [...rows]),
     getRegistration: vi.fn(async id => rows.find(row => row.id === id)),
   };
@@ -136,7 +136,7 @@ describe("authorized registration records", () => {
       event_public_id: "UVWXYZABCDEFGHIJKLMNO"}];
     const {navigate} = setup(rows, {organizer: true});
     await screen.findByText(second);
-    fireEvent.change(screen.getByRole("combobox"), {target: {value: rows[1].event_public_id}});
+    fireEvent.change(screen.getByRole("combobox", {name:"Filter by event"}), {target: {value: rows[1].event_public_id}});
     expect(screen.queryByText(id)).toBeNull();
     fireEvent.click(within(screen.getByText(second).closest("article")).getByRole("button", {name: "View"}));
     expect(navigate).toHaveBeenCalledWith("manage", {event: rows[1].event_public_id, registration: second}, {fromApplicationList: true});
@@ -239,4 +239,22 @@ it('does not enable cancellation when eligibility cannot be verified', async () 
   setup([{...record,status:'approved'}], {organizer:true});
   expect(await screen.findByRole('button',{name:'Cancel'})).toBeDisabled();
   expect(await screen.findByText('Cancellation is unavailable. Check the booking details.')).toBeVisible();
+});
+
+it("filters by status using the labelled select and retains the application reference", async () => {
+  setup([{...record, status:"pending"}, {...record, id:second, status:"approved"}]);
+  await screen.findByText(second);
+  fireEvent.change(screen.getByRole("combobox", {name:"Status"}), {target:{value:"approved"}});
+  expect(await screen.findByText(second)).toBeVisible();
+  expect(screen.queryByText(id)).toBeNull();
+});
+it("moves focus to the safe cancellation choice and returns it on Escape", async () => {
+  setup([{...record, can_cancel:true}]);
+  const cancel = await screen.findByRole("button", {name:"Cancel"});
+  fireEvent.click(cancel);
+  const keep = screen.getByRole("button", {name:"Keep registration"});
+  expect(keep).toHaveFocus();
+  fireEvent.keyDown(keep, {key:"Escape"});
+  expect(screen.queryByRole("button", {name:"Keep registration"})).toBeNull();
+  expect(cancel).toHaveFocus();
 });

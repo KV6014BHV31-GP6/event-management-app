@@ -94,6 +94,7 @@ export function ParticipantWaitlist({runtime, auth, registrationId, navigate, on
   const offer = value?.offer;
   const expiry = offer?.expires_at && Date.parse(offer.expires_at);
   const validOffer = offer?.registration_id === registrationId && offer.state === 'offered' && Number.isFinite(expiry) && expiry > now;
+  const expiredOffer = value?.offer_expired || (offer?.registration_id === registrationId && offer?.state === 'offered' && Number.isFinite(expiry) && expiry <= now);
   const pendingOffer = validOffer && pendingFor(offer);
   let expiryLabel = '';
   if (validOffer) {
@@ -101,7 +102,7 @@ export function ParticipantWaitlist({runtime, auth, registrationId, navigate, on
     catch {expiryLabel = new Date(expiry).toISOString();}
   }
   if (compact && !error && !value) return null;
-  if (compact && value && !validOffer && !value.offer_expired) return null;
+  if (compact && value && !validOffer && !expiredOffer) return null;
   return <section className="participant-waitlist" aria-label={text('title')}>
     {!compact && <h3>{text('title')}</h3>}
     {!value && !error && !message && <p role="status">{text('loading')}</p>}
@@ -112,7 +113,7 @@ export function ParticipantWaitlist({runtime, auth, registrationId, navigate, on
         {pendingOffer && <p role="alert">{text('uncertain')}</p>}
         {showOfferActions && <div className="form-actions"><button type="button" className="button button-small" disabled={busy || pendingOffer || !verified} onClick={() => decide('accept')}>{text('accept')}</button><button type="button" className="button button-quiet button-small" disabled={busy || pendingOffer || !verified} onClick={() => decide('decline')}>{text('decline')}</button></div>}
       </>}
-      {(value.offer_expired || (offer && !validOffer)) && <p role="status">{text('expired')}</p>}
+      {expiredOffer && <p role="status">{text('expired')}</p>}
       {!compact && value.confirmation_method === 'automatic' && <p>{text('automatic')}</p>}
       {!compact && value.confirmation_method === 'accepted' && <p>{text('offerConfirmed')}</p>}
       {!compact && value.editable && <><p>{text(value.allow_auto_confirm ? 'policyOn' : 'policyOff')}</p><p>{text('autoHelp')}</p><label><input type="checkbox" checked={choice} disabled={busy} onChange={e => setChoice(e.target.checked)}/> {text('auto')}</label><div><button type="button" className="button button-small" disabled={busy || choice === value.auto_confirm} onClick={save}>{text('save')}</button></div></>}

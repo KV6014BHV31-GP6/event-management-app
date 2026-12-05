@@ -9,6 +9,7 @@ import { LocalDocumentPreview, OfflineDocuments } from "./OfflineDocuments.jsx";
 import { documentFileAccept } from "../phase2-api.js";
 import { createAttendanceStore } from "./attendance.js";
 import { savedRegistrationOptions } from "./options.js";
+import "./ux.css";
 const messages = {
   offline_upgrade_blocked: "Close other ROSE tabs on this device, then open the local queue again to finish the storage upgrade.",
   offline_storage_full:
@@ -341,6 +342,14 @@ function ActorWorkspace({
   const retentionDate = draft => draft.expires_at;
   const expiredRetained = drafts.filter(row => retentionDate(row) <= Date.now()).length;
   const lastSavedDraft = drafts.find(row => row.client_submission_id === lastSaved);
+  const needsReconciliation = batches.some(batch => batch.event_public_id === eventId && batch.state === "needs_review") ||
+    selectedDrafts.some(draft => draft.documents?.some(doc => doc.state === "unknown"));
+  const unqueuedCount = selectedDrafts.filter(canEdit).length;
+  const nextStep = needsReconciliation ? ["Check the saved result before sending again.", "Review recovery", "offline-queue"]
+    : unqueuedCount ? ["Review your saved drafts and queue them when ready.", "Review saved drafts", "offline-queue"]
+    : queuedCount ? ["Your queued drafts are ready for manual sync when connected.", "Go to sync", "offline-queue"]
+    : selected ? ["Event details are saved. You can capture an application on this device.", "Capture an application", "offline-capture"]
+    : ["Download event details while connected before capturing an application.", "Choose an event", "offline-download"];
   return (
     <section className="offline-workspace">
       {document.documentElement.dataset.shellUnavailable === "true" &&
@@ -415,6 +424,10 @@ function ActorWorkspace({
         </div>
       ) : (
         <>
+          <nav className="offline-next-step" aria-label={tr("Next step")}>
+            <div><strong>{tr("Next step")}</strong><p>{tr(nextStep[0])}</p></div>
+            <a className="button button-quiet" href={'#' + nextStep[2]}>{tr(nextStep[1])}</a>
+          </nav>
           <details className="offline-privacy">
             <summary>
               {auth.user
@@ -439,7 +452,7 @@ function ActorWorkspace({
               {tr(error)}
             </div>
           )}
-          <section className="form-surface offline-download">
+          <section className="form-surface offline-download" id="offline-download">
             <h2>{tr("1. Download public event details")}</h2>
             <p className="small muted">
               {tr(
@@ -474,7 +487,7 @@ function ActorWorkspace({
               </button>
             </div>
           </section>
-          <div className="offline-capture">
+          <div className="offline-capture" id="offline-capture">
             <section className="form-surface">
               <h2>{tr(editing ? "Edit local draft" : "2. Capture a synthetic draft")}</h2>
               <label className="field">
@@ -627,7 +640,7 @@ function ActorWorkspace({
               <p>{tr("Automatic cleanup keeps each batch until all drafts expire and all refused or duplicate receipts are reviewed.")}</p>
             </details>
           </div>
-          <section className="offline-queue">
+          <section className="offline-queue" id="offline-queue">
             <div className="section-heading">
               <h2>{tr("3. Local queue")}</h2>
               <button
@@ -662,6 +675,7 @@ function ActorWorkspace({
               </button>
             </div>}
             <div className="registration-list">
+              {lastLocalRead > 0 && selected && selectedDrafts.length === 0 && <p className="muted">{tr("No saved drafts for this event yet.")}</p>}
               {selectedDrafts.map((draft) => (
                 <article
                   className="registration-row"

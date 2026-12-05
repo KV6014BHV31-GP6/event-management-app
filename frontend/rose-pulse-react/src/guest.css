@@ -1,0 +1,52 @@
+/* Guest-facing hierarchy, using the existing ROSE PULSE tokens. */
+.home-page .community-intro-copy > p:not(.eyebrow) {
+  max-width: 60ch;
+}
+.home-page .intro-actions .button {
+  flex: 0 1 auto;
+  padding-inline: 24px;
+}
+.browse-page .discovery-tabs a {
+  min-height: 44px;
+  font-weight: 600;
+}
+.route-events .search button {
+  display: flex;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+}
+.route-events .search:focus-within {
+  outline: 2px solid #99661d;
+  outline-offset: 2px;
+}
+.browse-page .discovery-tabs a[aria-current="page"] {
+  box-shadow: inset 0 -3px 0 #c9a46a;
+}
+.browse-page .browse-controls p {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.browse-page .empty-state > .button,
+.browse-page .empty-state > .text-link {
+  margin: 8px 6px 0;
+}
+.event-detail .detail-action > .button:first-child {
+  margin-top: 0;
+}
+.event-detail .detail-action > .quota-summary {
+  margin-top: 20px;
+}
+.auth-panel .auth-guest-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.browse-page .discovery-tabs a:focus-visible,
+.auth-panel .auth-guest-link:focus-visible {
+  outline: 3px solid #99661d;
+  outline-offset: 3px;
+}
+@media (max-width: 700px) {
+  .home-page .intro-actions .button { width: 100%; }
+}

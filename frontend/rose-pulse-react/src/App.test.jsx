@@ -431,7 +431,7 @@ describe("React application workflows (controlled API fixtures)", () => {
     await user.click(screen.getByRole("button", { name: "Search events" }));
     await waitFor(() =>
       expect(api.getEvents).toHaveBeenLastCalledWith(
-        expect.objectContaining({ page: 1, pageSize: 12, keyword: "" }),
+        expect.objectContaining({ page: 1, pageSize: 24, keyword: "" }),
       ),
     );
     expect(new URLSearchParams(window.location.search).get("keyword")).toBe("Synthetic community hall");
@@ -808,17 +808,29 @@ it('keeps all six source events and an unknown listing, with correct public page
     page_size:pageSize,total_count:rows.length,total_pages:Math.ceil(rows.length/pageSize)}));
   const {user} = await setup({view:'events', methods:{getEvents}});
   await screen.findByRole('heading',{name:'Source activity 5'});
+  expect(getEvents).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('heading',{name:'Exercise activity 0'})).not.toBeInTheDocument();
   expect(screen.queryByRole('link',{name:/practice activities|demo exercises/i})).not.toBeInTheDocument();
   expect(screen.getByText('7 events')).toBeInTheDocument();
   await user.click(screen.getByRole('button',{name:'Next page'}));
   await screen.findByRole('heading',{name:'New neighbourhood workshop'});
+  expect(getEvents).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole('link',{name:'New neighbourhood workshop'}));
+  await screen.findByRole('heading',{name:event.title});
+  await user.click(screen.getByRole('link',{name:'All events'}));
+  await screen.findByRole('heading',{name:'New neighbourhood workshop'});
+  expect(getEvents).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('heading',{name:'Exercise activity 1'})).not.toBeInTheDocument();
   expect(screen.getByRole('button',{name:'Next page'})).toBeDisabled();
   await user.click(screen.getByRole('link',{name:'Community events 6'}));
   await screen.findByRole('heading',{name:'Source activity 5'});
+  expect(getEvents).toHaveBeenCalledTimes(1);
   expect(screen.getByText('6 events')).toBeInTheDocument();
   expect(screen.getByRole('button',{name:'Next page'})).toBeDisabled();
+  await user.click(screen.getByRole('button',{name:'Refresh'}));
+  await waitFor(() => expect(getEvents).toHaveBeenCalledTimes(2));
+  fireEvent.focus(window);
+  await waitFor(() => expect(getEvents).toHaveBeenCalledTimes(3));
 });
 
 
@@ -1130,6 +1142,38 @@ it('retains Past events on search and shows singular event and place counts', as
   await user.type(screen.getByRole('searchbox',{name:'Search events'}),'Synthetic community hall');
   await user.click(screen.getByRole('button',{name:'Search events'}));
   expect(new URLSearchParams(window.location.search).get('group')).toBe('past');
+  expect(await screen.findByRole('heading',{name:event.title})).toBeVisible();
+});
+
+it('refreshes a cached catalogue when returning after its 30 second lifetime', async () => {
+  vi.useFakeTimers({toFake: ['Date']});
+  vi.setSystemTime(new Date('2026-12-05T00:00:00Z'));
+  try {
+    const {user, api} = await setup({view:'events'});
+    await screen.findByRole('heading',{name:event.title});
+    await user.click(screen.getByRole('link',{name:event.title}));
+    await screen.findByRole('heading',{name:event.title});
+    vi.setSystemTime(new Date('2026-12-05T00:00:31Z'));
+    await user.click(screen.getByRole('link',{name:'All events'}));
+    await waitFor(() => expect(api.getEvents).toHaveBeenCalledTimes(2));
+  } finally { vi.useRealTimers(); }
+});
+
+it('offers an event-scoped guest return from login', async () => {
+  const {user} = await setup({view:'login',params:'&event='+event.public_id});
+  await user.click(screen.getByRole('link',{name:'Continue as guest'}));
+  expect(new URLSearchParams(location.search).get('view')).toBe('apply');
+  expect(new URLSearchParams(location.search).get('event')).toBe(event.public_id);
+});
+
+it('offers distinct recovery paths from an empty filtered search', async () => {
+  const {user} = await setup({view:'events',params:'&group=past&keyword=notfound'});
+  await screen.findByRole('heading',{name:'No events found'});
+  const empty = screen.getByRole('heading',{name:'No events found'}).closest('.empty-state');
+  expect(within(empty).getByRole('link',{name:'Clear search'})).toHaveAttribute('href',expect.stringContaining('group=past'));
+  await user.click(within(empty).getByRole('link',{name:'View all events'}));
+  expect(new URLSearchParams(location.search).has('keyword')).toBe(false);
+  expect(new URLSearchParams(location.search).has('group')).toBe(false);
   expect(await screen.findByRole('heading',{name:event.title})).toBeVisible();
 });
 

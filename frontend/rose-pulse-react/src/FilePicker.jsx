@@ -447,7 +447,7 @@ function FilePickerSession({
   }));
 
   return (
-    <section ref={picker} className={`image-upload file-picker${image ? "" : " supporting-file-picker"}`}>
+    <section ref={picker} data-pending={!!pending || !!locked} className={`image-upload file-picker${image ? "" : " supporting-file-picker"}`}>
       <label htmlFor={inputId}>
         {tr(image ? "Event image" : "Supporting documents")}{" "}
         <span className="muted">{tr("(optional)")}</span>

@@ -86,6 +86,14 @@ async function setup({ failReadback = false, managed = false, restored = false }
   );
   return { store, api, runtime, readDrafts, user: userEvent.setup(), verifyIdentity };
 }
+it("shows the next sync step for queued drafts without sending them", async () => {
+  const {store, api} = await setup();
+  const next = screen.getByRole("navigation", {name:"Next step"});
+  expect(within(next).getByText("Your queued drafts are ready for manual sync when connected.")).toBeVisible();
+  expect(within(next).getByRole("link", {name:"Go to sync"})).toHaveAttribute("href", "#offline-queue");
+  expect(api.submitOfflineBatch).not.toHaveBeenCalled();
+  await store.close();
+});
 it("reports zero received and specific next steps when the entire batch is refused", async () => {
   const {store, api, user} = await setup();
   api.submitOfflineBatch.mockImplementation(async (_,request) => ({
@@ -135,6 +143,7 @@ describe("offline workspace after a durable unknown write", () => {
       expect(
         await screen.findByRole("button", { name: "Reconcile saved batch" }),
       ).toBeEnabled();
+      expect(within(screen.getByRole("navigation", {name:"Next step"})).getByRole("link", {name:"Review recovery"})).toHaveAttribute("href", "#offline-queue");
       expect(
         screen.getByRole("button", { name: "Manually sync selected event" }),
       ).toBeDisabled();

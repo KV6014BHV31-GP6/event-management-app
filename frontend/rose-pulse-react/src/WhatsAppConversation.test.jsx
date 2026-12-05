@@ -67,3 +67,39 @@ it('prioritises actionable offers, hides future reminders and retains the exact 
   expect(container.querySelector('.nu-wa-meta pre').textContent).toBe(linked.message);
   expect(container.querySelector('.nu-wa-future').open).toBe(false);
 });
+
+it('groups an inbox by booking and makes an active hold easy to find', async () => {
+  const other = {...offer, id:'other', registration_id:'reg2', event_title:'Another event', kind:'waitlisted', cta:null};
+  vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[other,offer]}));
+  render(<I18nextProvider i18n={i18n}><WhatsAppConversation runtime={runtime} auth={auth} navigate={vi.fn()}/></I18nextProvider>);
+  const filter = await screen.findByLabelText('Choose a booking');
+  expect(screen.getByRole('option',{name:/Sample event · Offer awaiting your decision/})).toBeTruthy();
+  fireEvent.change(filter,{target:{value:'reg2'}});
+  expect(screen.getByRole('heading',{name:'Another event'})).toBeTruthy();
+  expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
+  fireEvent.change(filter,{target:{value:''}});
+  expect(screen.getByText('Declining releases this place and cancels this booking.')).toBeTruthy();
+});
+it('never offers a decision for an expired or malformed hold', async () => {
+  const expired = {...offer,cta:{...offer.cta,expires_at:'2020-01-01T00:00:00Z'}};
+  vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[expired]}));
+  show();
+  expect(await screen.findByText('This offer is no longer available. Refresh to check your booking.')).toBeTruthy();
+  expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Decline offer'})).toBeNull();
+});
+
+it('does not expose actions for an offer link pointing at another booking', async () => {
+  const forged = {...offer, cta:{...offer.cta,href:'/?view=operations&event=event1&registration=other'}};
+  vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[forged]}));
+  show();
+  expect(await screen.findByText('This offer is no longer available. Refresh to check your booking.')).toBeTruthy();
+  expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
+  expect(screen.queryByRole('button',{name:/Open booking/})).toBeNull();
+});
+it('shows a recoverable message when the inbox cannot load', async () => {
+  vi.spyOn(demoTransport,'fetch').mockRejectedValue(new TypeError('offline'));
+  show();
+  expect(await screen.findByText('Could not load the latest updates. Check your connection and try again.')).toBeTruthy();
+  expect(screen.getByRole('button',{name:'Try again'})).toBeTruthy();
+});

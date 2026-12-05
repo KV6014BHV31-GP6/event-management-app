@@ -1,6 +1,6 @@
 import React from 'react';
 import {afterEach, expect, it, vi} from 'vitest';
-import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {ParticipantWaitlist} from './ParticipantWaitlist.jsx';
 import {demoTransport} from './demo-transport.js';
 
@@ -37,4 +37,18 @@ it('sends a scoped offer decision and blocks retries after an uncertain result',
  expect(body.operation_id).toMatch(/^[0-9a-f-]{36}$/);
  fireEvent.click(screen.getByRole('button',{name:'Refresh waiting list'}));
  await waitFor(()=>expect(screen.getByRole('button',{name:'Accept place'})).toBeDisabled());
+});
+
+it('updates a compact offer to expired when its deadline passes without a refresh', async () => {
+  vi.useFakeTimers();
+  try {
+    const deadline = new Date(Date.now() + 5000).toISOString();
+    const offer = {id:'bd098229-a1c0-430d-a7e2-72e1a2c1ac11',registration_id:registrationId,state:'offered',version:1,expires_at:deadline};
+    vi.spyOn(demoTransport,'fetch').mockResolvedValue(response({...data,offer}));
+    await act(async () => {render(<ParticipantWaitlist compact runtime={runtime} auth={{user,revision:1}} registrationId={registrationId}/>);});
+    expect(screen.getByText('A place is being held for you')).toBeVisible();
+    await act(async () => {vi.advanceTimersByTime(6000);});
+    expect(screen.getByText(/Your offer has expired/)).toBeVisible();
+    expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
+  } finally {vi.useRealTimers();}
 });

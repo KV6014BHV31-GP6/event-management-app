@@ -913,3 +913,20 @@ it('warns before guest form loss and carries the referral to login', async () =>
   await userEvent.click(button);
   expect(navigate).toHaveBeenCalledWith('login',{event:'123456789012345678901',ref:'opaque-ref'});
 });
+
+it('shows pending applications for this event and selects one for review', async () => {
+  const owner={id:'pending-review-owner',role:'organizer'};
+  const eventId=attributionEvent;
+  const runtime={withVerifiedAccount:fn=>fn('test-token',owner),api:{getOrganizerRegistrations:vi.fn().mockResolvedValue([
+    {id:applicationReference,event_public_id:eventId,first_name:'Synthetic',last_name:'Applicant',status:'pending'},
+    {id:'01K00000000000000000000002',event_public_id:'different-event',first_name:'Other',last_name:'Event',status:'pending'},
+  ])}};
+  vi.spyOn(globalThis,'fetch').mockImplementation(async path=>response(path.endsWith('/stats')?attributionStats():attributionCurrentEvent()));
+  render(<JourneyWorkspace runtime={runtime} auth={{user:owner,revision:1}} initialEvent={eventId} openEventWorkspace navigate={()=>{}}/>);
+  const queue=await screen.findByRole('region',{name:'Pending review'});
+  expect(within(queue).getByText('Synthetic Applicant')).toBeInTheDocument();
+  expect(within(queue).queryByText('Other Event')).not.toBeInTheDocument();
+  fireEvent.click(within(queue).getByRole('button',{name:'Select for review'}));
+  expect(screen.getByText('Registration review and booking').closest('details')).toHaveAttribute('open');
+  expect(screen.getByLabelText('Participant')).toHaveValue(applicationReference);
+});

@@ -45,3 +45,29 @@ input::placeholder, textarea::placeholder { color: #596d60; opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto; }
 }
+
+/* UX2: readable navigation across role workspaces. */
+.sidebar-close { display: none; }
+.sidebar .nav-item { min-height: 44px; line-height: 1.35; }
+@media (min-width: 951px) {
+  .sidebar .nav-item > svg { display: block; width: 18px; height: 18px; }
+  .sidebar .nav-item { gap: 10px; padding-inline: 12px; }
+}
+@media (max-width: 700px) {
+  .sidebar { width: min(300px, 88vw); padding-top: 20px; }
+  .sidebar-mark { padding-right: 48px; }
+  .sidebar-close { display: inline-flex; position: absolute; top: 18px; right: 12px; min-width: 44px; min-height: 44px; color: #fff; background: transparent; }
+  .sidebar nav { gap: 4px; }
+  .sidebar .nav-item { padding-block: 10px; }
+}
+/* Help and profile: readable task guidance with a compact account summary. */
+.help-content { max-width: 72ch; padding-top: 0; }
+.help-content h2 { margin: 28px 0 8px; font-size: 20px; line-height: 1.35; }
+.help-content p { color: #40594b; font-size: 16px; line-height: 1.6; }
+.help-content .text-link { min-height: 44px; display: inline-flex; align-items: center; }
+.profile-panel { text-align: left; margin-inline: 0; padding: 24px; }
+.profile-panel h2 { font-size: 22px; line-height: 1.35; margin: 12px 0 4px; overflow-wrap: anywhere; }
+.profile-panel > p { font-size: 14px; line-height: 1.5; margin-bottom: 8px; }
+.profile-panel > .small { margin: 12px 0 0; }
+.profile-panel .button { margin: 8px 0 0; }
+.profile-panel .avatar-large { margin: 0 0 12px; }

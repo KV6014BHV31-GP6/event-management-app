@@ -83,6 +83,9 @@ function RecordOutcome({ record }) {
 function CancellationAction({record, managed, runtime, auth, controller, organizer, busy, uncertain, onCancel}) {
   const [eligibility, setEligibility] = useState(managed === false ? "allowed" : "loading");
   const [confirm, setConfirm] = useState(false);
+  const cancelButton = useRef(null), keepButton = useRef(null);
+  useEffect(() => { if (confirm) keepButton.current?.focus(); }, [confirm]);
+  const dismiss = () => {setConfirm(false); cancelButton.current?.focus();};
   useEffect(() => {
     let current = true;
     setConfirm(false);
@@ -103,14 +106,14 @@ function CancellationAction({record, managed, runtime, auth, controller, organiz
   }, [managed, runtime, auth.user?.id, auth.revision, record.id, record.event_id, record.status, record.can_cancel]);
   if (!["pending", "approved", "waiting"].includes(record.status)) return null;
   return <>
-    <button className="button button-quiet button-small" disabled={busy || controller.locked(record.id) || uncertain || eligibility !== "allowed"}
+    <button ref={cancelButton} className="button button-quiet button-small" disabled={busy || controller.locked(record.id) || uncertain || eligibility !== "allowed"}
       onClick={() => setConfirm(true)}>{tr("Cancel")}</button>
     {eligibility !== "allowed" && <p className="small muted">{eligibility === "loading" ? tr("Loading registration details…") :
       i18nLanguage() === "ms" ? "Pembatalan tidak tersedia. Semak butiran tempahan." : "Cancellation is unavailable. Check the booking details."}</p>}
-    {confirm && <div className="cancel-confirm"><p>{tr("Cancel this registration? The server may offer the released place to someone waiting.")}</p>
+    {confirm && <div className="cancel-confirm" onKeyDown={event => {if (event.key === "Escape") {event.preventDefault(); dismiss();}}}><p>{tr("Cancel this registration? The server may offer the released place to someone waiting.")}</p>
       <button className="button button-small" disabled={busy || controller.locked(record.id) || uncertain || eligibility !== "allowed"}
         onClick={() => {setConfirm(false); onCancel(record);}}>{tr("Confirm cancellation")}</button>
-      <button className="text-button" onClick={() => setConfirm(false)}>{tr("Keep registration")}</button>
+      <button ref={keepButton} className="text-button" onClick={dismiss}>{tr("Keep registration")}</button>
     </div>}
   </>;
 }
@@ -118,7 +121,15 @@ const i18nLanguage = () => locale().startsWith('ms') ? 'ms' : 'en';
 
 function BookingStatus({record, Status}) {
   const offer = record.status === "waiting" && record.offer?.state === "offered";
-  const label = offer ? (Date.parse(record.offer.expires_at) > Date.now() ? tr("Place on hold") : tr("Offer expired"))
+  const expiry = offer ? Date.parse(record.offer.expires_at) : NaN;
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!Number.isFinite(expiry) || expiry <= Date.now()) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(expiry - Date.now() + 1, 2147483647));
+    return () => window.clearTimeout(timer);
+  }, [expiry, now]);
+  const label = record.status === "waiting" && record.offer_expired ? tr("Offer expired")
+    : offer ? (expiry > now ? tr("Place on hold") : tr("Offer expired"))
     : record.status === "approved" && record.confirmation_method === "automatic" ? tr("Automatically confirmed")
     : record.status === "approved" && record.confirmation_method === "accepted" ? tr("Confirmed") : null;
   return label ? <span className={"status status-" + record.status}>{label}</span> : <Status value={record.status} />;
@@ -417,7 +428,7 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
   }
   const eventKey = row => row.event_public_id || String(row.event_id);
   const decorated = state.records.map(displayRecord);
-  if (!organizer) decorated.sort((a,b) => Number(b.offer?.state === "offered") - Number(a.offer?.state === "offered"));
+  if (!organizer) decorated.sort((a,b) => Number(b.offer?.state === "offered" && Date.parse(b.offer.expires_at) > Date.now()) - Number(a.offer?.state === "offered" && Date.parse(a.offer.expires_at) > Date.now()));
   const records = organizer && eventFilter ? decorated.filter(row => eventKey(row) === eventFilter) : decorated;
   const eventOptions = new Map(decorated.map(row => [eventKey(row), row.event_title || String(row.event_id)]));
   return (
@@ -431,33 +442,17 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
         {eventFilter && !eventOptions.has(eventFilter) && <option value={eventFilter}>{eventFilter}</option>}
         {[...eventOptions].map(([id,title]) => <option value={id} key={id}>{title}</option>)}
       </select></label>}
-      <div
-        className="registration-filters"
-        aria-label={tr("Filter registrations")}
-      >
-        {["", "pending", "approved", "waiting", "rejected", "cancelled"].map(
-          (status) => (
-            <button
-              key={status}
-              disabled={busy}
-              aria-pressed={state.filter === status}
-              className={state.filter === status ? "is-active" : ""}
-              onClick={() => {
-                setConfirm(null);
-                controller.load(status);
-              }}
-            >
-              {status ? titleCase(status) : tr("All")}
-            </button>
-          ),
-        )}
-        <button
-          className="refresh-records"
-          disabled={busy}
-          onClick={() => controller.load()}
-        >
-          <Icon name="calendar" size={16} />
-          {tr("Refresh")}
+      <div className="registration-filters">
+        <label className="registration-status-filter" htmlFor="registrations-status-filter">
+          <span>{tr("Status")}</span>
+          <select id="registrations-status-filter" value={state.filter} disabled={busy}
+            onChange={event => {setConfirm(null); controller.load(event.target.value);}}>
+            {["", "pending", "approved", "waiting", "rejected", "cancelled"].map(status =>
+              <option key={status} value={status}>{status ? titleCase(status) : tr("All")}</option>)}
+          </select>
+        </label>
+        <button className="refresh-records" disabled={busy} onClick={() => controller.load()}>
+          <Icon name="calendar" size={16} />{tr("Refresh")}
         </button>
       </div>
       <Notice error={state.status === "error"}>{state.message}</Notice>
@@ -494,24 +489,16 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
       <div className="registration-list" ref={list}>
         {records.map((record) => (
           <article className="registration-row" key={record.id}>
-            <div className="record-icon">
-              <Icon name="ticket" size={26} />
-            </div>
             <div className="record-main">
-              <span className="eyebrow record-secondary">
-                {tr("EVENT REFERENCE")} {record.event_id}
-              </span>
-              <h3>
+              <h3 id={"booking-heading-" + record.id}>
                 {organizer
                   ? [record.first_name, record.last_name]
                       .filter(Boolean)
                       .join(" ") || tr("Participant application")
                   : record.event_title || tr("Community event application")}
               </h3>
-              <p className="small muted record-secondary">
-                {tr("Application")}
-                <span className="reference">{record.id}</span>
-              </p>
+              <BookingStatus record={record} Status={Status}/>
+              <p className="record-reference">{tr("Application reference")} · <span>{record.id}</span></p>
               <p className="small muted">
                 {tr("Submitted on")} &middot; {recordDate(record.created_at, record.event_timezone)} · {channelLabel(record.channel, titleCase)}
               </p>
@@ -523,9 +510,7 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
                   registrationId={record.id} initialOutcome={record} eventTimeZone={record.event_timezone} navigate={navigate} onChanged={() => controller.load()}/>}
               {!organizer && <p className="small muted record-secondary">{tr("Income group (optional)")} · {storedIncomeLabel(record)}</p>}
             </div>
-            <BookingStatus record={record} Status={Status}/>
-            <div className="record-actions">
-              {!organizer && typeof record.can_cancel === "boolean" && <Link view="whatsapp" params={{registration:record.id}} className="button button-quiet button-small">WhatsApp</Link>}
+            <div className="record-actions" aria-labelledby={"booking-heading-" + record.id}>
               <button
                     className="button button-small"
                     disabled={busy}
@@ -536,6 +521,7 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
                   >
                     {tr("View")}
                   </button>
+              {!organizer && typeof record.can_cancel === "boolean" && <Link view="whatsapp" params={{registration:record.id}} className="button button-quiet button-small">WhatsApp</Link>}
               {organizer && record.status === "pending" && record.event_public_id && canReviewManaged(record) && validRegistrationId(record.id) && (
                 <Link view="operations" params={{event: record.event_public_id, registration: record.id}}
                   className="button button-quiet button-small">{tr("Review application")}</Link>)}
