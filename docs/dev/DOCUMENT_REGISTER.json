@@ -1,7 +1,7 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-05T13:52:10.121036+00:00",
+  "reviewed_at": "2026-12-05T13:53:39.499265+00:00",
   "reason": "Isolated adaptive booking, alerts, four-role UX and offline recovery candidate",
   "document_count": 536,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
@@ -11310,7 +11310,7 @@
     {
       "document_id": "PUB-WEB-20261116-2CDAC39F364C1632",
       "path": "backend/src/notifications/service.py",
-      "revision": 4,
+      "revision": 5,
       "owner": "NU Web release Astra integration",
       "status": "working-baseline",
       "revision_history": [
@@ -11334,13 +11334,20 @@
           "size_bytes": 10542,
           "superseded_at": "2026-12-05T13:51:39.293735+00:00",
           "reason": "Isolated adaptive booking, alerts, four-role UX and offline recovery candidate"
+        },
+        {
+          "revision": 4,
+          "sha256": "1c9bccabf04945bdbccb64fc1f96aea562ce5bc5fa28ff6ffd93d31b1cc89f94",
+          "size_bytes": 17659,
+          "superseded_at": "2026-12-05T13:53:39.499265+00:00",
+          "reason": "Isolated adaptive booking, alerts, four-role UX and offline recovery candidate"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "1c9bccabf04945bdbccb64fc1f96aea562ce5bc5fa28ff6ffd93d31b1cc89f94",
-      "size_bytes": 17659
+      "sha256": "b401d1d38f077c61f00bb0282e3b24ac08a210fc620e3003aefeeaf4009f3c01",
+      "size_bytes": 17797
     },
     {
       "document_id": "PUB-WEB-20261116-9205786E47BA456C",
@@ -12983,14 +12990,22 @@
     },
     {
       "path": "backend/tests/test_notification_conversation.py",
-      "revision": 1,
+      "revision": 2,
       "owner": "NUU05 candidate",
       "status": "draft",
-      "revision_history": [],
+      "revision_history": [
+        {
+          "revision": 1,
+          "sha256": "a0efdd651e19eac689ebaa2baa1821272a53e7b60ebbb21d455b5916fe2d105e",
+          "size_bytes": 10862,
+          "superseded_at": "2026-12-05T13:53:39.499265+00:00",
+          "reason": "Isolated adaptive booking, alerts, four-role UX and offline recovery candidate"
+        }
+      ],
       "dependencies": [],
       "document_id": "NUU05-522",
-      "sha256": "a0efdd651e19eac689ebaa2baa1821272a53e7b60ebbb21d455b5916fe2d105e",
-      "size_bytes": 10862
+      "sha256": "c4f06e1927a4d0f51210f33e7af132f00a09a9091a27a576670b8a92ceb1ee24",
+      "size_bytes": 11690
     },
     {
       "path": "backend/tests/test_notification_conversation_native.py",

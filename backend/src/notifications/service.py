@@ -62,7 +62,8 @@ class NotificationService:
             return {**view, 'payload_preview': view['message']}
         kind = view.get('kind')
         old_blank = kind == 'scheduled_reminder' and not (view.get('message') or '').strip()
-        if delivery_status(row) != 'pending' and not old_blank:
+        retired_offer = kind == 'waitlist_offer' and delivery_status(row) in {'cancelled', 'expired'}
+        if delivery_status(row) != 'pending' and not (old_blank or retired_offer):
             return view
         registration_id = row.data.get('registration_id')
         if not registration_id or kind not in BOOKING_NOTICE_KINDS:
@@ -78,7 +79,7 @@ class NotificationService:
             context = context.model_copy(update={'event_start_time': dt(original_start)})
         preview = await self.render_payload(view, context)
         return {**view, 'message': preview if old_blank else view['message'],
-                'payload_preview': preview, 'message_source': 'reconstructed_preview' if old_blank else 'queue_preview',
+                'payload_preview': preview, 'message_source': 'reconstructed_preview' if old_blank or retired_offer else 'queue_preview',
                 'booking_url': booking_url(context), 'booking_access': context.booking_access}
 
     async def render_payload(self, data, context):

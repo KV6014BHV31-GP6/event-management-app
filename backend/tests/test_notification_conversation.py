@@ -193,3 +193,17 @@ async def test_legacy_confirmed_booking_reminders_and_restart_cleanup(client, db
     await db_session.commit()
     await scheduler.process_due_reminders(db_session)
     assert one.data['delivery_status'] == 'cancelled' and seven.data['delivery_status'] == 'dry_run'
+
+
+async def test_decline_before_dispatch_has_complete_non_actionable_preview(client, managed, offered_booking):
+    waiting, _, offer, _ = offered_booking
+    people = managed[1]
+    headers = auth(people['b'])
+    declined = await client.post(f"{P}/offers/{offer['id']}/decline", headers=headers, json=envelope({}, offer['version']))
+    assert declined.status_code == 200
+    response = await client.get(CONVERSATION, params={'registration_id': waiting}, headers=headers)
+    message = next(m for m in response.json()['messages'] if m['kind'] == 'waitlist_offer')
+    assert message['message_source'] == 'reconstructed_preview'
+    assert message['event_title'] in message['message']
+    assert message['delivery_status'] == 'cancelled' and not message['external_delivery']
+    assert message['cta']['kind'] == 'view_booking'
