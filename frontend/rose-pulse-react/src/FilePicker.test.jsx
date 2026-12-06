@@ -147,7 +147,7 @@ it("previews chosen documents and replaces a rejected file while retaining succe
   ]);
   expect(screen.getByAltText("Selected document image 1")).toHaveAttribute("src", expect.stringMatching(/^blob:/));
   expect(screen.getByRole("link", {name: "Download to view PDF"})).toHaveAttribute("download", "reject.pdf");
-  expect(screen.getByText(/application\/pdf · 3/)).toBeVisible();
+  expect(screen.getByText(/PDF · 3 B/)).toBeVisible();
   expect(onBlocked.mock.lastCall[0]).toBe(true);
   await user.click(screen.getByRole("checkbox", {name: /sample files only/}));
   await user.click(screen.getByRole("button", {name: "Upload selected files"}));

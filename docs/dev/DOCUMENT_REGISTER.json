@@ -1,7 +1,7 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-06T06:56:23.807505+00:00",
+  "reviewed_at": "2026-12-06T06:57:38.126001+00:00",
   "reason": "Licensed event images, user-facing booking decisions and practice disclosures",
   "document_count": 553,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
@@ -7291,7 +7291,7 @@
     {
       "document_id": "ROSE-P2-78e229b4c24d",
       "path": "frontend/rose-pulse-react/src/FilePicker.test.jsx",
-      "revision": 7,
+      "revision": 8,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7336,13 +7336,20 @@
           "size_bytes": 22290,
           "superseded_at": "2026-12-06T06:52:52.217785+00:00",
           "reason": "Licensed event images, user-facing booking decisions and practice disclosures"
+        },
+        {
+          "revision": 7,
+          "sha256": "7ee795528e9bb1c866b7b767dfa6ffc77c4c189000ea3173278ec1c3bfc5c2d1",
+          "size_bytes": 22227,
+          "superseded_at": "2026-12-06T06:57:38.126001+00:00",
+          "reason": "Licensed event images, user-facing booking decisions and practice disclosures"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "7ee795528e9bb1c866b7b767dfa6ffc77c4c189000ea3173278ec1c3bfc5c2d1",
-      "size_bytes": 22227
+      "sha256": "3d3700c8d484175b8124579c4f8560972ee22e6606c4bd135a07a490e7e85b1d",
+      "size_bytes": 22216
     },
     {
       "document_id": "ROSE-P2-28e512608732",
