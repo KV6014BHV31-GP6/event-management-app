@@ -168,12 +168,12 @@ it('refreshes assignment and quota after revocation and retries a failed stats r
 
 it('preserves username and role after a server refusal and clears the temporary password', async () => {
   const {calls} = mount(() => json({detail: {code: 'INVALID_INPUT', message: 'Synthetic account refused'}}, 422));
-  await userEvent.click(screen.getByText('Manage demo accounts', {selector: 'summary'}));
-  const form = screen.getByRole('form', {name: 'Create demo account'});
+  await userEvent.click(screen.getByText('Manage accounts', {selector: 'summary'}));
+  const form = screen.getByRole('form', {name: 'Add account'});
   change(form, 'username', 'synthetic-leader');
   change(form, 'password', 'Synthetic-Test-Only-442');
   change(form, 'role', 'leader');
-  await userEvent.click(within(form).getByRole('button', {name: 'Create demo account'}));
+  await userEvent.click(within(form).getByRole('button', {name: 'Add account'}));
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Synthetic account refused'));
   expect(form.elements.namedItem('username')).toHaveValue('synthetic-leader');
   expect(form.elements.namedItem('role')).toHaveValue('leader');
@@ -193,8 +193,8 @@ it.each(['event', 'account'])('locks the submitted %s form and keeps saving feed
     if (path === eventPath) return json(managed);
     throw new Error('Unexpected request ' + path);
   }, kind === 'event' ? {createOnly: true} : {});
-  if (kind === 'account') await userEvent.click(screen.getByText('Manage demo accounts', {selector: 'summary'}));
-  const title = kind === 'event' ? 'Create draft' : 'Create demo account';
+  if (kind === 'account') await userEvent.click(screen.getByText('Manage accounts', {selector: 'summary'}));
+  const title = kind === 'event' ? 'Create draft' : 'Add account';
   const form = screen.getByRole('form', {name: title});
   if (kind === 'event') fillCreate(form);
   else {

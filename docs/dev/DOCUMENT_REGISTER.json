@@ -1,7 +1,7 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-06T06:57:38.126001+00:00",
+  "reviewed_at": "2026-12-06T07:07:36.778763+00:00",
   "reason": "Licensed event images, user-facing booking decisions and practice disclosures",
   "document_count": 553,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
@@ -7291,7 +7291,7 @@
     {
       "document_id": "ROSE-P2-78e229b4c24d",
       "path": "frontend/rose-pulse-react/src/FilePicker.test.jsx",
-      "revision": 8,
+      "revision": 9,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7343,13 +7343,20 @@
           "size_bytes": 22227,
           "superseded_at": "2026-12-06T06:57:38.126001+00:00",
           "reason": "Licensed event images, user-facing booking decisions and practice disclosures"
+        },
+        {
+          "revision": 8,
+          "sha256": "3d3700c8d484175b8124579c4f8560972ee22e6606c4bd135a07a490e7e85b1d",
+          "size_bytes": 22216,
+          "superseded_at": "2026-12-06T07:07:36.778763+00:00",
+          "reason": "Licensed event images, user-facing booking decisions and practice disclosures"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "3d3700c8d484175b8124579c4f8560972ee22e6606c4bd135a07a490e7e85b1d",
-      "size_bytes": 22216
+      "sha256": "d1f5c56c4163fceba94326d47cbbb1cb503d82880bd47a3f7d059fc45b5ce3ce",
+      "size_bytes": 22237
     },
     {
       "document_id": "ROSE-P2-28e512608732",
@@ -7416,7 +7423,7 @@
     {
       "document_id": "ROSE-P2-7132da30064e",
       "path": "frontend/rose-pulse-react/src/i18n/en.json",
-      "revision": 29,
+      "revision": 30,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7615,13 +7622,20 @@
           "size_bytes": 117921,
           "superseded_at": "2026-12-06T06:56:23.807505+00:00",
           "reason": "Licensed event images, user-facing booking decisions and practice disclosures"
+        },
+        {
+          "revision": 29,
+          "sha256": "74c6797268db7611df02e00eaf8edb179a67f063e7cef69da4b6a00193650c21",
+          "size_bytes": 117893,
+          "superseded_at": "2026-12-06T07:07:36.778763+00:00",
+          "reason": "Licensed event images, user-facing booking decisions and practice disclosures"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "74c6797268db7611df02e00eaf8edb179a67f063e7cef69da4b6a00193650c21",
-      "size_bytes": 117893
+      "sha256": "5048098eafb8ada7bca06336465f3539a37014829f11129c3d7b16b9f8b8220a",
+      "size_bytes": 117652
     },
     {
       "document_id": "ROSE-P2-79c57f8a6fe4",
@@ -7689,7 +7703,7 @@
     {
       "document_id": "ROSE-P2-c434e275cd26",
       "path": "frontend/rose-pulse-react/src/i18n/ms.json",
-      "revision": 29,
+      "revision": 30,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7888,13 +7902,20 @@
           "size_bytes": 122848,
           "superseded_at": "2026-12-06T06:56:23.807505+00:00",
           "reason": "Licensed event images, user-facing booking decisions and practice disclosures"
+        },
+        {
+          "revision": 29,
+          "sha256": "4b884b82b21d09bfe112fbdf5c1f7d68e86fa753a10beb2cd886984571a7f9fe",
+          "size_bytes": 122824,
+          "superseded_at": "2026-12-06T07:07:36.778763+00:00",
+          "reason": "Licensed event images, user-facing booking decisions and practice disclosures"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "4b884b82b21d09bfe112fbdf5c1f7d68e86fa753a10beb2cd886984571a7f9fe",
-      "size_bytes": 122824
+      "sha256": "b55ecb6377637cb4a0cc7268ceb0e3593df5bc8569d101a8e5cb54db7958e8ab",
+      "size_bytes": 122556
     },
     {
       "document_id": "ROSE-P2-cc4c1302c538",
@@ -10290,7 +10311,7 @@
     {
       "document_id": "DEMO-DOC-A52F37B73B48C016",
       "path": "frontend/rose-pulse-react/src/AccountWorkspace.test.jsx",
-      "revision": 4,
+      "revision": 5,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -10314,13 +10335,20 @@
           "size_bytes": 32501,
           "superseded_at": "2026-12-06T06:13:41.075179+00:00",
           "reason": "Isolated adaptive booking, alerts, four-role UX and offline recovery candidate"
+        },
+        {
+          "revision": 4,
+          "sha256": "0e8e638b8c9e801504d7815c6c3054420855239f07be6f35c2eecc563dbe617f",
+          "size_bytes": 32381,
+          "superseded_at": "2026-12-06T07:07:36.778763+00:00",
+          "reason": "Licensed event images, user-facing booking decisions and practice disclosures"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "0e8e638b8c9e801504d7815c6c3054420855239f07be6f35c2eecc563dbe617f",
-      "size_bytes": 32381
+      "sha256": "3b32846be3a09838704138674ae0604fc4574e0c4cc365a1507bfc9c3f41d1d0",
+      "size_bytes": 32303
     },
     {
       "document_id": "DEMO-DOC-082FDD7FFB632761",
@@ -13366,14 +13394,14 @@
     {
       "document_id": "NU-DEMO-20261201-JOURNEY-FLOW-TEST",
       "path": "frontend/rose-pulse-react/src/journey-managed-flow.test.jsx",
-      "revision": 4,
+      "revision": 5,
       "owner": "Benjamin Dev workflow",
       "status": "draft",
       "dependencies": [
         "USER-DEMO-REPAIR-20261201"
       ],
-      "sha256": "aba16c86df2936f6acab02c87083517c6c7436484994e71dc3b1f7ce3b57a33e",
-      "size_bytes": 23350,
+      "sha256": "8318a06f5d9920d45f595c5a92a153e80b4ce8e47827b06c6e19b1ccc509a30b",
+      "size_bytes": 23316,
       "revision_history": [
         {
           "revision": 1,
@@ -13394,6 +13422,13 @@
           "sha256": "69a418d59abef88cd1b53b6ac6e5787ef4c9938f54ee0dcda663f4c35aa1bf95",
           "size_bytes": 23360,
           "superseded_at": "2026-12-06T06:42:25.839711+00:00",
+          "reason": "Licensed event images, user-facing booking decisions and practice disclosures"
+        },
+        {
+          "revision": 4,
+          "sha256": "aba16c86df2936f6acab02c87083517c6c7436484994e71dc3b1f7ce3b57a33e",
+          "size_bytes": 23350,
+          "superseded_at": "2026-12-06T07:07:36.778763+00:00",
           "reason": "Licensed event images, user-facing booking decisions and practice disclosures"
         }
       ]
@@ -13937,7 +13972,7 @@
     },
     {
       "path": "frontend/rose-pulse-react/src/ultimate.css",
-      "revision": 6,
+      "revision": 7,
       "owner": "NUU05 candidate",
       "status": "draft",
       "revision_history": [
@@ -13975,12 +14010,19 @@
           "size_bytes": 7993,
           "superseded_at": "2026-12-06T06:56:23.807505+00:00",
           "reason": "Licensed event images, user-facing booking decisions and practice disclosures"
+        },
+        {
+          "revision": 6,
+          "sha256": "5906b0f909e49be63e333c5a4ce559f386e62f8828db9f26782859ea99e84e9e",
+          "size_bytes": 8057,
+          "superseded_at": "2026-12-06T07:07:36.778763+00:00",
+          "reason": "Licensed event images, user-facing booking decisions and practice disclosures"
         }
       ],
       "dependencies": [],
       "document_id": "NUU05-534",
-      "sha256": "5906b0f909e49be63e333c5a4ce559f386e62f8828db9f26782859ea99e84e9e",
-      "size_bytes": 8057
+      "sha256": "ba0eb57e8e8769e64e4d409cf4a8eb48e686ac4ec62d4654ee92c72e06f4bddb",
+      "size_bytes": 8189
     },
     {
       "path": "frontend/rose-pulse-react/src/waitlist-api.js",

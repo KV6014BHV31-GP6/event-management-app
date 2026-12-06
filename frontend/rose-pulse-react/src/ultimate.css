@@ -177,3 +177,4 @@ input::placeholder, textarea::placeholder { color: #596d60; opacity: 1; }
 .site-information p {line-height:1.55}
 
 .review-result dd::first-letter { text-transform: uppercase; }
+@media (min-width: 640px) { .review-profile dl.receipt { grid-template-columns: max-content minmax(0, 1fr); column-gap: 1.5rem; } }

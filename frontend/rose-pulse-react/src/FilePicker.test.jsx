@@ -275,7 +275,7 @@ it("reports the current file and confirmed count while awaiting each upload", as
   await waitFor(() => expect(uploadFile).toHaveBeenCalledTimes(1));
   finishFirst(first);
   expect(await screen.findByText("Uploading file 2 of 2. 1 completed.")).toBeVisible();
-  expect(onChange.mock.lastCall[0]).toEqual([first]);
+  await waitFor(() => expect(onChange.mock.lastCall[0]).toEqual([first]));
   const second = fileReference(2, "supporting_document");
   await waitFor(() => expect(uploadFile).toHaveBeenCalledTimes(2));
   finishSecond(second);
