@@ -642,7 +642,14 @@ function JourneySession({
     dirtyForm.current = null;
     return fn();
   };
-  const markDirty = e => { if (e.target.form) { dirtyForm.current = e.target.form; dirtyForms.current.add(e.target.form); } };
+  const markDirty = e => {
+    const form = e.target.form;
+    // Access challenges are transient credentials. Only unsaved booking edits
+    // should block a booking change after successful verification.
+    if (!form || guestAccess.current?.contains(form)) return;
+    dirtyForm.current = form;
+    dirtyForms.current.add(form);
+  };
   const groupName = (list, code) => {
     const ageLabel = Reflect.get(registrationGroups, 'storedAgeLabel');
     if (ageLabel && groupOptions)
