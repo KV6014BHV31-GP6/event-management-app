@@ -39,19 +39,24 @@ describe("authorized registration records", () => {
   it("opens one owned application and rereads its status when the window regains focus", async () => {
     const rows = [{...record}, {...record, id: second, event_title: "Other workshop"}];
     const {session} = setup(rows, {selected: id});
-    expect(await screen.findByText("synthetic phone")).toBeVisible();
+    await screen.findByText("synthetic phone");
+    fireEvent.click(screen.getByText("More application details"));
+    expect(screen.getByText("synthetic phone")).toBeVisible();
     expect(screen.queryByText("Other workshop")).toBeNull();
     expect(session.getRegistration).not.toHaveBeenCalled();
     rows[0] = {...record, status: "rejected", review_reason: "Synthetic document missing"};
     await act(async () => window.dispatchEvent(new Event("focus")));
     expect(await screen.findByText(/Synthetic document missing/)).toBeVisible();
+    fireEvent.click(screen.getByText("More application details"));
     expect(screen.getByText(id)).toBeVisible();
     expect(session.getMyRegistrations).toHaveBeenCalledTimes(2);
   });
   it("uses the verified member detail adapter only for an owned list entry", async () => {
     const detailRead = vi.fn(async () => ({...record, phone: "Synthetic detail only"}));
     setup([{...record, phone: undefined}], {selected: id, detailRead});
-    expect(await screen.findByText("Synthetic detail only")).toBeVisible();
+    await screen.findByText("Synthetic detail only");
+    fireEvent.click(screen.getByText("More application details"));
+    expect(screen.getByText("Synthetic detail only")).toBeVisible();
     expect(detailRead).toHaveBeenCalledWith(id, "synthetic-token");
   });
   it("hides both stale list details and a mismatched detail response", async () => {
@@ -151,7 +156,9 @@ it("loads authoritative age and income names on a fresh owned application detail
   })});
   try {
     setup([record], {selected: id, detailRead: async () => ({...record, age_group_code: "adult_demo", income_band_code: "income_demo"})});
-    expect(await screen.findByText("Synthetic adult group")).toBeVisible();
+    await screen.findByText("Synthetic adult group");
+    fireEvent.click(screen.getByText("More application details"));
+    expect(screen.getByText("Synthetic adult group")).toBeVisible();
     expect(screen.getByText("Synthetic income group")).toBeVisible();
     expect(screen.queryByText("adult_demo")).toBeNull();
     expect(screen.queryByText("income_demo")).toBeNull();
@@ -245,7 +252,10 @@ it("filters by status using the labelled select and retains the application refe
   setup([{...record, status:"pending"}, {...record, id:second, status:"approved"}]);
   await screen.findByText(second);
   fireEvent.change(screen.getByRole("combobox", {name:"Status"}), {target:{value:"approved"}});
-  expect(await screen.findByText(second)).toBeVisible();
+  const reference = await screen.findByText(second);
+  expect(reference).not.toBeVisible();
+  fireEvent.click(screen.getByText("Application details"));
+  expect(reference).toBeVisible();
   expect(screen.queryByText(id)).toBeNull();
 });
 it("moves focus to the safe cancellation choice and returns it on Escape", async () => {
@@ -257,4 +267,10 @@ it("moves focus to the safe cancellation choice and returns it on Escape", async
   fireEvent.keyDown(keep, {key:"Escape"});
   expect(screen.queryByRole("button", {name:"Keep registration"})).toBeNull();
   expect(cancel).toHaveFocus();
+});
+
+it.each([false, true])("B06: blocks participant cancellation when the server denies eligibility (settled: %s)", async settled => {
+  setup([{...record, status:"approved", can_cancel:false, checked_in:!settled, settled}]);
+  expect(await screen.findByRole("button", {name:"Cancel"})).toBeDisabled();
+  expect(screen.queryByRole("button", {name:"Confirm cancellation"})).toBeNull();
 });

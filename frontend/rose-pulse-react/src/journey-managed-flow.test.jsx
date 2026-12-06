@@ -133,6 +133,7 @@ it('refreshes assignment and quota after revocation and retries a failed stats r
   let revoked = false;
   let failStats = true;
   const {calls} = mount(({path, method, body}) => {
+    if (path.includes('accounts?scope=assignable_leaders')) return json({accounts:[{id:'demo-leader', username:'Assigned leader',role:'leader',active:true}]});
     if (method === 'POST' && path === eventPath + '/leaders/demo-leader') {
       revoked = true;
       return applied(body, 'leader_assignment', 'demo-leader');
@@ -156,7 +157,7 @@ it('refreshes assignment and quota after revocation and retries a failed stats r
   vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
   await userEvent.click(await panel.findByRole('button', {name: 'Revoke assignment'}));
   const retry = await screen.findByRole('button', {name: 'Refresh saved information'});
-  expect(screen.queryByText(/Updated from server\./)).toBeNull();
+  expect(screen.queryByText(/Details updated\./)).toBeNull();
   expect(panel.getByRole('button', {name: 'Activate assignment'})).toBeInTheDocument();
   await userEvent.click(retry);
   await waitFor(() => expect(screen.queryByRole('button', {name: 'Refresh saved information'})).toBeNull());
@@ -167,12 +168,12 @@ it('refreshes assignment and quota after revocation and retries a failed stats r
 
 it('preserves username and role after a server refusal and clears the temporary password', async () => {
   const {calls} = mount(() => json({detail: {code: 'INVALID_INPUT', message: 'Synthetic account refused'}}, 422));
-  await userEvent.click(screen.getByText('Synthetic account management', {selector: 'summary'}));
-  const form = screen.getByRole('form', {name: 'Create synthetic account'});
+  await userEvent.click(screen.getByText('Manage demo accounts', {selector: 'summary'}));
+  const form = screen.getByRole('form', {name: 'Create demo account'});
   change(form, 'username', 'synthetic-leader');
   change(form, 'password', 'Synthetic-Test-Only-442');
   change(form, 'role', 'leader');
-  await userEvent.click(within(form).getByRole('button', {name: 'Create synthetic account'}));
+  await userEvent.click(within(form).getByRole('button', {name: 'Create demo account'}));
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Synthetic account refused'));
   expect(form.elements.namedItem('username')).toHaveValue('synthetic-leader');
   expect(form.elements.namedItem('role')).toHaveValue('leader');
@@ -192,8 +193,8 @@ it.each(['event', 'account'])('locks the submitted %s form and keeps saving feed
     if (path === eventPath) return json(managed);
     throw new Error('Unexpected request ' + path);
   }, kind === 'event' ? {createOnly: true} : {});
-  if (kind === 'account') await userEvent.click(screen.getByText('Synthetic account management', {selector: 'summary'}));
-  const title = kind === 'event' ? 'Create draft' : 'Create synthetic account';
+  if (kind === 'account') await userEvent.click(screen.getByText('Manage demo accounts', {selector: 'summary'}));
+  const title = kind === 'event' ? 'Create draft' : 'Create demo account';
   const form = screen.getByRole('form', {name: title});
   if (kind === 'event') fillCreate(form);
   else {
@@ -288,7 +289,7 @@ it('reads the approved booking and shows both server pool snapshots after review
   const [online, offline] = heading.parentElement.querySelectorAll('p');
   expect(online).toHaveTextContent(/Approved: 2 \u2192 4.*Offer holds: 1 \u2192 2.*Total places: 12 \u2192 14.*Available: 9 \u2192 8/i);
   expect(offline).toHaveTextContent(/Total places: 8 \u2192 7.*Available: 7 \u2192 6/i);
-  expect(screen.getByText(/^Saved by server\./)).toHaveTextContent(/Approved.*Updated from server/i);
+  expect(screen.getByText(/^Changes saved\./)).toHaveTextContent(/Approved.*Details updated/i);
   const booking = screen.getByText('Booking', {selector: 'dt'});
   expect(booking.nextElementSibling).toHaveTextContent(/^Approved$/i);
   expect(calls.filter(call => call.path === registrationPath && call.method === 'GET')).toHaveLength(2);
@@ -350,7 +351,7 @@ it.each([false, true])('submits managed edit times from top-level policy in the 
     for (const [name, value] of Object.entries(edits)) expect(form.elements.namedItem(name)).toHaveValue(value);
     expect(submit).toBeEnabled();
   } else {
-    await screen.findByText(/Updated from server\./);
+    await screen.findByText(/Details updated\./);
     expect(screen.getByRole('form', {name: 'Edit event'}).elements.namedItem('checkin_closes_at')).toHaveValue(edits.checkin_closes_at);
   }
   const posts = calls.filter(call => call.method === 'POST');
@@ -370,7 +371,7 @@ it('returns the assigned leader from the exact application to its own event work
     return json([]);
   }, {initialEvent: eventId, initialRegistration: regId, openEventWorkspace: true}, actor);
   await screen.findByText('Application reference: ' + regId);
-  await userEvent.click(screen.getByRole('button', {name: 'Leader event workspace', exact: true}));
+  await userEvent.click(screen.getByRole('button', {name: 'Leader workspace', exact: true}));
   expect(navigate).toHaveBeenCalledWith('leader', {event: eventId});
   expect(calls.filter(call => call.method === 'POST')).toHaveLength(0);
   expect(calls.some(call => call.path === registrationPath && call.method === 'GET')).toBe(true);

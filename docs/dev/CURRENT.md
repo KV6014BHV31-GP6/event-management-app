@@ -1,3 +1,22 @@
+# ROSE PULSE staging candidate, 2026-12-06
+
+This change builds on the dev_demo release at 62dc6a3 and the verified
+4209d0a worktree. Only the existing synthetic staging environment is in
+scope. See deploy/railway/README.md for release identity and rollback.
+
+The public catalogue summarises times in the event zone, with the full zone
+preserved in shares. Booking review, assignment and check-in prioritise
+the current decision. Guest grants clear the active view on expiry.
+WhatsApp shows localised summaries and successful replies from owned
+offer receipts. Planned reminders are grouped separately from messages.
+The organiser retains the exact notification content for inspection.
+The two managed submission routes record the application in the same
+transaction as its first notification. No schema change is required.
+
+Check the actual CI, deployment and release evidence for publication status.
+The candidate does not enable real provider delivery or new eligibility rules.
+Earlier releases and their test records follow.
+
 # Current successor: Demo-first 150-item repair, 2026-12-01
 
 The Owner explicitly requested multiple native Codex 6.2 Astra and 6.2 Sol

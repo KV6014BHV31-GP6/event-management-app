@@ -616,7 +616,7 @@ function Shell({ children }) {
         </main>
         <footer className="footer">
           <span>ROSE · PULSE</span>
-          <span>{tr("Independent educational project. All activities are fictional. No medical appointments are booked.")}</span>
+          <span>{tr("Independent educational project. All activities are fictional. No medical appointments are booked.")} {tr("Demo art uses AI.")}</span>
           <Link view="help">
             {tr("Help & information")}
             <Icon name="arrow" size={14} />
@@ -736,6 +736,7 @@ export function EventCard({ event }) {
         <span className="image-status"><span className="status">{tr(availability)}</span></span>
       </div>
       <div className="card-body">
+        <div className="card-decision">
         <h3 lang={event.contentLanguage}>
           <Link
             view="event"
@@ -756,12 +757,15 @@ export function EventCard({ event }) {
           <Icon name="location" size={15} />
           <span>{event.location}</span>
         </p>
+        </div>
+        <div className="card-tools">
         <details className="card-registration-details"><summary>{tr("Registration details")}</summary>
           <p>{tr(Date.parse(event.end_time) <= Date.now() ? "Publication status" : "Event status")} · <Status value={eventDisplayState(event)} /></p>
           <RegistrationWindow event={event}/>
           <ReportedPlaces event={event}/>
         </details>
         {capacity !== null && <p className="card-capacity">{tr(capacity === 1 ? "{{count}} total place · Subject to approval" : "{{count}} total places · Subject to approval", { count: capacity })}</p>}
+        </div>
         <Link
           className="button card-button"
           view="event"
@@ -915,7 +919,7 @@ function Events({ home = false }) {
           {tr("Find activities, meet people and make time for your wellbeing.")}
         </Heading>
       )}
-      <p className="synthetic-disclosure">{tr("Event imagery is AI-generated.")}</p>
+
       <section className="events-section" aria-labelledby="events-title">
         <div className="section-heading">
           <div>
@@ -1152,20 +1156,12 @@ function Quota({ event }) {
       <h3>{tr("Registration availability")}</h3>
       {quota ? (
         <>
-          <div>
-            <span>{tr("Online places")}</span>
-            <strong>
-              {quota.online.approved} {tr("approved /")} {quota.online.capacity}{" "}
-              {tr("capacity")}
-            </strong>
-          </div>
-          <div>
-            <span>{tr("Offline places")}</span>
-            <strong>
-              {quota.offline.approved} {tr("approved /")}{" "}
-              {quota.offline.capacity} {tr("capacity")}
-            </strong>
-          </div>
+          {["online","offline"].map(pool => <div key={pool}>
+            <span>{tr(pool === "online" ? "Online places" : "Offline places")}</span>
+            <strong>{tr("{{count}} of {{total}} confirmed", {
+              count:quota[pool].approved, total:quota[pool].capacity
+            })}</strong>
+          </div>)}
           <div>
             <span>{tr("Waiting")}</span>
             <strong>{quota.waitingCount}</strong>
@@ -1174,7 +1170,9 @@ function Quota({ event }) {
       ) : (
         <p className="muted">{tr("Current availability is unavailable.")}</p>
       )}
-      <small>{tr("The server decides each application\u2019s status.")}</small>
+      {event.workflow && quota?.online.capacity > 0 && quota.online.capacity === quota.online.approved &&
+        applicationAvailability(event,Date.now()) === "Applications open" &&
+        <p className="small">{tr("Full online allocation")}</p>}
     </div>
   );
 }
@@ -1204,9 +1202,17 @@ function EventDetail() {
       )}
       {event && (
         <article className="event-detail">
+          <header className="event-intro">
+            <span className="status">{tr(availability)}</span>
+            <h1 lang={event.contentLanguage}>{event.title}</h1>
+            <div className="detail-schedule">
+              <p><Icon name="calendar" size={18}/>{formatEventSchedule(event)}</p>
+              <p><Icon name="location" size={18}/>{event.location}</p>
+            </div>
+          </header>
+          <div className="detail-media">
           <div className="detail-photo">
             <EventImage event={event} detail index={imageIndex} />
-            <span className="status">{tr(availability)}</span>
           </div>
           {event.image_files?.length > 1 && (
             <div
@@ -1233,37 +1239,14 @@ function EventDetail() {
               ))}
             </div>
           )}
+          </div>
           <div className="detail-layout">
             <div>
-              <p className="eyebrow">{tr(event.workflow ? "Community events" : "Legacy event")}</p>
-              <h1 lang={event.contentLanguage}>{event.title}</h1>
-              {event.originalContent && <small>{tr("Original event content")}</small>}
+              <h2>{tr("About this event")}</h2>
               <p className="detail-overview" lang={event.contentLanguage}>
                 {event.overview ||
                   tr("The organiser has not added an overview yet.")}
               </p>
-              <dl className="event-facts">
-                <div>
-                  <dt>
-                    <Icon name="calendar" />
-                    {tr("Date & time")}
-                  </dt>
-                  <dd>
-                    {formatEventTime(event, event.start_time, {includeZone:false})}
-                    <br />
-                    <span className="muted">
-                      {tr("Ends")} {formatEventTime(event, event.end_time)}
-                    </span>
-                  </dd>
-                </div>
-                <div>
-                  <dt>
-                    <Icon name="location" />
-                    {tr("Location")}
-                  </dt>
-                  <dd>{event.location}</dd>
-                </div>
-              </dl>
               <p className="timezone-note">
                 {tr(Date.parse(event.end_time) <= Date.now() ? "Publication status" : "Event status")} · <Status value={eventDisplayState(event)} />
               </p>

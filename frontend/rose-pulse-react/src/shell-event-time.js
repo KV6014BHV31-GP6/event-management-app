@@ -19,9 +19,16 @@ export function formatEventTime(event, timestamp = event.start_time, { includeZo
   }
 }
 
-export function formatEventSchedule(event) {
+export function formatEventSchedule(event, { fullZone = false } = {}) {
   const start = formatEventTime(event, event.start_time, { includeZone: !event.end_time });
   if (!event.end_time) return start;
   const end = formatEventTime(event, event.end_time);
-  return start === tr("Unavailable") || end === tr("Unavailable") ? tr("Unavailable") : `${start} – ${end}`;
+  if (start === tr("Unavailable") || end === tr("Unavailable")) return tr("Unavailable");
+  const zone = eventTimeZone(event);
+  const range = new Intl.DateTimeFormat(locale(), {
+    dateStyle: "medium", timeStyle: "short", timeZone: zone,
+  });
+  if (!range.formatRange || Date.parse(event.end_time) < Date.parse(event.start_time)) return `${start} – ${end}`;
+  const times = range.formatRange(new Date(event.start_time), new Date(event.end_time));
+  return `${times} · ${!fullZone && zone === "Asia/Kuala_Lumpur" ? "MYT" : zone}`;
 }

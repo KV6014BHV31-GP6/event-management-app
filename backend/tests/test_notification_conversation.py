@@ -48,12 +48,17 @@ async def test_conversation_auth_binding_and_genuine_offer(client, db_session, m
 
     assert (await client.get(CONVERSATION)).status_code == 401
     assert (await client.get(CONVERSATION, headers=auth(people['org']))).status_code == 403
+    assert (await client.get(CONVERSATION, headers=auth(people['leader']))).status_code == 403
     foreign = await client.get(CONVERSATION, params={'registration_id': waiting}, headers=auth(people['a']))
-    assert foreign.status_code == 200 and foreign.json()['messages'] == []
+    assert foreign.status_code == 200 and foreign.json()['messages'] == foreign.json()['replies'] == []
     own = await client.get(CONVERSATION, headers=auth(people['b']))
     assert own.status_code == 200 and own.headers['Cache-Control'] == 'no-store'
+    assert own.json()['replies'] == []
     messages = own.json()['messages']
     assert {message['registration_id'] for message in messages} == {waiting}
+    assert {message['template'] for message in messages} == {
+        'registration_submitted', 'registration_waitlisted', 'waitlist_promoted',
+    }
     assert first != waiting
     message = next(m for m in messages if m['kind'] == 'waitlist_offer')
     assert message['id'] == row.data['id'] and message['template'] == 'waitlist_promoted'
@@ -96,16 +101,27 @@ async def test_offer_worker_and_conversation_preserve_transport_snapshot(client,
     assert sender.messages == [preview['payload_preview']]
     assert 'https://booking.example/?view=operations' in sender.messages[0]
 
-    accept = await client.post(f"{P}/offers/{offer['id']}/accept", headers=auth(people['b']),
-                               json=envelope({}, offer['version']))
+    accept_url = f"{P}/offers/{offer['id']}/accept"
+    payload = envelope({}, offer['version'])
+    accept = await client.post(accept_url, headers=auth(people['b']), json=payload)
     assert accept.status_code == 200, accept.text
+    assert (await client.post(accept_url, headers=auth(people['b']), json=payload)).json() == accept.json()
     own = await client.get(CONVERSATION, params={'registration_id': waiting}, headers=auth(people['b']))
     messages = own.json()['messages']
     earlier_offer = next(m for m in messages if m['kind'] == 'waitlist_offer')
     assert earlier_offer['delivery_status'] == 'dry_run' and earlier_offer['external_delivery'] is False
     assert earlier_offer['message_source'] == 'adapter_argument' and earlier_offer['message'] == sender.messages[0]
     assert earlier_offer['cta'] == {'kind': 'view_booking', 'href': earlier_offer['booking_url']}
-    assert any(m['template'] == 'registration_approved' and m['registration_status'] == 'approved' for m in messages)
+    confirmation = next(m for m in messages if m['template'] == 'registration_approved')
+    assert confirmation['registration_status'] == 'approved'
+    settled_offer = await db_session.get(JourneyState, 'offer:' + offer['id'])
+    assert own.json()['replies'] == [{
+        'action': 'accept', 'at': settled_offer.data['settled_at'],
+        'offer_id': offer['id'], 'registration_id': waiting,
+    }]
+    assert dt(earlier_offer['created_at']) <= dt(own.json()['replies'][0]['at']) <= dt(confirmation['created_at'])
+    foreign = await client.get(CONVERSATION, params={'registration_id': waiting}, headers=auth(people['a']))
+    assert foreign.json()['replies'] == []
     assert (await db_session.get(JourneyState, key)).data['delivery_status'] == 'dry_run'
 
 
@@ -155,6 +171,7 @@ async def test_auto_confirmation_has_booking_cta_and_no_offer(client, managed):
                                json=envelope({'reason': 'Synthetic'}, first_detail.json()['version']))
     assert cancel.status_code == 200, cancel.text
     response = await client.get(CONVERSATION, headers=auth(people['b']))
+    assert response.json()['replies'] == []
     messages = response.json()['messages']
     assert all(m['kind'] != 'waitlist_offer' for m in messages)
     message = next(m for m in messages if m['kind'] == 'waitlist_confirmed')
@@ -193,13 +210,19 @@ async def test_legacy_confirmed_booking_reminders_and_restart_cleanup(client, db
     await db_session.commit()
     await scheduler.process_due_reminders(db_session)
     assert one.data['delivery_status'] == 'cancelled' and seven.data['delivery_status'] == 'dry_run'
+    conversation = await client.get(CONVERSATION, params={'registration_id': reg.id}, headers=auth(managed[1]['a']))
+    assert conversation.status_code == 200
+    reminders = {m['template']: m['delivery_status'] for m in conversation.json()['messages']
+                 if m['kind'] == 'scheduled_reminder'}
+    assert reminders == {'event_reminder_7_days': 'dry_run', 'event_reminder_1_day': 'cancelled'}
 
 
 async def test_decline_before_dispatch_has_complete_non_actionable_preview(client, managed, offered_booking):
     waiting, _, offer, _ = offered_booking
     people = managed[1]
     headers = auth(people['b'])
-    declined = await client.post(f"{P}/offers/{offer['id']}/decline", headers=headers, json=envelope({}, offer['version']))
+    declined = await client.post(f"/api/v2/waitlist/offers/{offer['id']}/decline", headers=headers,
+                                 json=envelope({}, offer['version']))
     assert declined.status_code == 200
     response = await client.get(CONVERSATION, params={'registration_id': waiting}, headers=headers)
     message = next(m for m in response.json()['messages'] if m['kind'] == 'waitlist_offer')
@@ -207,3 +230,7 @@ async def test_decline_before_dispatch_has_complete_non_actionable_preview(clien
     assert message['event_title'] in message['message']
     assert message['delivery_status'] == 'cancelled' and not message['external_delivery']
     assert message['cta']['kind'] == 'view_booking'
+    reply, = response.json()['replies']
+    assert reply == {'action': 'decline', 'at': reply['at'], 'offer_id': offer['id'], 'registration_id': waiting}
+    cancellation = next(m for m in response.json()['messages'] if m['template'] == 'registration_cancelled')
+    assert dt(message['created_at']) <= dt(reply['at']) <= dt(cancellation['created_at'])

@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
+import './participant.css';
 import {i18n, locale} from './i18n/index.js';
 import {waitlistRequest} from './waitlist-api.js';
 import {createJourneyClient} from './journey-api.js';
@@ -9,7 +10,9 @@ const labels = {
   failure:['Could not read the latest waiting list status. Refresh to try again.','Status senarai menunggu tidak dapat dibaca. Muat semula untuk mencuba lagi.'],
   retry:['Refresh waiting list','Muat semula senarai menunggu'],
   auto:['Automatically confirm my place if the organiser allows it','Sahkan tempat saya secara automatik jika dibenarkan penganjur'],
-  autoHelp:['Your place in the queue does not change. Otherwise, a place is offered for you to accept.','Kedudukan anda dalam giliran tidak berubah. Jika tidak, tempat akan ditawarkan untuk anda terima.'],
+  autoHelp:['Your position in the queue stays the same. If you do not choose automatic confirmation, you will need to accept an offer before it expires.','Kedudukan anda dalam giliran tidak berubah. Jika anda tidak memilih pengesahan automatik, anda perlu menerima tawaran sebelum tamat tempohnya.'],
+  consentHelp:['Save your choice to apply it to this application. You can change it while this preference is editable.','Simpan pilihan anda untuk permohonan ini. Anda boleh mengubahnya selagi pilihan ini boleh diedit.'],
+  declineHelp:['Declining this place cancels this application.','Menolak tempat ini akan membatalkan permohonan ini.'],
   policyOn:['The organiser allows automatic confirmation.','Penganjur membenarkan pengesahan automatik.'],
   policyOff:['The organiser currently uses offers.','Penganjur kini menggunakan tawaran.'],
   save:['Save preference','Simpan pilihan'],
@@ -111,12 +114,13 @@ export function ParticipantWaitlist({runtime, auth, registrationId, navigate, on
     {value && <>
       {validOffer && showOfferActions && <><strong>{text('offered')}</strong><p>{text('expires')} · <time dateTime={offer.expires_at}>{expiryLabel}</time> · {Math.ceil((expiry - now) / 60000)} {i18n.resolvedLanguage === 'ms' ? 'minit lagi' : 'minutes remaining'}</p>
         {pendingOffer && <p role="alert">{text('uncertain')}</p>}
+        <p className="participant-decline-help">{text('declineHelp')}</p>
         {showOfferActions && <div className="form-actions"><button type="button" className="button button-small" disabled={busy || pendingOffer || !verified} onClick={() => decide('accept')}>{text('accept')}</button><button type="button" className="button button-quiet button-small" disabled={busy || pendingOffer || !verified} onClick={() => decide('decline')}>{text('decline')}</button></div>}
       </>}
       {expiredOffer && <p role="status">{text('expired')}</p>}
       {!compact && value.confirmation_method === 'automatic' && <p>{text('automatic')}</p>}
       {!compact && value.confirmation_method === 'accepted' && <p>{text('offerConfirmed')}</p>}
-      {!compact && value.editable && <><p>{text(value.allow_auto_confirm ? 'policyOn' : 'policyOff')}</p><p>{text('autoHelp')}</p><label><input type="checkbox" checked={choice} disabled={busy} onChange={e => setChoice(e.target.checked)}/> {text('auto')}</label><div><button type="button" className="button button-small" disabled={busy || choice === value.auto_confirm} onClick={save}>{text('save')}</button></div></>}
+      {!compact && value.editable && <><p>{text(value.allow_auto_confirm ? 'policyOn' : 'policyOff')}</p><p>{text('autoHelp')}</p><label><input type="checkbox" checked={choice} disabled={busy} onChange={e => setChoice(e.target.checked)}/> {text('auto')}</label><p className="participant-consent-help">{text('consentHelp')}</p><div><button type="button" className="button button-small" disabled={busy || choice === value.auto_confirm} onClick={save}>{text('save')}</button></div></>}
       {!compact && navigate && <button type="button" className="button button-quiet button-small" onClick={() => navigate('whatsapp', {registration:registrationId})}>{text('whatsapp')}</button>}
     </>}
   </section>;

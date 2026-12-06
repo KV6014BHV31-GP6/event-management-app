@@ -413,7 +413,7 @@ describe("React application workflows (controlled API fixtures)", () => {
     );
     await user.click(screen.getByRole("button", { name: "EN" }));
     expect(
-      screen.getByText(/NGO language and sensitive-consent review are pending/),
+      screen.getByText(/Malay wording and consent for sensitive information are still under review/),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "English" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Bahasa Melayu" })).toBeEnabled();
@@ -559,7 +559,7 @@ describe("React application workflows (controlled API fixtures)", () => {
     expect(screen.queryByLabelText("Event title")).not.toBeInTheDocument();
     expect(createEvent).not.toHaveBeenCalled();
     await user.click(within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("link", { name: "Leader workspace" }));
-    expect(screen.getByRole("heading", { name: "Leader event workspace" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Leader workspace" })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Offline drafts" }));
     expect(await screen.findByRole("heading", { name: "Offline registration drafts" })).toBeVisible();
   });
@@ -986,7 +986,7 @@ it("keeps an assigned leader's exact application route and returns to the same e
   expect(await screen.findByText('Application reference: ' + ID)).toBeVisible();
   expect(fetch.mock.calls.some(([url]) => url.endsWith('/registrations/' + ID))).toBe(true);
   expect(screen.queryByRole('form', {name: 'Review application'})).toBeNull();
-  await user.click(screen.getByRole('button', {name: 'Leader event workspace', exact: true}));
+  await user.click(screen.getByRole('button', {name: 'Leader workspace', exact: true}));
   expect(new URLSearchParams(window.location.search).get('view')).toBe('leader');
   expect(new URLSearchParams(window.location.search).get('event')).toBe(event.public_id);
   expect(new URLSearchParams(window.location.search).has('registration')).toBe(false);
@@ -1131,7 +1131,7 @@ it.each([undefined, "user"])("opens the legacy review summary before submission 
 it('does not claim a guest profile is verified', async () => {
   await setup({view:'profile'});
   expect(screen.getByText('Log in to see your account and registrations.')).toBeVisible();
-  expect(screen.queryByText('Your identity is verified with the server.')).toBeNull();
+  expect(screen.queryByText('Your account has been verified.')).toBeNull();
 });
 
 it('retains Past events on search and shows singular event and place counts', async () => {

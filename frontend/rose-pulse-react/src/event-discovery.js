@@ -47,6 +47,11 @@ export function eventPresentation(event) {
       return { ...copy, contentLanguage: language };
     return { ...copy, originalContent: true };
   }
+  // Known demo imports include a disclosure in the description. The shell
+  // carries it once for everyone. Do not alter organiser-authored wording.
+  const suffix = [fixtureNotice, ' Fictional event. AI-generated images.']
+    .find(text => event.overview?.endsWith(text));
+  if (suffix) event = {...event, overview: event.overview.slice(0, -suffix.length)};
   const venue = Object.hasOwn(bootstrapVenue, event.public_id) && bootstrapVenue[event.public_id];
   if (venue && event.location === 'Demo ' + venue.toLowerCase())
     return { ...event, location: venue };

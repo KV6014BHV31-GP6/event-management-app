@@ -5,8 +5,8 @@ import {createJourneyClient} from './journey-api.js';
 import './WhatsAppConversation.css';
 
 const copy = {
-  en: {expiredDecision:'The offer expired before your reply arrived. No place was confirmed.', back:'Back to my bookings', title:'ROSE Pulse', subtitle:'WhatsApp · Booking updates', preview:'Conversation preview', notice:'This is a preview connected to your booking. Delivery status is shown for each update.', refresh:'Refresh', loading:'Loading your updates…', empty:'No updates are available for this booking yet.', error:'Could not load the latest updates. Check your connection and try again.', retry:'Try again', signIn:'Sign in as the participant to see your messages.', login:'Sign in', wrongRole:'This conversation is available to the participant who owns the booking.', details:'Open booking', accept:'Accept place', decline:'Decline offer', working:'Updating…', deadline:'Offer expires', scheduled:'Scheduled reminder', cancelledReminder:'Cancelled reminder', cancellation:'Booking cancellation', update:'Booking update', offer:'Place on hold', auto:'Automatically confirmed', confirmed:'Booking confirmed', waitlisted:'Waitlist update', application:'Application received', expired:'Offer expired', reminder:'Event reminder', sent:'Delivered', accepted:'Provider accepted', pending:'Pending', processing:'Processing', dry_run:'Preview only', failed:'Failed', unknown:'Delivery unknown', cancelled:'Cancelled', expiredStatus:'Expired', other:'Status', exact:'Message payload', scheduledFor:'Scheduled for', result:'Your decision was submitted. The latest booking information is shown below.', uncertain:'The result could not be confirmed. Refresh your booking before trying again.', status:'Current booking status', source:'Message source', source_queue_preview:'Queue preview', source_reconstructed_preview:'Reconstructed preview', source_stored_outbox:'Stored outbox', source_adapter_argument:'Provider request payload', source_local_preview:'Local preview payload', language:'Language', future:'Scheduled reminders', choose:'Choose a booking', all:'All bookings', urgent:'Offer awaiting your decision', offerUnavailable:'This offer is no longer available. Refresh to check your booking.', declineEffect:'Declining releases this place and cancels this booking.', refreshNeeded:'Updates could not be verified. Refresh to respond to an offer.', responsePending:'A response is awaiting verification. Open your booking to reconcile it.', selectedMissing:'Selected booking (no updates)', selectedLabel:'Selected booking', readbackApproved:'The latest booking read showed Confirmed. The response to your request was not verified; open the booking to check its receipt.', readbackCancelled:'The latest booking read showed Cancelled. The response to your request was not verified; open the booking to check its receipt.', payloadNote:'Exact message text from the notification service.'},
-  ms: {expiredDecision:'Tawaran tamat sebelum jawapan anda diterima. Tiada tempat disahkan.', back:'Kembali ke tempahan saya', title:'ROSE Pulse', subtitle:'WhatsApp · Kemas kini tempahan', preview:'Pratonton perbualan', notice:'Ini ialah pratonton yang disambungkan kepada tempahan anda. Status penghantaran ditunjukkan pada setiap kemas kini.', refresh:'Muat semula', loading:'Memuatkan kemas kini anda…', empty:'Belum ada kemas kini untuk tempahan ini.', error:'Kemas kini terkini tidak dapat dimuatkan. Semak sambungan dan cuba lagi.', retry:'Cuba lagi', signIn:'Log masuk sebagai peserta untuk melihat mesej anda.', login:'Log masuk', wrongRole:'Perbualan ini tersedia untuk peserta yang memiliki tempahan.', details:'Buka tempahan', accept:'Terima tempat', decline:'Tolak tawaran', working:'Mengemas kini…', deadline:'Tawaran tamat', scheduled:'Peringatan dijadualkan', cancelledReminder:'Peringatan dibatalkan', cancellation:'Pembatalan tempahan', update:'Kemas kini tempahan', offer:'Tempat sedang dipegang', auto:'Disahkan secara automatik', confirmed:'Tempahan disahkan', waitlisted:'Kemas kini senarai menunggu', application:'Permohonan diterima', expired:'Tawaran tamat', reminder:'Peringatan acara', sent:'Telah dihantar', accepted:'Diterima penyedia', pending:'Menunggu', processing:'Sedang diproses', dry_run:'Pratonton sahaja', failed:'Gagal', unknown:'Penghantaran tidak diketahui', cancelled:'Dibatalkan', expiredStatus:'Tamat', other:'Status', exact:'Kandungan mesej', scheduledFor:'Dijadualkan pada', result:'Keputusan anda telah dihantar. Maklumat tempahan terkini dipaparkan di bawah.', uncertain:'Keputusan tidak dapat dipastikan. Muat semula tempahan sebelum mencuba lagi.', status:'Status tempahan terkini', source:'Sumber mesej', source_queue_preview:'Pratonton baris gilir', source_reconstructed_preview:'Pratonton dibina semula', source_stored_outbox:'Peti keluar tersimpan', source_adapter_argument:'Kandungan permintaan penyedia', source_local_preview:'Kandungan pratonton setempat', language:'Bahasa', future:'Peringatan dijadualkan', choose:'Pilih tempahan', all:'Semua tempahan', urgent:'Tawaran menunggu keputusan anda', offerUnavailable:'Tawaran ini tidak lagi tersedia. Muat semula untuk menyemak tempahan anda.', declineEffect:'Menolak akan melepaskan tempat ini dan membatalkan tempahan ini.', refreshNeeded:'Kemas kini tidak dapat disahkan. Muat semula untuk menjawab tawaran.', responsePending:'Jawapan sedang menunggu pengesahan. Buka tempahan anda untuk menyemaknya.', selectedMissing:'Tempahan dipilih (tiada kemas kini)', selectedLabel:'Tempahan dipilih', readbackApproved:'Semakan tempahan terkini menunjukkan Disahkan. Jawapan kepada permintaan anda belum disahkan; buka tempahan untuk menyemak resitnya.', readbackCancelled:'Semakan tempahan terkini menunjukkan Dibatalkan. Jawapan kepada permintaan anda belum disahkan; buka tempahan untuk menyemak resitnya.', payloadNote:'Teks mesej tepat daripada perkhidmatan pemberitahuan.'}
+  en: {expiredDecision:'The offer expired before your reply arrived. No place was confirmed.', back:'Back to my bookings', title:'ROSE Pulse', subtitle:'WhatsApp', preview:'Booking updates', notice:'This booking-linked conversation is a preview. WhatsApp delivery is not confirmed for these updates.', mixedNotice:'Only updates marked Delivered reached WhatsApp.', refresh:'Refresh', loading:'Loading your updates…', empty:'No updates are available for this booking yet.', error:'Could not load the latest updates. Check your connection and try again.', retry:'Try again', signIn:'Sign in as the participant to see your messages.', login:'Sign in', wrongRole:'This conversation is available to the participant who owns the booking.', details:'Open booking', accept:'Accept place', decline:'Decline offer', working:'Updating…', deadline:'Offer expires', scheduled:'Scheduled reminder', cancelledReminder:'Cancelled reminder', cancellation:'Booking cancellation', update:'Booking update', offer:'Place on hold', auto:'Automatically confirmed', confirmed:'Booking confirmed', waitlisted:'Waitlist update', application:'Application received', expired:'Offer expired', reminder:'Event reminder', sent:'Delivered', accepted:'Provider accepted', pending:'Pending', processing:'Processing', dry_run:'Preview only', failed:'Failed', unknown:'Delivery unknown', cancelled:'Cancelled', expiredStatus:'Expired', other:'Status', scheduledFor:'Scheduled for', acceptedDecision:'You accepted this offer.', declinedDecision:'You declined this offer.', uncertain:'The result could not be confirmed. Refresh your booking before trying again.', status:'Current booking status', language:'Language', future:'Scheduled reminders', choose:'Choose a booking', all:'All bookings', urgent:'Offer awaiting your decision', offerUnavailable:'This offer is no longer available. Refresh to check your booking.', declineEffect:'Declining releases this place and cancels this booking.', refreshNeeded:'Updates could not be verified. Refresh to respond to an offer.', responsePending:'A response is awaiting verification. Open your booking to reconcile it.', selectedMissing:'Selected booking (no updates)', selectedLabel:'Selected booking', readbackApproved:'The latest booking read showed Confirmed. The response to your request was not verified; open the booking to check its receipt.', readbackCancelled:'The latest booking read showed Cancelled. The response to your request was not verified; open the booking to check its receipt.'},
+  ms: {expiredDecision:'Tawaran tamat sebelum jawapan anda diterima. Tiada tempat disahkan.', back:'Kembali ke tempahan saya', title:'ROSE Pulse', subtitle:'WhatsApp', preview:'Kemas kini tempahan', notice:'Penghantaran WhatsApp bagi kemas kini ini belum disahkan.', mixedNotice:'Hanya kemas kini bertanda Telah dihantar telah disahkan dihantar melalui WhatsApp.', refresh:'Muat semula', loading:'Memuatkan kemas kini anda…', empty:'Belum ada kemas kini untuk tempahan ini.', error:'Kemas kini terkini tidak dapat dimuatkan. Semak sambungan dan cuba lagi.', retry:'Cuba lagi', signIn:'Log masuk sebagai peserta untuk melihat mesej anda.', login:'Log masuk', wrongRole:'Perbualan ini tersedia untuk peserta yang memiliki tempahan.', details:'Buka tempahan', accept:'Terima tempat', decline:'Tolak tawaran', working:'Mengemas kini…', deadline:'Tawaran tamat', scheduled:'Peringatan dijadualkan', cancelledReminder:'Peringatan dibatalkan', cancellation:'Pembatalan tempahan', update:'Kemas kini tempahan', offer:'Tempat sedang dipegang', auto:'Disahkan secara automatik', confirmed:'Tempahan disahkan', waitlisted:'Kemas kini senarai menunggu', application:'Permohonan diterima', expired:'Tawaran tamat', reminder:'Peringatan acara', sent:'Telah dihantar', accepted:'Diterima penyedia', pending:'Menunggu', processing:'Sedang diproses', dry_run:'Pratonton sahaja', failed:'Gagal', unknown:'Penghantaran tidak diketahui', cancelled:'Dibatalkan', expiredStatus:'Tamat', other:'Status', scheduledFor:'Dijadualkan pada', acceptedDecision:'Anda telah menerima tawaran ini.', declinedDecision:'Anda telah menolak tawaran ini.', uncertain:'Keputusan tidak dapat dipastikan. Muat semula tempahan sebelum mencuba lagi.', status:'Status tempahan terkini', language:'Bahasa', future:'Peringatan dijadualkan', choose:'Pilih tempahan', all:'Semua tempahan', urgent:'Tawaran menunggu keputusan anda', offerUnavailable:'Tawaran ini tidak lagi tersedia. Muat semula untuk menyemak tempahan anda.', declineEffect:'Menolak akan melepaskan tempat ini dan membatalkan tempahan ini.', refreshNeeded:'Kemas kini tidak dapat disahkan. Muat semula untuk menjawab tawaran.', responsePending:'Jawapan sedang menunggu pengesahan. Buka tempahan anda untuk menyemaknya.', selectedMissing:'Tempahan dipilih (tiada kemas kini)', selectedLabel:'Tempahan dipilih', readbackApproved:'Semakan tempahan terkini menunjukkan Disahkan. Jawapan kepada permintaan anda belum disahkan; buka tempahan untuk menyemak resitnya.', readbackCancelled:'Semakan tempahan terkini menunjukkan Dibatalkan. Jawapan kepada permintaan anda belum disahkan; buka tempahan untuk menyemak resitnya.'}
 };
 function label(m, t) {
   if (m.kind === 'scheduled_reminder') return m.delivery_status === 'cancelled' ? t.cancelledReminder : t.scheduled;
@@ -19,7 +19,7 @@ function format(value, zone, lang) {
   catch { return value; }
 }
 function displayPayload(message) {
-  return String(message || '').split('\n').filter(line => !/^(Sign in to your booking|Verify your booking):\s*https?:\/\/\S+\s*$/i.test(line.trim())).join('\n').trim();
+  return String(message || '').split('\n').filter(line => !/^(?:(?:Sign in to your booking|Verify your booking):\s*https?:\/\/\S+|Booking reference:.*)\s*$/i.test(line.trim())).join('\n').trim();
 }
 function offerIsActive(m) { return m.cta?.kind === 'review_offer' && Number.isInteger(m.cta.offer_version) && Number.isFinite(Date.parse(m.cta.expires_at)) && Date.parse(m.cta.expires_at) > Date.now(); }
 function bookingParams(m) {
@@ -34,6 +34,8 @@ export default function WhatsAppConversation({runtime, auth, navigate, registrat
   const lang = i18n.resolvedLanguage === 'ms' ? 'ms' : 'en';
   const t = copy[lang];
   const [messages, setMessages] = useState([]);
+  const [replies, setReplies] = useState([]);
+  const [replyAck, setReplyAck] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [action, setAction] = useState('');
@@ -49,12 +51,16 @@ export default function WhatsAppConversation({runtime, auth, navigate, registrat
     if (!response.ok) throw new Error('Unable to load messages');
     const data = await response.json();
     if (!Array.isArray(data.messages)) throw new Error('Invalid response');
-    return data.messages;
+    const replies = Array.isArray(data.replies) ? data.replies.filter(item =>
+      item && ['accept','decline'].includes(item.action) && typeof item.offer_id === 'string' && item.offer_id &&
+      typeof item.registration_id === 'string' && item.registration_id && Number.isFinite(Date.parse(item.at)) &&
+      (!registrationId || item.registration_id === registrationId)) : [];
+    return {messages:data.messages, replies};
   }), [runtime, auth.user?.id, registrationId]);
   useEffect(() => {
     const scope = {alive:true, generation:0, pending:null, controllers:new Set(), busy:false, queued:false, fresh:false, blockedOffers:new Set(), unverifiedRegistration:null};
     session.current = scope;
-    setMessages([]); setError(''); setResult(''); setFresh(false); setBlockedOffers(new Set()); setSelected(''); setAction('');
+    setMessages([]); setReplies([]); setReplyAck(null); setError(''); setResult(''); setFresh(false); setBlockedOffers(new Set()); setSelected(''); setAction('');
     const enabled = !auth.checking && auth.user?.role === 'user';
     const available = () => document.visibilityState !== 'hidden' && navigator.onLine !== false;
     scope.read = async (reason = 'background') => {
@@ -69,7 +75,8 @@ export default function WhatsAppConversation({runtime, auth, navigate, registrat
       const promise = (async () => {
         try {
           const cancelled = new Promise((_, reject) => controller.signal.addEventListener('abort', () => reject(new Error('Read cancelled')), {once:true}));
-          const rows = await Promise.race([load(controller.signal), cancelled]);
+          const data = await Promise.race([load(controller.signal), cancelled]);
+          const rows = data.messages;
           if (!scope.alive || generation !== scope.generation) return false;
           const pending = createJourneyClient().pending(auth.user.id);
           scope.blockedOffers = new Set(pending.map(item => /^\/offers\/([^/]+)\/(?:accept|decline)$/.exec(item.path)?.[1]).filter(Boolean));
@@ -78,7 +85,7 @@ export default function WhatsAppConversation({runtime, auth, navigate, registrat
             setResult(status === 'approved' ? 'readbackApproved' : 'readbackCancelled');
             scope.unverifiedRegistration = null;
           }
-          setBlockedOffers(scope.blockedOffers); setMessages(rows); setError(scope.unverifiedRegistration ? 'uncertain' : ''); scope.fresh = available(); setFresh(scope.fresh);
+          setBlockedOffers(scope.blockedOffers); setMessages(rows); setReplies(data.replies); setError(scope.unverifiedRegistration ? 'uncertain' : ''); scope.fresh = available(); setFresh(scope.fresh);
           return scope.fresh;
         } catch {
           if (!scope.alive || generation !== scope.generation) return false;
@@ -119,7 +126,8 @@ export default function WhatsAppConversation({runtime, auth, navigate, registrat
     if (scope?.alive && (document.visibilityState === 'hidden' || navigator.onLine === false)) { scope.invalidate(); return; }
     if (!scope?.alive || scope.busy || !scope.fresh || scope.blockedOffers.has(m.cta?.offer_id) || !m.cta?.offer_id || !offerIsActive(m) || !bookingParams(m)) return;
     scope.busy = true; scope.generation++; scope.queued = false;
-    setAction(m.id); setError(''); setResult('');
+    following.current = true;
+    setAction(m.id); setError(''); setResult(''); setReplyAck(null);
     let submitted = false, expired = false;
     try {
       const client = createJourneyClient({
@@ -139,7 +147,7 @@ export default function WhatsAppConversation({runtime, auth, navigate, registrat
     if (!submitted && !expired) scope.unverifiedRegistration = m.registration_id;
     const verified = await scope.read('settled');
     if (!scope.alive) return;
-    if (submitted && verified) setResult('result');
+    if (submitted && verified) setReplyAck({action:choice, offer_id:m.cta.offer_id, registration_id:m.registration_id, at:new Date().toISOString()});
     if (expired) setResult('expiredDecision');
     if (!expired && !submitted && (!verified || scope.unverifiedRegistration)) setError('uncertain');
     scope.busy = false; setAction('');
@@ -147,15 +155,13 @@ export default function WhatsAppConversation({runtime, auth, navigate, registrat
   }
   const groups = [...new Map(messages.filter(m => m.registration_id).map(m => [m.registration_id, m])).values()];
   const shown = selected ? messages.filter(m => m.registration_id === selected) : messages;
-  const future = shown.filter(m => m.delivery_status !== 'cancelled' && m.kind === 'scheduled_reminder' && Date.parse(m.scheduled_at) > Date.now());
-  const current = shown.filter(m => !future.includes(m)).slice().sort((a,b) => Number(fresh && !blockedOffers.has(b.cta?.offer_id) && offerIsActive(b) && !!bookingParams(b)) - Number(fresh && !blockedOffers.has(a.cta?.offer_id) && offerIsActive(a) && !!bookingParams(a)) || (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0));
-  const newest = new Set();
-  const latest = current.filter(m => {
-    if (newest.has(m.registration_id)) return false;
-    newest.add(m.registration_id);
-    return true;
-  });
-  const older = current.filter(m => !latest.includes(m));
+  // Reply records are provided by the booking service; never infer them from current status.
+  const shownReplies = replies.filter(r => !selected || r.registration_id === selected);
+  const acknowledged = replyAck && (!selected || replyAck.registration_id === selected) &&
+    !shownReplies.some(r => r.offer_id === replyAck.offer_id && r.registration_id === replyAck.registration_id && r.action === replyAck.action) ? [replyAck] : [];
+  const timeline = [...shown.map(value => ({type:'message', value, at:value.created_at})),
+    ...[...shownReplies, ...acknowledged].map(value => ({type:'reply', value, at:value.at}))]
+    .sort((a,b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
   useEffect(() => {
     if (loading || action || error || !messages.length) return;
     const due = messages.filter(m => m.cta?.kind === 'review_offer')
@@ -164,60 +170,143 @@ export default function WhatsAppConversation({runtime, auth, navigate, registrat
     const timer = setTimeout(() => { session.current?.invalidate(); session.current?.read(); }, Math.min(2147483000, Math.max(1000, Math.min(...due) - Date.now()+1000)));
     return () => clearTimeout(timer);
   }, [messages, action, loading, error]);
-  function renderMessages(rows) { return <ol className="nu-wa-list">{rows.map(m => {
-          const params = bookingParams(m), cta = m.cta;
-          const bm = lang === 'ms';
-          const awaiting = blockedOffers.has(cta?.offer_id);
-          const active = fresh && !awaiting && offerIsActive(m) && !!params;
-          const summary = m.event_start_at && (active
-            ? (bm ? 'Sahkan sebelum tarikh akhir untuk mendapat tempat ini.' : 'Accept before the deadline to confirm your place.')
-            : m.kind === 'waitlist_confirmed'
-              ? (bm ? 'Tempat disahkan mengikut pilihan anda. Tiada balasan diperlukan.' : 'Your saved preference confirmed this place. No reply is needed.')
-              : m.kind === 'confirmation'
-                ? (bm ? 'Tempat anda telah disahkan.' : 'Your place is confirmed.') : '');
-          const status = m.delivery_status === 'delivered' && m.external_delivery ? t.sent : m.delivery_status === 'delivered' ? t.unknown : (t[m.delivery_status === 'expired' ? 'expiredStatus' : m.delivery_status] || `${t.other}: ${m.delivery_status || '—'}`);
-          return <li key={m.id} className="nu-wa-item">
-            <div className="nu-wa-date">{format(m.created_at, m.event_timezone, lang)}</div>
-            <article className="nu-wa-bubble">
-              <div className="nu-wa-top"><span>{m.kind === 'waitlist_offer' && !active ? (!fresh ? (bm ? 'Perlu kemas kini' : 'Update needed') : (bm ? 'Tawaran terdahulu' : 'Previous offer')) : label(m,t)}</span></div>
-              <h2>{m.event_title}</h2>
-              {m.kind === 'waitlist_offer' && !active ? <p className="nu-wa-payload">{awaiting ? t.responsePending : fresh ? t.offerUnavailable : t.refreshNeeded}</p> : summary ? <><p className="nu-wa-payload">{format(m.event_start_at,m.event_timezone,lang)}<br/>{m.event_location}</p><p>{summary}</p></> :
-                <p className="nu-wa-payload">{displayPayload(m.message)}</p>}
-              {m.kind === 'scheduled_reminder' && m.scheduled_at && <p className="nu-wa-small">{t.scheduledFor}: {format(m.scheduled_at, m.event_timezone, lang)}</p>}
-              {active && cta.expires_at && <p className="nu-wa-deadline">{t.deadline}: {format(cta.expires_at, m.event_timezone, lang)}</p>}
-              {m.registration_status && <p className="nu-wa-small">{t.status}: {active ? t.offer : (bookingStatuses[lang][m.registration_status] || m.registration_status)}</p>}
-              {active && <p className="nu-wa-small nu-wa-decline-effect">{t.declineEffect}</p>}
-              {params && <div className="nu-wa-actions">
-                {active && <><button disabled={!!action} onClick={() => decide(m,'accept')}>{action === m.id ? t.working : t.accept}</button><button className="nu-wa-secondary" disabled={!!action} onClick={() => decide(m,'decline')}>{t.decline}</button></>}
-                <button className="nu-wa-link" onClick={() => navigate('operations',params)}>{t.details} →</button>
-              </div>}
-              <details className="nu-wa-meta"><summary>{t.exact} · {bm ? 'Penghantaran' : 'Delivery'} · <span>{status}</span></summary><p>{t.payloadNote}</p><pre>{m.message}</pre><p>{t.source}: {m.message_source === 'adapter_argument' && m.delivery_status === 'dry_run' && !m.external_delivery ? t.source_local_preview : (t['source_' + m.message_source] || m.message_source)}</p></details>
-            </article>
-          </li>;
-        })}</ol>; }
+  const bm = lang === 'ms';
+  const pick = (en,ms) => bm ? ms : en;
+  // A planned or withdrawn reminder is a booking fact, not a sent message.
+  const plans = new Map();
+  const latest = new Map();
+  const history = [];
+  for (const item of timeline) {
+    const m = item.value;
+    if (item.type === 'message') {
+      if (m.kind === 'scheduled_reminder' && ['scheduled','pending','cancelled'].includes(m.delivery_status)) {
+        const list = plans.get(m.registration_id) || [];
+        list.push(m);
+        plans.set(m.registration_id,list);
+        continue;
+      }
+      latest.set(m.registration_id,m);
+    }
+    history.push(item);
+  }
+  for (const [key, list] of plans) {
+    if (!latest.has(key)) { latest.set(key,list[0]); history.push({type:'message', value:list[0]}); }
+  }
+  const thread = useRef(null), following = useRef(true), lastSelection = useRef();
+  const [away, setAway] = useState(false);
+  const held = shown.filter(m => fresh && offerIsActive(m) && bookingParams(m) && !blockedOffers.has(m.cta.offer_id));
+  function jump(toHold = false) {
+    const el = thread.current;
+    if (!el) return;
+    const target = toHold && el.querySelector('.nu-wa-active');
+    if (target) target.scrollIntoView?.({block:'center'});
+    else el.scrollTop = el.scrollHeight;
+  }
+  useEffect(() => {
+    if (!thread.current || loading) return;
+    const changed = lastSelection.current !== selected;
+    lastSelection.current = selected;
+    if (result) jump();
+    else if (error) thread.current.scrollTop = 0;
+    else if (changed || following.current) jump(!!held.length);
+  }, [selected,loading,history.length,plans.size,held.length,result,error]);
+  function stamp(m, at, day) {
+    if (!Number.isFinite(Date.parse(at))) return '';
+    try {
+      return new Intl.DateTimeFormat(bm ? 'ms-MY':'en-GB',{
+        timeZone:m?.event_timezone, ...(day ? {dateStyle:'medium'} : {timeStyle:'short'})
+      }).format(new Date(at));
+    } catch {return format(at,null,lang);}
+  }
+  // Localised summaries of recognised booking events. The provider text stays
+  // in the authorised outbox. Unrecognised updates keep their original body.
+  const summary = {
+    offer_expired: pick('This invitation has expired. Check your booking or contact the organiser.','Tawaran telah tamat. Semak tempahan anda atau hubungi penganjur.'),
+    rejection: pick('Your application was not approved. Open your booking for details.','Permohonan anda tidak diluluskan. Buka tempahan anda untuk maklumat lanjut.'),
+    correction: pick('Please review the changes requested in your application.','Sila semak perubahan yang diminta dalam permohonan anda.'),
+    registration_submitted: pick('We’ve received your application. We’ll let you know after review.','Kami telah menerima permohonan anda. Kami akan memaklumkan keputusan semakan.'),
+    registration_waitlisted: pick('You’re on the waiting list. We’ll update you when a place opens.','Anda dalam senarai menunggu. Kami akan maklumkan jika ada kekosongan.'),
+    waitlist_promoted: pick('A place has opened up. Would you like to take it?','Ada kekosongan. Mahu terima tempat ini?'),
+    registration_approved: pick('Your booking is confirmed. See you there!','Tempahan anda disahkan. Jumpa nanti!'),
+    registration_cancelled: pick('Your booking was cancelled.','Tempahan anda telah dibatalkan.'),
+    waitlist_confirmed: pick('A place opened up. We confirmed it automatically, as you requested.','Ada kekosongan. Tempat anda disahkan secara automatik seperti yang diminta.'),
+    event_reminder_7_days: pick('Your event is in seven days.','Acara anda akan berlangsung dalam tujuh hari.'),
+    event_reminder_1_day: pick('Your event is tomorrow.','Acara anda esok.'),
+    event_reminder: pick('A reminder about your upcoming event.','Peringatan untuk acara anda yang akan datang.')
+  };
+  function renderMessage(m, previous) {
+    const params = bookingParams(m), cta = m.cta;
+    const awaiting = blockedOffers.has(cta?.offer_id);
+    const active = fresh && !awaiting && offerIsActive(m) && !!params;
+    const last = latest.get(m.registration_id) === m;
+    const reminders = plans.get(m.registration_id) || [];
+    const day = stamp(m,m.created_at,true);
+    const newDay = day && day !== stamp(previous?.value,previous?.at,true);
+    const context = !previous || previous.value.registration_id !== m.registration_id || newDay || active || (last && previous.type === 'reply');
+    const status = m.delivery_status === 'delivered' && m.external_delivery ? t.sent : m.delivery_status === 'accepted' ? pick('Delivery awaiting confirmation','Menunggu pengesahan penghantaran') : m.delivery_status === 'failed' ? pick('Delivery failed','Penghantaran gagal') : m.delivery_status === 'unknown' || (m.delivery_status === 'delivered' && !m.external_delivery) ? t.unknown : '';
+    const archived = m.kind === 'waitlist_offer' && !active;
+    const closed = pick('We offered you a place. This invitation is now closed.', 'Kami menawarkan tempat kepada anda. Tawaran ini telah ditutup.');
+    const text = Object.hasOwn(summary,m.template) ? summary[m.template] : displayPayload(m.message);
+    return <li key={m.id} className="nu-wa-item">
+      {newDay && <div className="nu-wa-date">{day}</div>}
+      <article className={'nu-wa-bubble' + (active ? ' nu-wa-active' : '')}>
+        {context && <h2>{m.event_title}</h2>}
+        {archived ? <p className="nu-wa-message">{awaiting ? t.responsePending : fresh ? (cta?.kind === "view_booking" ? closed : t.offerUnavailable) : t.refreshNeeded}</p>
+          : !reminders.includes(m) && <p className="nu-wa-message">{text || label(m,t)}</p>}
+        {(last || active) && m.event_start_at && <div className="nu-wa-facts">{format(m.event_start_at,m.event_timezone,lang)}<br/>{m.event_location}</div>}
+        {last && reminders.length > 0 && <div className="nu-wa-reminders">
+          {[false,true].map(cancelled => {
+            const rows = reminders.filter(r => (r.delivery_status === 'cancelled') === cancelled);
+            if (!rows.length) return null;
+            return <div key={String(cancelled)}>
+              <b>{cancelled ? t.cancelledReminder : t.scheduled}</b>
+              {rows.map(r => <p key={r.id}>
+                {r.template === 'event_reminder_7_days' ? pick('7 days before · ', '7 hari sebelum · ')
+                  : r.template === 'event_reminder_1_day' ? pick('1 day before · ', '1 hari sebelum · ') : ''}
+                {format(r.scheduled_at,r.event_timezone,lang)}
+              </p>)}
+            </div>;
+          })}
+        </div>}
+        {active && <p className="nu-wa-deadline">{t.deadline}: {format(cta.expires_at, m.event_timezone, lang)}</p>}
+        {(last || active) && m.registration_status && <p className="nu-wa-small">{t.status}: {active ? t.offer : (bookingStatuses[lang][m.registration_status] || t.update)}</p>}
+        {active && <p className="nu-wa-small nu-wa-decline-effect">{t.declineEffect}</p>}
+        <div className="nu-wa-time">{status && <span>{status}</span>} <time dateTime={m.created_at || undefined}>{stamp(m,m.created_at,false)}</time></div>
+        {params && (last || active || awaiting) && <div className="nu-wa-actions">
+          {active && <><button disabled={!!action} onClick={() => decide(m,'accept')}>{action === m.id ? t.working : t.accept}</button><button className="nu-wa-secondary" disabled={!!action} onClick={() => decide(m,'decline')}>{t.decline}</button></>}
+          <button className="nu-wa-link" onClick={() => navigate('operations',params)}>{t.details} →</button>
+        </div>}
+      </article>
+    </li>;
+  }
   return <main className="nu-wa">
     <header className="nu-wa-header">
       <button className="nu-wa-back" onClick={() => navigate('registrations')} aria-label={t.back}>‹</button>
-      <span className="nu-wa-avatar" aria-hidden="true">R</span>
+      <span className="nu-wa-avatar" aria-hidden="true"><img src="/images/r4/rose-mark.svg" alt="" width="32" height="32"/></span>
       <div className="nu-wa-identity"><h1>{t.title}</h1><p>{t.subtitle}</p></div>
       <button className="nu-wa-refresh" onClick={() => session.current?.read('manual')} disabled={loading || !!action}>{t.refresh}</button>
       <label className="nu-wa-language"><span className="nu-wa-sr">{t.language}</span><select value={lang} onChange={e => runtime.chooseAccountLanguage ? runtime.chooseAccountLanguage(e.target.value) : i18n.changeLanguage(e.target.value)}><option value="en">EN</option><option value="ms">BM</option></select></label>
     </header>
-    <div className="nu-wa-notice"><strong>{t.preview}</strong><span>{t.notice}</span></div>
+    <div className="nu-wa-notice"><span>{messages.some(m => m.delivery_status === 'delivered' && m.external_delivery) ? t.mixedNotice : messages.length && messages.every(m => ['pending','dry_run','scheduled','cancelled','expired'].includes(m.delivery_status)) ? pick('Demo chat · No WhatsApp messages sent','Sembang demo · Tiada mesej WhatsApp dihantar') : pick('Local updates · WhatsApp delivery unconfirmed','Kemas kini tempatan · Penghantaran WhatsApp belum disahkan')}</span></div>
     {!registrationId && (groups.length > 1 || (selected && !groups.some(m => m.registration_id === selected))) && <div className="nu-wa-filter"><label htmlFor="nu-wa-booking">{t.choose}</label><select id="nu-wa-booking" value={selected} onChange={e => setSelected(e.target.value)}><option value="">{t.all}</option>{selected && !groups.some(m => m.registration_id === selected) && <option value={selected}>{t.selectedMissing}</option>}{groups.map(m => <option key={m.registration_id} value={m.registration_id}>{m.event_title}{m.event_start_at ? ` · ${format(m.event_start_at, m.event_timezone, lang)}` : ''}{messages.some(n => n.registration_id === m.registration_id && fresh && !blockedOffers.has(n.cta?.offer_id) && offerIsActive(n) && !!bookingParams(n)) ? ` · ${t.urgent}` : ''}</option>)}</select>{selected && <p className="nu-wa-filter-selected"><span>{t.selectedLabel}: </span>{groups.find(m => m.registration_id === selected)?.event_title || t.selectedMissing}</p>}</div>}
-    <div className="nu-wa-thread" aria-live="polite" aria-busy={loading || !!action}>
+    <div className="nu-wa-thread" ref={thread} onScroll={({currentTarget:el}) => {
+      following.current = el.scrollHeight - el.clientHeight - el.scrollTop < 40;
+      setAway(!following.current);
+    }} aria-live="polite" aria-busy={loading || !!action}>
       <div className="nu-wa-thread-inner">
         {loading && <p className="nu-wa-state">{t.loading}</p>}
         {!loading && !auth.user && <div className="nu-wa-state"><p>{t.signIn}</p><button onClick={() => navigate('login')}>{t.login}</button></div>}
         {!loading && auth.user && auth.user.role !== 'user' && <p className="nu-wa-state">{t.wrongRole}</p>}
         {error && <div className="nu-wa-state nu-wa-error" role="alert"><p>{t[error]}</p><button onClick={() => session.current?.read('manual')}>{t.retry}</button></div>}
-        {result && <p className="nu-wa-state" role="status">{t[result]}</p>}
-        {!loading && !error && auth.user?.role === 'user' && messages.length === 0 && <p className="nu-wa-state">{t.empty}</p>}
-        {!loading && selected && shown.length === 0 && <p className="nu-wa-state">{t.empty}</p>}
-        {renderMessages(latest)}
-        {future.length > 0 && <details className="nu-wa-future"><summary>{t.future} · {future.length}</summary>{renderMessages(future)}</details>}
-        {older.length > 0 && <details className="nu-wa-future"><summary>{lang === 'ms' ? 'Mesej terdahulu' : 'Earlier messages'} · {older.length}</summary>{renderMessages(older)}</details>}
+        {!loading && !error && auth.user?.role === 'user' && messages.length === 0 && replies.length === 0 && <p className="nu-wa-state">{t.empty}</p>}
+        {!loading && selected && shown.length === 0 && shownReplies.length === 0 && <p className="nu-wa-state">{t.empty}</p>}
+        <ol className="nu-wa-list">{history.map(({type,value}, index) => type === 'message' ? renderMessage(value,history[index-1]) :
+          <li className="nu-wa-reply-item" key={`reply-${value.registration_id}-${value.offer_id}-${value.action}-${index}`}>
+            <p className="nu-wa-response">{value.action === 'accept' ? t.acceptedDecision : t.declinedDecision}<span className="nu-wa-reply-time">{stamp(latest.get(value.registration_id),value.at,false)}</span></p>
+          </li>)}</ol>
+        {result && <p className="nu-wa-response" role="status">{t[result]}</p>}
       </div>
     </div>
+    {away && <button className="nu-wa-jump" aria-label={pick('Latest update','Kemas kini terkini')} onClick={() => jump()}>↓</button>}
   </main>;
 }

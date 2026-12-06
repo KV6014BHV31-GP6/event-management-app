@@ -1,9 +1,9 @@
 .application-primary .journey-form:has(.application-guide) > h3 {display:none}
 .application-primary .application-guide {display:flex; flex-wrap:wrap; gap:4px; margin-block:4px 16px; border-block:1px solid #c9d8d1; padding:4px 0}
 .application-guide button {background:transparent; color:#215948; border:0; font:inherit; font-weight:650; font-size:.93rem; min-height:44px; cursor:pointer; padding:.5rem .65rem; border-radius:6px}
-.application-guide button:first-child {margin-inline-end:auto}
+.application-guide-progress {display:flex; align-items:center; margin-inline-end:auto}
 .application-guide button:hover {background:#e7f0eb; text-decoration:underline}
-.application-guide button span {background:#e7f0eb; padding:3px 7px; margin-inline-start:4px; border-radius:5px; font-variant-numeric:tabular-nums}
+.application-guide-progress span {background:#e7f0eb; padding:3px 7px; margin-inline-start:4px; border-radius:5px; font-variant-numeric:tabular-nums}
 .application-guide button:focus-visible {outline:3px solid #956511; outline-offset:1px}
 .application-primary .application-entry {min-width:0}
 .application-primary .participant-fields .field label > .muted {display:inline; font-size:.8rem; font-weight:400}
@@ -21,8 +21,9 @@
   .application-columns .application-guide {grid-column:1/-1; margin:0}
 }
 @media(max-width:640px) {
-  .application-guide button:first-child {width:100%; text-align:start}
-  .application-guide button:nth-child(n+2) {flex:1}
+  .application-guide-progress {width:100%}
+  .application-guide-progress button {text-align:start}
+  .application-guide > button {flex:1}
   .application-primary .application-summary {margin-top:14px; padding:12px}
 }
 

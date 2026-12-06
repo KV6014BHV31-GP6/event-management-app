@@ -53,13 +53,12 @@ const canEdit = (draft) => draft.state === "draft" && !draft.batch_id;
 const canDelete = (draft) => !draft.batch_id && ["draft", "pending_sync"].includes(draft.state) &&
   !draft.documents?.some(doc => doc.state === "unknown");
 const timeLabel = (value) => new Date(value).toLocaleString(locale());
-function DraftParticipant({ draft, actor }) {
+function participantName(draft, actor) {
   if (!actor || draft?.synthetic_only !== true || draft.actor_id !== actor.id || draft.actor_role !== actor.role)
     return null;
-  const name = [draft.application?.first_name, draft.application?.last_name]
+  return [draft.application?.first_name, draft.application?.last_name]
     .filter(value => typeof value === "string")
     .map(value => value.trim()).filter(Boolean).join(" ");
-  return name ? <p>{tr("Participant")}: <strong>{name}</strong></p> : null;
 }
 export default function OfflineWorkspace(props) {
   return <ActorWorkspace key={props.auth.offlineActor ? props.auth.offlineActor.id + ":" + props.auth.offlineActor.role : "locked"} {...props} />;
@@ -511,9 +510,8 @@ function ActorWorkspace({
               {selected && <p className="muted">
                 {selected.location} · {tr("Saved to this device at {{time}}", { time: timeLabel(selectedRow.downloaded_at) })}
               </p>}
-              {lastSavedDraft && lastSavedDraft.event_public_id === eventId && !editing && <div className="notice" role="status">
-                {tr("Draft {{reference}} saved on this device.", { reference: shortId(lastSaved) })}
-                <DraftParticipant draft={lastSavedDraft} actor={actor} />
+              {lastSavedDraft?.state === "draft" && lastSavedDraft.event_public_id === eventId && !editing && <div className="notice" role="status">
+                {tr("Saved on this device")} · <strong>{participantName(lastSavedDraft, actor) || tr("Draft")}</strong>
                 <button className="text-button" type="button" onClick={() => {
                   setLastSaved(null);
                   form.current?.elements.namedItem("first_name")?.focus();
@@ -682,18 +680,19 @@ function ActorWorkspace({
                   key={draft.client_submission_id}
                 >
                   <div className="record-main">
-                    <h3>
-                      {tr("Draft {{reference}}", { reference: shortId(draft.client_submission_id) })}
-                    </h3>
-                    <DraftParticipant draft={draft} actor={actor} />
+                    <h3>{participantName(draft, actor) || tr("Draft")}</h3>
                     <p className="muted">
                       {tr("Retention date {{time}}", { time: timeLabel(retentionDate(draft)) })}
                       {retentionDate(draft) <= Date.now() ? " · " + tr("Past retention date; kept for review")
                         : retentionDate(draft) - Date.now() <= 86400000 ? " · " + tr("Due within 24 hours") : ""}
                     </p>
-                    {draft.receipt?.outcome === "accepted" && draft.receipt.registration_id && <p className="offline-receipt">
-                      {tr("Application reference")} <strong>{draft.receipt.registration_id}</strong>
-                    </p>}
+                    <details>
+                      <summary>{tr("View details")}</summary>
+                      <p>{tr("Draft {{reference}}", { reference: shortId(draft.client_submission_id) })}</p>
+                      {draft.receipt?.outcome === "accepted" && draft.receipt.registration_id && <p className="offline-receipt">
+                        {tr("Application reference")} <strong>{draft.receipt.registration_id}</strong>
+                      </p>}
+                    </details>
                     {serverRead?.id === draft.client_submission_id && <p role="status">
                       {tr("Server read at {{time}} · {{status}}", {
                         time: timeLabel(serverRead.at),
@@ -808,9 +807,9 @@ function ActorWorkspace({
                   <p>
                     {tr(
                       "No new IDs will be created. Read the server receipt before another send.",
-                    )}{" "}
-                    · {batch.batch_id.slice(-8)}
+                    )}
                   </p>
+                  <details><summary>{tr("View details")}</summary>{shortId(batch.batch_id)}</details>
                   <div className="form-actions">
                     <button
                       className="button button-quiet"

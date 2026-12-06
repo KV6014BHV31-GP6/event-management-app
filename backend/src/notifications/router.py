@@ -1,4 +1,4 @@
-"""Read-only WhatsApp conversation backed by the participant's own outbox."""
+"""Read-only WhatsApp conversation backed by owned notices and offer decisions."""
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,7 +22,10 @@ async def whatsapp_conversation(
     if user.role != UserRoleEnum.user:
         fail('FORBIDDEN', 403)
     response.headers['Cache-Control'] = 'no-store'
+    service = NotificationService()
+    replies = await service.participant_replies(db, user.id, registration_id)
     return {
-        'messages': await NotificationService().participant_conversation(db, user.id, registration_id),
+        'messages': await service.participant_conversation(db, user.id, registration_id),
+        'replies': replies,
         'as_of_utc': iso(),
     }

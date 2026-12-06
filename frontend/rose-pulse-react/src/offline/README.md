@@ -1,6 +1,6 @@
 # Synthetic staff registration drafts
 
-Load public event pages and explicitly download an event with its registration options. Saving, queueing, uploading and accepting a registration are separate steps. While editing, save or discard changes before switching events or drafts. Editing preserves the original deadline and attachments. Server identity and assignment checks still apply on manual sync.
+Load public event pages and explicitly download an event with its registration options. Saving, queueing, uploading and accepting a registration are separate steps. While editing, save or discard changes before switching events or drafts. Draft cards show the fictional participant name. Open View details to check the reference when names match, or to find the application reference after acceptance. Editing preserves the original deadline and attachments. Server identity and assignment checks still apply on manual sync.
 
 Each sync selects at most 25 submission IDs within the 128 KiB envelope before uploading files. An upload failure can reduce the number submitted. Other IDs stay queued. An uncertain batch keeps its immutable request for explicit reconciliation and same-ID recovery. A verified receipt reports the count received. Acceptance records a pending application at submission. Check the server for its current status.
 

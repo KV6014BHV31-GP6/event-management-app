@@ -35,14 +35,20 @@ export function ApplicationGuide({hasFiles}) {
     if (target === 'details') field = form.querySelector('[name="'+(first || names[0])+'"]');
     if (target === 'review') {
       const review = form.querySelector('.application-summary');
-      review.open = true;
-      field = review.querySelector('summary');
+      if (review) {
+        review.open = true;
+        field = review.querySelector('summary');
+      }
     }
     field?.focus({preventScroll:true});
     field?.scrollIntoView?.({block:'center'});
   };
-  return <div className="application-guide" ref={panel}>
-    <button type="button" onClick={() => go('details')}>{tr(missing ? 'Next required field' : 'Check details')} <span>{names.length - missing} / {names.length}</span></button>
+  return <div className="application-guide" ref={panel} role="group" aria-label={tr('Participant information')}>
+    <div className="application-guide-progress">
+      <button type="button" onClick={() => go('details')}>{tr(missing ? 'Next required field' : 'Check details')}</button>
+      <span role="progressbar" aria-label={tr('Required')} aria-valuemin={0} aria-valuemax={names.length}
+        aria-valuenow={names.length - missing}>{names.length - missing} / {names.length}</span>
+    </div>
     {hasFiles && <button type="button" onClick={() => go('files')}>{tr('Attachments')}</button>}
     <button type="button" onClick={() => go('review')}>{tr('Check application')} ↓</button>
   </div>;

@@ -60,7 +60,7 @@ it("keeps the online identity blocked on warm offline reload and shows the saved
     await user.click(screen.getByRole("checkbox", { name: /unlocks unencrypted synthetic local data only/i }));
     await user.click(unlock);
     await screen.findByText(new RegExp(draft.client_submission_id.slice(-8)));
-    expect(screen.getByText("Cached local identity only")).toBeVisible();
+    expect(screen.getByText("Offline access only")).toBeVisible();
     expect(warm.getSnapshot()).toMatchObject({ identityBlocked: true, user: null, offlineActor: { id: staff.id } });
     await expect(warm.withVerifiedAccount(vi.fn())).rejects.toMatchObject({ status: 401 });
 

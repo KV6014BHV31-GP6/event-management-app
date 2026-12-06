@@ -1,0 +1,16 @@
+.participant-record-meta { margin-block: .65rem; color: var(--muted, #53645a); font-size: .9rem; }
+.participant-record-meta summary { cursor: pointer; width: fit-content; text-decoration: underline; text-underline-offset: .2em; }
+.participant-record-meta summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.participant-record-meta .record-reference { overflow-wrap: anywhere; }
+.participant-waitlist { margin-block: 1rem; padding: 1rem; border-inline-start: 3px solid var(--green, #326a50); background: var(--surface-soft, #f3f7f3); }
+.participant-waitlist p { margin-block: .5rem; }
+.participant-waitlist label { display: flex; align-items: flex-start; gap: .55rem; font-weight: 600; }
+.participant-waitlist label input { flex: none; margin-top: .25rem; }
+.participant-consent-help, .participant-decline-help { font-size: .9rem; }
+@media (max-width: 480px) { .participant-waitlist { padding: .85rem; } }
+.participant-detail-summary { margin-block: .8rem; }
+.participant-detail-summary p { margin-block: .5rem; }
+.participant-detail-meta { margin-block: 1rem; }
+.participant-detail-meta summary { cursor: pointer; width: fit-content; text-decoration: underline; text-underline-offset: .2em; }
+.participant-detail-meta summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.participant-detail-meta dd { overflow-wrap: anywhere; }

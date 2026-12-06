@@ -87,6 +87,26 @@ async def check_notices(db, rid, kind):
                   if row.data['kind'] == 'scheduled_reminder') == ['1d', '7d']
 
 
+async def test_managed_v1_submission_creates_one_private_pending_notice(client, setup):
+    event, _, actors = setup
+    path = f'/api/v1/events/{event.public_id}/registrations'
+    headers = auth(actors['jo'])
+    submission = {**FORM, 'national_id': 'TEST-PENDING-NOTICE'}
+    created = await client.post(path, headers=headers, json=submission)
+    assert created.status_code == 201 and created.json()['status'] == 'pending'
+    duplicate = await client.post(path, headers=headers, json=submission)
+    assert duplicate.status_code == 400
+    conversation = '/api/v2/notifications/whatsapp'
+    params = {'registration_id': created.json()['id']}
+    own = await client.get(conversation, headers=headers, params=params)
+    assert own.status_code == 200 and own.headers['cache-control'] == 'no-store'
+    message, = own.json()['messages']
+    assert message['template'] == 'registration_submitted'
+    assert message['registration_status'] == 'pending' and message['external_delivery'] is False
+    foreign = await client.get(conversation, headers=auth(actors['casey']), params=params)
+    assert foreign.status_code == 200 and foreign.json()['messages'] == foreign.json()['replies'] == []
+
+
 @pytest.mark.parametrize('direct', [0, 1])
 async def test_parallel_events_independent_policy_and_offer_receipt(client, db_session, setup, direct):
     managed, legacy, actors = setup

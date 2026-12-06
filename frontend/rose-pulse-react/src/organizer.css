@@ -39,3 +39,7 @@
 .organizer-pending ul { list-style: none; padding: 0; margin: 0; }
 .organizer-pending li { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid #d4ddd4; }
 .organizer-pending .text-button { min-height: 44px; text-align: end; }
+
+.organizer-diagnostics { margin-block-start: 20px; padding: 16px; border: 1px solid #d4ddd4; border-radius: 8px; }
+.organizer-diagnostics summary { cursor: pointer; font-weight: 600; }
+.organizer-diagnostics summary:focus-visible { outline: 3px solid #9b6c20; outline-offset: 3px; }

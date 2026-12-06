@@ -71,3 +71,98 @@ input::placeholder, textarea::placeholder { color: #596d60; opacity: 1; }
 .profile-panel > .small { margin: 12px 0 0; }
 .profile-panel .button { margin: 8px 0 0; }
 .profile-panel .avatar-large { margin: 0 0 12px; }
+
+/* Shared shell: keep the established green and warm paper palette, while
+   making navigation and task surfaces easier to scan across roles. */
+.sidebar {
+  background: #194f3d;
+  box-shadow: 2px 0 16px #153b3010;
+}
+.sidebar-mark { margin-bottom: 32px; }
+.sidebar .nav-item {
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background-color .18s ease, color .18s ease;
+}
+.sidebar .nav-item:hover { background: #ffffff18; }
+.sidebar .nav-item.is-active,
+.sidebar .nav-item.is-active:hover {
+  background: #f0dfba;
+  color: #173c30;
+  box-shadow: inset 3px 0 #be9252;
+}
+.sidebar-note { border-color: #82aa97; }
+.masthead-title { font-weight: 650; letter-spacing: -.025em; }
+.toolbar-account { flex-wrap: wrap; justify-content: flex-end; }
+.language-button { background: #fff; }
+.language-button:hover { background: #eef5f0; }
+.language-popover {
+  border-radius: 14px;
+  box-shadow: 0 12px 36px #173c3024;
+}
+.language-options { border: 0; margin: 10px 0; }
+.language-options button { min-height: 40px; }
+.search:focus-within { border-color: #35765b; box-shadow: 0 0 0 3px #35765b22; }
+
+/* Discovery and task sections use the same restrained surface treatment. */
+.community-intro {
+  background: #e8f1e9;
+  border: 1px solid #d4e5d8;
+  border-radius: 18px;
+}
+.community-intro h1 { color: #173c30; }
+.section-heading h2, .page-heading h1 { color: #173c30; }
+.event-card {
+  background: #fff;
+  border: 1px solid #d8e2d8;
+  border-radius: 14px;
+  overflow: hidden;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.event-card:hover { border-color: #adc7b5; box-shadow: 0 8px 24px #173c3012; }
+.card-body h3 { color: #173c30; }
+.form-surface, .account-section, .account-recovery, .detail-action,
+.journey-section, .record-card {
+  border-color: #d8e2d8;
+  box-shadow: 0 3px 14px #173c3008;
+}
+.field input:not([type=checkbox]):not([type=radio]),
+.field select, .field textarea {
+  background: #fff;
+  border-color: #b9cbbd;
+}
+.field input:focus, .field select:focus, .field textarea:focus {
+  border-color: #35765b;
+}
+.journey-section > summary { color: #173c30; }
+
+@media (min-width: 701px) and (max-width: 950px) {
+  :root { --sidebar: 180px; }
+  .sidebar { padding-inline: 12px; }
+  .sidebar .brand { justify-content: flex-start; gap: 7px; }
+  .sidebar .brand > span { display: block; }
+  .sidebar .brand strong { font-size: 13px; }
+  .sidebar .nav-item { gap: 8px; padding-inline: 8px; }
+}
+@media (max-width: 700px) {
+  .masthead { background: #194f3d; }
+  .mobile-nav {
+    background: #fff;
+    border-top: 1px solid #d8e2d8;
+    box-shadow: 0 -4px 18px #173c300b;
+  }
+  .mobile-nav > a { border-radius: 9px; }
+  .mobile-nav > a.is-active { background: #e8f1e9; }
+  .community-intro { border-radius: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar .nav-item, .event-card { transition: none; }
+}
+/* Keep the menu anchored to the toolbar when the account buttons fill a phone. */
+@media (max-width:600px) {
+  .toolbar .language-control, .toolbar .toolbar-account { position: static; }
+  .toolbar .language-popover { top:56px; right:12px; width:min(280px,calc(100% - 24px)); }
+  .language-options button {min-height:44px;}
+}
+.workspace .footer, .workspace .footer > span { color: #496354; }

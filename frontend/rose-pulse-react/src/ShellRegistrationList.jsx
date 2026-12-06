@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import "./participant.css";
 import { locale, tr } from "./i18n/index.js";
 import { ParticipantWaitlist } from "./ParticipantWaitlist.jsx";
 import { createJourneyClient } from "./journey-api.js";
@@ -110,7 +111,7 @@ function CancellationAction({record, managed, runtime, auth, controller, organiz
       onClick={() => setConfirm(true)}>{tr("Cancel")}</button>
     {eligibility !== "allowed" && <p className="small muted">{eligibility === "loading" ? tr("Loading registration details…") :
       i18nLanguage() === "ms" ? "Pembatalan tidak tersedia. Semak butiran tempahan." : "Cancellation is unavailable. Check the booking details."}</p>}
-    {confirm && <div className="cancel-confirm" onKeyDown={event => {if (event.key === "Escape") {event.preventDefault(); dismiss();}}}><p>{tr("Cancel this registration? The server may offer the released place to someone waiting.")}</p>
+    {confirm && <div className="cancel-confirm" onKeyDown={event => {if (event.key === "Escape") {event.preventDefault(); dismiss();}}}><p>{i18nLanguage() === "ms" ? "Batalkan pendaftaran ini? Tempat yang dilepaskan mungkin ditawarkan kepada orang dalam senarai menunggu." : "Cancel this registration? The released place may be offered to someone on the waiting list."}</p>
       <button className="button button-small" disabled={busy || controller.locked(record.id) || uncertain || eligibility !== "allowed"}
         onClick={() => {setConfirm(false); onCancel(record);}}>{tr("Confirm cancellation")}</button>
       <button ref={keepButton} className="text-button" onClick={dismiss}>{tr("Keep registration")}</button>
@@ -118,6 +119,14 @@ function CancellationAction({record, managed, runtime, auth, controller, organiz
   </>;
 }
 const i18nLanguage = () => locale().startsWith('ms') ? 'ms' : 'en';
+
+function ApplicationMetadata({organizer, children}) {
+  if (organizer) return children;
+  return <details className="participant-detail-meta">
+    <summary>{i18nLanguage() === "ms" ? "Butiran permohonan lanjut" : "More application details"}</summary>
+    {children}
+  </details>;
+}
 
 function BookingStatus({record, Status}) {
   const offer = record.status === "waiting" && record.offer?.state === "offered";
@@ -371,7 +380,11 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
       {readMember && memberRead?.listed === listed && memberRead.error && <Notice error>{tr("The registration details could not be verified.")}</Notice>}
       {detail && <>
         <h2>{detail.event_title || listed.event_title || tr("Community event application")}</h2>
-        <dl className="receipt">
+        {!organizer && <div className="participant-detail-summary">
+          <BookingStatus record={detail} Status={Status}/>
+          {detail.event_start_time && <p>{tr("Event date")} · {recordDate(detail.event_start_time, detail.event_timezone)}</p>}
+        </div>}
+        <ApplicationMetadata organizer={organizer}><dl className="receipt">
           <dt>{tr("Reference")}</dt>
           <dd>{detail.id}</dd>
           <dt>{tr("Event reference")}</dt>
@@ -400,7 +413,7 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
             ["Medical record", !organizer && detail.medical_record], ["Source", detail.source_kind && channelLabel(detail.source_kind, titleCase)],
           ].filter(([,value]) => value != null && value !== "" && value !== false).map(([label,value]) =>
             <React.Fragment key={label}><dt>{tr(label)}</dt><dd>{value}</dd></React.Fragment>)}
-        </dl>
+        </dl></ApplicationMetadata>
         {(organizer || detail.status !== "waiting" || !readMember) && <RecordOutcome record={detail} />}
         {!organizer && readMember && memberDetail && typeof detail.can_cancel === "boolean" && auth.user?.role === "user" && validRegistrationId(detail.id) &&
           <ParticipantWaitlist key={detail.id + ':' + auth.revision} runtime={runtime} auth={auth} registrationId={detail.id}
@@ -498,17 +511,21 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
                   : record.event_title || tr("Community event application")}
               </h3>
               <BookingStatus record={record} Status={Status}/>
-              <p className="record-reference">{tr("Application reference")} · <span>{record.id}</span></p>
-              <p className="small muted">
-                {tr("Submitted on")} &middot; {recordDate(record.created_at, record.event_timezone)} · {channelLabel(record.channel, titleCase)}
-              </p>
+              {organizer ? <>
+                <p className="record-reference">{tr("Application reference")} · <span>{record.id}</span></p>
+                <p className="small muted">{tr("Submitted on")} &middot; {recordDate(record.created_at, record.event_timezone)} · {channelLabel(record.channel, titleCase)}</p>
+              </> : <details className="participant-record-meta">
+                <summary>{i18nLanguage() === "ms" ? "Butiran permohonan" : "Application details"}</summary>
+                <p className="record-reference">{tr("Application reference")} · <span>{record.id}</span></p>
+                <p className="small muted">{tr("Submitted on")} &middot; {recordDate(record.created_at, record.event_timezone)} · {channelLabel(record.channel, titleCase)}</p>
+              </details>}
               {record.event_start_time && <p>{tr("Event date")} &middot; {recordDate(record.event_start_time, record.event_timezone)}</p>}
               {organizer && record.event_title && <p>{record.event_title}</p>}
               {(organizer || record.status !== "waiting") && <RecordOutcome record={record} />}
               {!organizer && record.status === "waiting" && validRegistrationId(record.id) &&
                 <ParticipantWaitlist key={record.id + ':' + auth.revision} compact runtime={runtime} auth={auth}
                   registrationId={record.id} initialOutcome={record} eventTimeZone={record.event_timezone} navigate={navigate} onChanged={() => controller.load()}/>}
-              {!organizer && <p className="small muted record-secondary">{tr("Income group (optional)")} · {storedIncomeLabel(record)}</p>}
+
             </div>
             <div className="record-actions" aria-labelledby={"booking-heading-" + record.id}>
               <button

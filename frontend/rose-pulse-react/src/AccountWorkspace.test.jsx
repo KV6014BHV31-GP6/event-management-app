@@ -115,7 +115,7 @@ it('reconciles an unknown profile receipt manually before permitting another sav
   expect(screen.getByRole('button', { name: 'Save profile' })).toBeDisabled();
   expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: 'Check profile save result' }));
-  await screen.findByText('Your profile was saved. Current information has been read from the server.');
+  await screen.findByText('Profile saved.');
   expect(screen.getByRole('button', { name: 'Save profile' })).toBeEnabled();
 });
 it.each([401, 403])('clears own protected profile when the current server refuses with%s', async status => {
@@ -350,7 +350,7 @@ it('recovers a precommit404 profile across remount with the exact original reque
   await waitFor(() => expect(screen.getByRole('button', { name: 'Retry original profile save' }).disabled).toBe(false));
   expect(posts).toBe(1);
   fireEvent.click(screen.getByRole('button', { name: 'Retry original profile save' }));
-  await screen.findByText('Your profile was saved. Current information has been read from the server.');
+  await screen.findByText('Profile saved.');
   expect(posts).toBe(2);
   expect(fetch.mock.calls.filter(([path]) => path.includes('/receipts/'))).toHaveLength(2);
 });

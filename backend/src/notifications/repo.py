@@ -8,6 +8,7 @@ from src.notifications.schemas import RegistrationContext
 from src.registrations.models import RegistrationModel
 from src.participants.models import ParticipantModel
 from src.events.models import EventModel
+from src.journey.models import JourneyOperation, JourneyState
 from src.journey.policy import dt, iso, state, put
 from src.journey import policy
 
@@ -33,6 +34,36 @@ class NotificationRepository:
             stmt = stmt.where(RegistrationModel.id == registration_id)
         stmt = stmt.order_by(NotificationModel.data['created_at'].as_string(), NotificationModel.key)
         return list((await db.scalars(stmt)).all())
+
+    @staticmethod
+    async def participant_offer_decisions(db, user_id, registration_id=None):
+        receipt = JourneyOperation.receipt
+        kind = receipt['kind'].as_string()
+        offer_id = receipt['resource_id'].as_string()
+        stmt = select(
+            kind.label('kind'), offer_id.label('offer_id'),
+            RegistrationModel.id.label('registration_id'),
+            JourneyState.data['settled_at'].as_string().label('settled_at'),
+            receipt['recorded_at'].as_string().label('recorded_at'),
+        ).select_from(JourneyOperation).join(
+            RegistrationModel,
+            (receipt['effects']['registration_id'].as_string() == RegistrationModel.id)
+            & (JourneyOperation.event_id == RegistrationModel.event_id),
+        ).join(ParticipantModel, ParticipantModel.id == RegistrationModel.participant_id).join(
+            JourneyState,
+            (JourneyState.key == 'offer:' + offer_id)
+            & (JourneyState.event_id == RegistrationModel.event_id)
+            & (JourneyState.data['registration_id'].as_string() == RegistrationModel.id)
+            & (JourneyState.data['id'].as_string() == offer_id),
+        ).where(
+            ParticipantModel.user_id == user_id, JourneyOperation.actor == user_id,
+            JourneyState.kind == 'offer', receipt['outcome'].as_string() == 'applied',
+            ((kind == 'offer_accept') & (JourneyState.data['state'].as_string() == 'accepted'))
+            | ((kind == 'offer_decline') & (JourneyState.data['state'].as_string() == 'declined')),
+        )
+        if registration_id is not None:
+            stmt = stmt.where(RegistrationModel.id == registration_id)
+        return (await db.execute(stmt)).mappings().all()
 
     @staticmethod
     async def cancel_offer(db, offer, *, reason):

@@ -135,6 +135,27 @@ class NotificationService:
             })
         return messages
 
+    async def participant_replies(self, db, user_id, registration_id=None):
+        decisions = await self.repo.participant_offer_decisions(db, user_id, registration_id)
+        replies = []
+        for decision in decisions:
+            # Settlement predates the booking notice produced by the same operation.
+            at = decision['settled_at'] or decision['recorded_at']
+            if not at:
+                continue
+            try:
+                timestamp = dt(at)
+            except (TypeError, ValueError):
+                continue
+            replies.append((timestamp, {
+                'action': decision['kind'].removeprefix('offer_'),
+                'at': iso(timestamp),
+                'offer_id': decision['offer_id'],
+                'registration_id': decision['registration_id'],
+            }))
+        replies.sort(key=lambda entry: (entry[0], entry[1]['offer_id']))
+        return [reply for _, reply in replies]
+
     async def active_offer_notice(self, db, row, event, registration_status):
         if (not event or event.status != EventStatusEnum.active or registration_status != 'waiting'
                 or row.data.get('cancel_requested') or not row.key.startswith('outbox:offer:')):

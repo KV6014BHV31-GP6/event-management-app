@@ -20,9 +20,10 @@ it('posts the active offer decision with its version and rereads booking message
     expect(options.method).toBe('POST'); body=JSON.parse(options.body); return reply({...body,outcome:'applied'});
   });
   show();
-  expect((await screen.findAllByText('Exact payload', {exact:false})).length).toBe(2);
+  expect(await screen.findByText('Exact payload', {exact:false})).toBeTruthy();
   fireEvent.click(screen.getByRole('button',{name:'Accept place'}));
   await screen.findByText('Current booking status: Confirmed');
+  expect(screen.getByText('You accepted this offer.')).toBeTruthy();
   expect(reads).toBe(2); expect(body.contract_version).toBe('rose.demo-journey.v1'); expect(body.expected_version).toBe(3); expect(body.data).toEqual({});
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
 });
@@ -30,7 +31,7 @@ it('keeps cancelled reminders distinct and does not pretend they were delivered'
   vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[{...offer,id:'r',kind:'scheduled_reminder',delivery_status:'cancelled',message:'Reminder payload',cta:null,scheduled_at:'2030-01-01T00:00:00Z'}]}));
   show();
   expect(await screen.findByText('Cancelled reminder')).toBeTruthy();
-  expect(screen.getByText('Cancelled')).toBeTruthy();
+  expect(screen.getByText(/No WhatsApp messages sent/)).toBeTruthy();
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
 });
 it('reconciles after an uncertain write without retrying the POST', async () => {
@@ -52,20 +53,54 @@ it('uses BM for controls and current status while preserving the exact backend p
   show();
   expect(await screen.findByRole('button',{name:'Terima tempat'})).toBeTruthy();
   expect(screen.getByText('Status tempahan terkini: Tempat sedang dipegang')).toBeTruthy();
-  expect(screen.getAllByText('Exact payload', {exact:false})).toHaveLength(2);
+  expect(screen.getAllByText('Exact payload', {exact:false})).toHaveLength(1);
 });
 
-it('prioritises actionable offers, hides future reminders and retains the exact URL in disclosure', async () => {
-  const linked = {...offer,message:'Hello\nSign in to your booking: http://localhost/?view=operations&event=event1&registration=reg1'};
-  const older = {...offer,id:'older',kind:'confirmation',cta:null,event_title:'Older update'};
-  const future = {...offer,id:'future',kind:'scheduled_reminder',cta:null,event_title:'Future reminder',scheduled_at:'2999-01-01T00:00:00Z'};
-  vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[older,future,linked]}));
+it('shows a complete chronological timeline while keeping booking links out of message text', async () => {
+  const linked = {...offer,created_at:'2029-01-02T00:00:00Z',message:'Hello\nBooking reference: private-id\nSign in to your booking: http://localhost/?view=operations&event=event1&registration=reg1'};
+  const older = {...offer,id:'older',created_at:'2029-01-01T00:00:00Z',kind:'confirmation',cta:null,event_title:'Older update'};
+  const future = {...offer,id:'future',delivery_status:'scheduled',created_at:'2029-01-03T00:00:00Z',kind:'scheduled_reminder',cta:null,event_title:'Future reminder',scheduled_at:'2999-01-01T00:00:00Z'};
+  vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[future,linked,older]}));
   const {container} = show();
   await screen.findByRole('button',{name:'Accept place'});
-  expect(container.querySelector('.nu-wa-bubble h2').textContent).toBe('Sample event');
-  expect(container.querySelector('.nu-wa-payload').textContent).toBe('Hello');
-  expect(container.querySelector('.nu-wa-meta pre').textContent).toBe(linked.message);
-  expect(container.querySelector('.nu-wa-future').open).toBe(false);
+  expect([...container.querySelectorAll('.nu-wa-bubble h2')].map(node => node.textContent)).toEqual(['Older update','Sample event']);
+  expect(screen.getByText('Hello')).toBeTruthy();
+  expect(container.textContent).not.toContain('localhost');
+  expect(container.textContent).not.toContain('private-id');
+  expect(container.textContent).not.toMatch(/Message payload|Earlier messages|Conversation preview/);
+  expect(container.querySelector('.nu-wa-reminders').textContent).toMatch(/Scheduled reminder.*2999/);
+});
+
+it('merges persisted replies into the timeline without duplicating the immediate acknowledgement', async () => {
+  let reads = 0;
+  const saved = {action:'accept', at:'2029-01-02T00:00:00Z', offer_id:'offer1', registration_id:'reg1'};
+  const first = {...offer,created_at:'2029-01-01T00:00:00Z'};
+  const after = {...offer,id:'after',kind:'confirmation',created_at:'2029-01-03T00:00:00Z',registration_status:'approved',cta:{kind:'view_booking',href:offer.cta.href}};
+  vi.spyOn(demoTransport,'fetch').mockImplementation(async (url, options) => {
+    if (url.startsWith('/api/v2/notifications/')) { reads++; return reply({messages:reads === 1 ? [first] : [after,first], replies:reads === 1 ? [] : [saved]}); }
+    const body = JSON.parse(options.body); return reply({...body,outcome:'applied'});
+  });
+  const {container}=show();
+  fireEvent.click(await screen.findByRole('button',{name:'Accept place'}));
+  await screen.findByText('You accepted this offer.',{exact:false});
+  expect(screen.getAllByText('You accepted this offer.',{exact:false})).toHaveLength(1);
+  expect([...container.querySelector('.nu-wa-list').children].map(node => node.className)).toEqual(['nu-wa-item','nu-wa-reply-item','nu-wa-item']);
+  expect(container.textContent).not.toContain('offer1');
+  await act(async()=>{await i18n.changeLanguage('ms');});
+  expect(screen.getByText(/Anda telah menerima tawaran ini/)).toBeTruthy();
+});
+
+it('filters persisted replies by booking and ignores malformed reply records', async () => {
+  const other={...offer,id:'other',registration_id:'reg2',event_title:'Another event',kind:'waitlisted',cta:null};
+  const replies=[{action:'decline',at:'2029-01-02T00:00:00Z',offer_id:'offer2',registration_id:'reg2'},
+    {action:'accept',at:'bad',offer_id:'offer1',registration_id:'reg1'}];
+  vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[offer,other],replies}));
+  render(<I18nextProvider i18n={i18n}><WhatsAppConversation runtime={runtime} auth={auth} navigate={vi.fn()}/></I18nextProvider>);
+  fireEvent.change(await screen.findByLabelText('Choose a booking'),{target:{value:'reg1'}});
+  expect(screen.queryByText(/You declined this offer/)).toBeNull();
+  expect(screen.queryByText(/You accepted this offer/)).toBeNull();
+  fireEvent.change(screen.getByLabelText('Choose a booking'),{target:{value:'reg2'}});
+  expect(screen.getByText(/You declined this offer/)).toBeTruthy();
 });
 
 it('groups an inbox by booking and makes an active hold easy to find', async () => {
@@ -197,14 +232,16 @@ it('bounds a read even if the transport does not settle after abort', async () =
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
 });
 
-it('labels dry-run adapter payloads as local previews in EN and BM without relabelling provider attempts', async () => {
-  const delivered={...offer,id:'delivered',registration_id:'reg2',event_title:'Delivered event',delivery_status:'accepted',cta:null};
+it('makes no unverified delivery claim and identifies confirmed delivery in EN and BM', async () => {
+  const delivered={...offer,id:'delivered',registration_id:'reg2',event_title:'Delivered event',delivery_status:'delivered',external_delivery:true,cta:null};
   vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[offer,delivered]}));
-  render(<I18nextProvider i18n={i18n}><WhatsAppConversation runtime={runtime} auth={auth} navigate={vi.fn()}/></I18nextProvider>);
-  expect(await screen.findByText('Message source: Local preview payload')).toBeTruthy();
-  expect(screen.getByText('Message source: Provider request payload')).toBeTruthy();
+  const {container}=render(<I18nextProvider i18n={i18n}><WhatsAppConversation runtime={runtime} auth={auth} navigate={vi.fn()}/></I18nextProvider>);
+  expect(await screen.findByText('Delivered')).toBeTruthy();
+  expect(screen.getByText(/Only updates marked Delivered/)).toBeTruthy();
+  expect(container.textContent).not.toMatch(/Message source|Message payload|Provider request/);
   await act(async()=>{await i18n.changeLanguage('ms');});
-  expect(screen.getByText('Sumber mesej: Kandungan pratonton setempat')).toBeTruthy();
+  expect(screen.getByText('Telah dihantar')).toBeTruthy();
+  expect(screen.getByText(/Hanya kemas kini bertanda/)).toBeTruthy();
 });
 it('exposes the complete selected title outside the native selector', async () => {
   const title='A very long synthetic event title for a narrow phone viewport';

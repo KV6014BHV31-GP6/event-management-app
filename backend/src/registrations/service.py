@@ -182,6 +182,8 @@ class RegistrationService:
 
         if await journey.workflow(db,event):
             await allocator.meta(db,new_registration)
+            await allocator.message(db, event, new_registration, 'application_received',
+                                    'submitted:' + new_registration.id, 'Your application is pending review.')
             await journey.bump(db,event)
         # 5. Commit Transaction cleanly
         await db.commit()

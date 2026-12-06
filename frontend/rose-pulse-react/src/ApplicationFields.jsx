@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useDemoTool } from "./DemoControls.jsx";
 import { PRESENTER_TOOLS } from "./demo-transport.js";
 import { PrivateDocuments } from "./PrivateDocuments.jsx";
@@ -21,7 +22,7 @@ export const applicationSources = [
 export function ApplicationOptions({ label, name, choices, defaultValue }) {
   return (
     <fieldset className="application-options">
-      <legend aria-label={tr(label)}>{tr(label)} <span className="muted">{tr("(required)")}</span></legend>
+      <legend>{tr(label)} <span className="muted">{tr("(required)")}</span></legend>
       <div className="application-options-row">
         {choices.map(([value, text]) => (
           <label key={value}>
@@ -131,6 +132,7 @@ export function ParticipantFields({ preserveNationalId = false, account }) {
 export function ApplicationSummary({ files = [], runtime, source, defaultOpen = false }) {
   const section = useRef(null);
   const [review, setReview] = useState(null);
+  const { i18n } = useTranslation();
   const update = () => {
     const form = section.current?.closest("form");
     if (!section.current?.open || !form) {
@@ -145,7 +147,7 @@ export function ApplicationSummary({ files = [], runtime, source, defaultOpen = 
     setReview({
       ...Object.fromEntries(values),
       ageLabel: option("age_group_code", "—"),
-      incomeLabel: option("income_band_code", tr("Not provided")),
+      incomeLabel: option("income_band_code", ""),
     });
   };
   useEffect(() => {
@@ -158,7 +160,7 @@ export function ApplicationSummary({ files = [], runtime, source, defaultOpen = 
       form.removeEventListener("input", update);
       form.removeEventListener("change", update);
     };
-  }, []);
+  }, [i18n.resolvedLanguage]);
   const gender = genderChoices.find(([value]) => value === review?.gender);
   const attribution = applicationSources.find(([value]) => value === review?.source_kind);
   const edit = (name) => {
@@ -191,7 +193,7 @@ export function ApplicationSummary({ files = [], runtime, source, defaultOpen = 
             </React.Fragment>
           ))}
           <dt>{tr("Age group")}</dt><dd>{review.ageLabel} {editButton("age_group_code", "Age group")}</dd>
-          <dt>{tr("Income group (optional)")}</dt><dd>{review.incomeLabel} {editButton("income_band_code", "Income group")}</dd>
+          <dt>{tr("Income group (optional)")}</dt><dd>{review.incomeLabel || tr("Not provided")} {editButton("income_band_code", "Income group")}</dd>
           <dt>{tr("Gender")}</dt><dd>{gender ? tr(gender[1]) : "—"} {editButton("gender", "Gender")}</dd>
           {(source || attribution) && <><dt>{tr("Source")}</dt><dd>{source || tr(attribution[1])} {!source && editButton("source_kind", "Source")}</dd></>}
           <dt>{tr("Supporting documents")}</dt>
