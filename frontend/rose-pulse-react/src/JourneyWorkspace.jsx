@@ -1021,13 +1021,12 @@ function JourneySession({
         })]} submit={v => mutate(root + '/instruction', v, eventVersion)} /><button className="button button-quiet" disabled={busy} onClick={() => mutate(root + '/alerts', {}, eventVersion)}>{tr('Process demand alerts')}</button></>}</details>}
  {(!loaded.applicationReceipt || staff) && <details className="journey-section application-primary" ref={applicationDetails} open={!staff}>
    <summary>{tr('Your application')}</summary>
-   <p className="notice">{tr('Independent educational project. All activities are fictional. No medical appointments are booked.')}</p>
+   <p className="small muted">{tr('Fictional event. Sample details only.')}</p>
    {!loaded.applicationReceipt && auth.user?.role === 'user' && <p className="notice">{tr('Applying with your verified participant account: {{username}}', {username: auth.user.username})}</p>}
    {!loaded.applicationReceipt && guestAllowed && <p className="notice">
      <span>{tr('Guest application — no account will be created.')}</span> {tr('Guest form details, including sensitive information, are discarded when you leave this page.')}{' '}
-     <button className="button button-quiet" onClick={() => { if (window.confirm(tr('Going to login will discard the details entered in this guest form, including sensitive information. Continue?'))) navigate('login', {event: eventId, ref: initialRef}); }}>{tr('Log in as a participant')}</button>
+     <button className="button button-quiet" onClick={() => { if (window.confirm(tr('Going to login will discard the details entered in this guest form, including sensitive information. Continue?'))) navigate('login', {event: eventId, ref: initialRef}); }}>{tr('Login')}</button>
    </p>}
-   {!loaded.applicationReceipt && <p className="small muted">{tr('Pending means the organizer has received your application for review. No place is reserved.')}</p>}
    {loaded.applicationReceipt ? (
      staff && <button type="button" className="button button-quiet" disabled={busy} onClick={() => {
        setLoaded(old => ({...old, applicationReceipt: null}));

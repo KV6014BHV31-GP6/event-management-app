@@ -1263,7 +1263,7 @@ function EventDetail() {
               ) : <Notice>{state.error ? tr("Refresh to check registration availability.") : tr(availability)}</Notice>}
               <Quota event={event} />
               {!auth.user && !auth.hasToken && !auth.identityBlocked && availability === "Applications open" &&
-                <Link view="login" params={{event:event.public_id}} className="text-link">{tr("Log in as a participant")}</Link>}
+                <Link view="login" params={{event:event.public_id}} className="text-link">{tr("Login")}</Link>}
               {!organizer && !leader && <p className="muted small">{tr("An application does not confirm a place.")}</p>}
               {!event.workflow && <p className="muted small">{tr("Legacy registration. Keep the reference and contact the organizer to check an uncertain submission.")}</p>}
               {!auth.user && event.workflow && <Link view="operations" params={{booking:"1",event:event.public_id}} className="text-link">{tr("Check my application")}</Link>}
@@ -1919,7 +1919,7 @@ function Apply() {
   return (
     <>
       <Back event={route.event} />
-      <Notice>{tr("Independent educational project. All activities are fictional. No medical appointments are booked.")}</Notice>
+      <p className="small muted">{tr("Fictional event. Sample details only.")}</p>
       <Heading
         eyebrow={tr("MAKE TIME FOR COMMUNITY")}
         title={tr("Join this event")}

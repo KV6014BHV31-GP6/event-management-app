@@ -954,7 +954,10 @@ it('warns before guest form loss and carries the referral to login', async () =>
   vi.spyOn(globalThis, 'fetch').mockImplementation(async () => response({event_public_id:'123456789012345678901',active:true,attribution_kind:'leader_referral',leader_display_name:'Synthetic Leader'}));
   render(<JourneyWorkspace runtime={{}} auth={{user:null,revision:1}} initialEvent="123456789012345678901" initialPublicEvent={publicEvent} initialRef="opaque-ref" navigate={navigate}/>);
   await screen.findByText(/Referred by.*Synthetic Leader/);
-  const button = screen.getByRole('button',{name:'Log in as a participant'});
+  expect(screen.getByText('Fictional event. Sample details only.', {selector:'p.small.muted'})).toBeInTheDocument();
+  expect(screen.queryByText('Educational project. Fictional events; sample details only. No medical appointments.')).not.toBeInTheDocument();
+  expect(screen.queryByText('Awaiting review. No place is reserved.')).not.toBeInTheDocument();
+  const button = screen.getByRole('button',{name:'Login',exact:true});
   await userEvent.click(button);
   expect(navigate).not.toHaveBeenCalled();
   expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/discard.*sensitive/));
