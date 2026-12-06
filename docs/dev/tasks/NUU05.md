@@ -5,3 +5,7 @@ Run backend pytest with isolated native fixtures, frontend npm test and npm run 
 Guarded UX revision. Compare 220aca4 and this revision on one frozen booking state. Includes form focus and live review, public discovery cache (30s), accessible menu, per-pool review, draft recovery and urgent booking navigation.
 
 Experience revision extends recording SHA dd158e3 with homepage search, pending shortcut and a foreground WhatsApp refresh every 20s. Core booking, policy and transport contracts unchanged. Use Start.cmd -Recording -Replay to reproduce the film build.
+
+# NU content restoration, 2026-12-06
+
+Base: ac3df759308d1a69d452a0174869f9fc040e3e01. Owner requested old activity photos and descriptions, removal of practice-site wording, and deployment. Restore original public image URLs used by 62dc6a3, retain unchanged event fixture copy and all business/data state, update EN/MS presentation and image attribution, retain fictional medical-service and local-message disclosures. No full local regression run requested; normal hosted CI/release rules remain.
