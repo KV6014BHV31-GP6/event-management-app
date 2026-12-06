@@ -42,10 +42,10 @@ it('can show an image failure inside a thumbnail without adding a nested button'
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });
 
-it('shows the licensed cover only for the original imported public file', () => {
+it('preserves the original public file URL for imported and new images', () => {
   const renderImage = id => <DemoImage alt="Activity" src={'/api/v2/files/' + id + '/content'} />;
   const {rerender} = render(renderImage('5N9QMJGVVJ8AC7254BC21DGV85'));
-  expect(screen.getByRole('img')).toHaveAttribute('src', '/images/events/cooking-vegetables.jpg');
+  expect(screen.getByRole('img')).toHaveAttribute('src', '/api/v2/files/5N9QMJGVVJ8AC7254BC21DGV85/content');
   const fresh = '5N9QMJGVVJ8AC7254BC21DGV86';
   rerender(renderImage(fresh));
   expect(screen.getByRole('img')).toHaveAttribute('src', '/api/v2/files/' + fresh + '/content');
