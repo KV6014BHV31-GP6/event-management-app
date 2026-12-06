@@ -678,7 +678,7 @@ function JourneySession({
       {eventTitle && <p>{tr('Event')}: {eventTitle}</p>}
       <dl className="receipt review-result">
         <dt>{tr('Booking')}</dt><dd><strong>{person.offer_expired && registration.booking_state === 'waitlisted' ? tr('Offer expired') : tr(registration.booking_state)}</strong></dd>
-        <dt>{tr('Review')}</dt><dd>{tr(registration.review.state)} · {registration.review.reason || registration.review_reason}</dd>
+        <dt>{tr('Review')}</dt><dd>{[tr(registration.review.state), registration.review.reason || registration.review_reason].filter(Boolean).join(' · ')}</dd>
       </dl>
       <details className="review-profile" key={person.id} open={staff ? true : undefined}>
         <summary>{tr('Application details')}</summary>

@@ -491,7 +491,7 @@
   "Log in online again to unlock this account.": "Log masuk dalam talian semula untuk membuka akaun ini.",
   "Log in online as a community leader or organizer before using this workspace.": "Log masuk dalam talian sebagai ketua komuniti atau penganjur sebelum menggunakan ruang kerja ini.",
   "MS": "MS",
-  "Maximum 8 MiB per file. Removing a selection does not delete an uploaded server file.": "Maksimum 8 MiB setiap fail. Membuang pilihan tidak memadam fail yang telah dimuat naik pada pelayan.",
+  "Maximum 8 MiB per file. Removing a selection does not delete an uploaded server file.": "8 MiB setiap fail. Salinan yang dimuat naik kekal apabila fail ditanggalkan.",
   "No new IDs will be created. Read the server receipt before another send.": "Semak status penghantaran asal sebelum menghantar semula.",
   "No receipt found. You may explicitly retry the exact saved batch with the same IDs.": "Tiada resit ditemui. Anda boleh memilih untuk mencuba semula kelompok tersimpan yang sama menggunakan ID yang sama.",
   "No server receipt was found for this reference.": "Tiada resit pelayan ditemui untuk rujukan ini.",

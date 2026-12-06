@@ -175,3 +175,5 @@ input::placeholder, textarea::placeholder { color: #596d60; opacity: 1; }
 .footer .site-information {color:#315d4b;font-size:14px;max-width:55ch}
 .site-information summary {min-height:38px;align-content:center;cursor:pointer}
 .site-information p {line-height:1.55}
+
+.review-result dd::first-letter { text-transform: uppercase; }

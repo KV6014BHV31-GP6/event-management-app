@@ -120,7 +120,7 @@ function DocumentCard({
      {label}
    </button>
  )}
- <span className="small muted">{file.mime_type}</span>
+ <span className="small muted">{file.mime_type?.split('/').at(-1).toUpperCase()}</span>
  <span role="status" className="small">{tr(state.loading ? 'Loading private document…' : state.error || failed ? 'Preview unavailable' : 'Private document')}</span>
  {state.error && <p role="alert">{tr(state.error)}</p>}
  {!thumbnailOnly && <div className="form-actions">
@@ -215,7 +215,8 @@ function DocumentPreview({ runtime, file }) {
  </div>
  {state.loading && <p role="status">{tr('Loading private document…')}</p>}{state.error && <p role="alert">{tr(state.error)}</p>}
  <div className="document-stage">{state.url && (image && !failed ? <img src={state.url} style={{
-          width: `${zoom * 100}%`
+          width: `${zoom * 100}%`, objectFit: 'contain', marginInline: 'auto',
+          maxHeight: `calc(max(35dvh, 90dvh - 20rem) * ${zoom})`
         }} alt={shownName(file)} onError={() => setFailed(true)} /> : pdf ? <>
           {navigator.pdfViewerEnabled && !failed &&
             <object className="document-pdf" data={state.url} type="application/pdf"

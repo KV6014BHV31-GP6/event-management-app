@@ -478,9 +478,9 @@ function FilePickerSession({
                 <div className="document-symbol">{tr(mime === "application/pdf" ? "PDF document" : "Image")}</div>
               )}
               <strong className="document-file-name" title={name}>{name}</strong>
-              {!image && <small>{mime} · {new Intl.NumberFormat(locale(), {
-                style: "unit", unit: "byte", unitDisplay: "short",
-              }).format(size)}</small>}
+              {!image && <small>{mime.split('/').at(-1).toUpperCase()} · {new Intl.NumberFormat(locale(), {
+                maximumFractionDigits: 1,
+              }).format(size >= 1e6 ? size / 1e6 : size >= 1000 ? size / 1000 : size)} {size >= 1e6 ? 'MB' : size >= 1000 ? 'kB' : 'B'}</small>}
               <small role={image ? undefined : "status"}>{tr(uploadLabels[entry.status])}</small>
               {entry.error && <small role="alert">{name} · {tr(entry.error)}</small>}
               {!image && mime === "application/pdf" && entry.localUrl && (
