@@ -4,6 +4,11 @@ This change builds on the dev_demo release at 62dc6a3 and the verified
 4209d0a worktree. Only the existing synthetic staging environment is in
 scope. See deploy/railway/README.md for release identity and rollback.
 
+The archived public exercise images have licensed photo covers keyed by
+immutable file ID. New uploads keep their own URLs. Photo credits are
+accessible from the activity footer. The WhatsApp header explains the
+preview channel and distinguishes its booking actions from delivery.
+
 The public catalogue summarises times in the event zone, with the full zone
 preserved in shares. Booking review, assignment and check-in prioritise
 the current decision. Guest grants clear the active view on expiry.

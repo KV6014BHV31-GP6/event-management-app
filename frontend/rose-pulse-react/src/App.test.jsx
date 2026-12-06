@@ -983,7 +983,12 @@ it("keeps an assigned leader's exact application route and returns to the same e
     params: '&event=' + event.public_id + '&registration=' + ID,
     methods: {getEvent: async () => managed}});
   expect(await screen.findByRole('heading', {name: 'View application', exact: true})).toBeVisible();
-  expect(await screen.findByText('Application reference: ' + ID)).toBeVisible();
+  {
+    const ref = await screen.findByText(ID,{selector:'.review-reference p'});
+    const details = ref.closest('details');
+    if (!details.open) details.querySelector('summary').click();
+    expect(ref).toBeVisible();
+  }
   expect(fetch.mock.calls.some(([url]) => url.endsWith('/registrations/' + ID))).toBe(true);
   expect(screen.queryByRole('form', {name: 'Review application'})).toBeNull();
   await user.click(screen.getByRole('button', {name: 'Leader workspace', exact: true}));
@@ -1052,7 +1057,12 @@ it.each(["correction_requested", "offered"])("continues the member's exact %s bo
     .toEqual([["/api/v2/operations/me/profile", "GET"]]);
   await user.click(link);
   expect(await screen.findByRole("heading", {name: "View application", exact: true})).toBeVisible();
-  expect(await screen.findByText("Application reference: " + ID)).toBeVisible();
+  {
+    const ref = await screen.findByText(ID,{selector:'.review-reference p'});
+    const details = ref.closest('details');
+    if (!details.open) details.querySelector('summary').click();
+    expect(ref).toBeVisible();
+  }
   expect(screen.getByRole("heading", {name: "Synthetic SameRecord"})).toBeVisible();
   expect(new URLSearchParams(window.location.search).get("event")).toBe(event.public_id);
   expect(new URLSearchParams(window.location.search).get("registration")).toBe(ID);
@@ -1075,7 +1085,12 @@ it.each(["correction_requested", "offered"])("continues the member's exact %s bo
   await waitFor(() => expect(requests).toEqual([[readPath, "GET"], [actionPath, "POST"], [readPath, "GET"]]));
   await waitFor(() => expect(screen.queryByRole(correction ? "form" : "button",
     {name: correction ? "Submit correction" : "Accept held offer"})).toBeNull());
-  expect(screen.getByText("Application reference: " + ID)).toBeVisible();
+  {
+    const ref = await screen.findByText(ID,{selector:'.review-reference p'});
+    const details = ref.closest('details');
+    if (!details.open) details.querySelector('summary').click();
+    expect(ref).toBeVisible();
+  }
   expect(fetch.mock.calls.every(([, options]) => options.headers.Authorization === "Bearer synthetic-token")).toBe(true);
 });
 
@@ -1087,7 +1102,12 @@ it("opens a verified member's direct same-record operations route with one regis
   }));
   await setup({view: "operations", role: "user",
     params: "&event=" + event.public_id + "&registration=" + ID});
-  expect(await screen.findByText("Application reference: " + ID)).toBeVisible();
+  {
+    const ref = await screen.findByText(ID,{selector:'.review-reference p'});
+    const details = ref.closest('details');
+    if (!details.open) details.querySelector('summary').click();
+    expect(ref).toBeVisible();
+  }
   expect(fetch.mock.calls.map(([path, options]) => [path, options.method]).sort())
     .toEqual([["/api/v2/operations/me/profile", "GET"], ["/api/v2/operations/registrations/" + ID, "GET"]].sort());
   expect(screen.queryByRole("form", {name: "Review application"})).toBeNull();

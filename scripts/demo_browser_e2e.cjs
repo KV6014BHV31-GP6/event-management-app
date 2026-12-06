@@ -198,7 +198,7 @@ async function main() {
       for(const [label,value]of Object.entries({'First name':'CIOffline'+i,'Last name':'Synthetic','Phone':'000000000'+i,'National ID':process.env.NU_SMOKE_USERNAME+'-offline-'+i}))await page.getByLabel(label,{exact:true}).fill(value);
       await select('Gender').selectOption('female');
       await select('Age group').selectOption('18_29');
-      await page.getByLabel(en['I confirm that all details are fictional.'],{exact:true}).check();
+      await page.getByLabel(en['I confirm every value is synthetic test data.'],{exact:true}).check();
       json(`local-save-intent-${i}.json`,{ordinal:i,event_public_id:fixture.event_public_id},privateDir);
       await button('Save draft on this device').click();
       await page.waitForFunction(expected=>

@@ -305,7 +305,7 @@ it('displays an offered place expiry in its event zone and requests refresh at t
     const {calls} = mount(() => json(record), {initialRegistration: regId}, {id: 'synthetic-user', role: 'user'});
     await act(async () => {});
     const expiry = screen.getByText(/Offer expires:/i);
-    expect(expiry).toHaveTextContent(/9:02.*Asia\/Kuala_Lumpur.*2 minutes remaining/i);
+    expect(expiry).toHaveTextContent(/9:02.*MYT.*2 minutes remaining/i);
     act(() => vi.advanceTimersByTime(60_000));
     expect(expiry).toHaveTextContent(/1 minutes? remaining/i);
     act(() => vi.advanceTimersByTime(60_000));
@@ -370,7 +370,7 @@ it('returns the assigned leader from the exact application to its own event work
     if (path.endsWith('/stats')) return json(stats);
     return json([]);
   }, {initialEvent: eventId, initialRegistration: regId, openEventWorkspace: true}, actor);
-  await screen.findByText('Application reference: ' + regId);
+  await screen.findByText(regId,{selector:'.review-reference p'});
   await userEvent.click(screen.getByRole('button', {name: 'Leader workspace', exact: true}));
   expect(navigate).toHaveBeenCalledWith('leader', {event: eventId});
   expect(calls.filter(call => call.method === 'POST')).toHaveLength(0);

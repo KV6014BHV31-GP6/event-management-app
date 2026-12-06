@@ -565,7 +565,7 @@ it.each([
 it('keeps the registration disclosure uniquely named and the quick action distinct', async () => {
   const actor = {id:'synthetic-label-owner',role:'organizer'};
   render(<JourneyWorkspace runtime={{withVerifiedAccount:fn=>fn('synthetic-token',actor)}} auth={{user:actor,revision:1}} navigate={()=>{}} />);
-  const summary = screen.getByText(tr('Registration review and booking'),{exact:true});
+  const summary = screen.getByText(tr('Booking details'),{exact:true});
   expect(summary.tagName).toBe('SUMMARY');
   const shortcut = screen.getByRole('button',{name:tr('Review applications')});
   await userEvent.setup().click(shortcut);
@@ -624,7 +624,7 @@ it.each(['success','failed verification','delayed previous read','mismatched rea
     await user.type(screen.getByLabelText('Verification code'),'123456');
     await user.click(screen.getByRole('button',{name:'Verify code'}));
   };
-  const read=()=>user.click(screen.getByRole('button',{name:'Read registration'}));
+  const read=()=>user.click(screen.getByRole('button',{name:'Refresh booking'}));
   await begin(a);
   await verify();
   await screen.findByText('First Guest');
@@ -640,7 +640,7 @@ it.each(['success','failed verification','delayed previous read','mismatched rea
     expect(screen.queryByRole('form',{name:'Cancel booking'})).not.toBeInTheDocument();
   if(scenario==='failed verification') {
     await screen.findByText('Verification refused');
-    expect(screen.queryByRole('button',{name:'Read registration'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:'Refresh booking'})).not.toBeInTheDocument();
   } else {
     if(scenario==='mismatched read') await screen.findByText('The registration details could not be verified.');
     else await screen.findByText('Second Guest');
@@ -816,18 +816,18 @@ it.each(['accept','decline'])('S1 recovers a consumed guest %s using the origina
   await screen.findByRole('alert');
   const saved=journal()[0];
   expect(saved.body).toEqual(intent);
-  await user.click(screen.getByRole('button',{name:'Read registration'}));
+  await user.click(screen.getByRole('button',{name:'Refresh booking'}));
   await screen.findByText(decision==='accept'?'confirmed':'cancelled',{exact:true});
   expect(screen.queryByRole('button',{name:'Retry exact saved action'})).not.toBeInTheDocument();
-  expect(screen.getByRole('button',{name:'Reconcile'})).toBeVisible();
+  expect(screen.getByRole('button',{name:'Check result'})).toBeVisible();
   expect(saved.guest_registration_id).toBe(a);
   if(decision==='accept') {
     await readGuest(user, b,'Second');
     expect(view.container).not.toHaveTextContent(intent.operation_id);
-    expect(screen.queryByRole('button',{name:'Reconcile'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:'Check result'})).not.toBeInTheDocument();
     await readGuest(user, a,'First');
   }
-  await user.click(screen.getByRole('button',{name:'Reconcile'}));
+  await user.click(screen.getByRole('button',{name:'Check result'}));
   await screen.findByText('Original receipt recovered. Read the current resource.');
   expect(calls).toEqual([['POST',intent.operation_id],['GET',intent.operation_id]]);
   expect(journal()).toHaveLength(0);
@@ -931,7 +931,7 @@ it('shows pending applications for this event and selects one for review', async
   expect(within(queue).getByText('Synthetic Applicant')).toBeInTheDocument();
   expect(within(queue).queryByText('Other Event')).not.toBeInTheDocument();
   fireEvent.click(within(queue).getByRole('button',{name:'Select for review'}));
-  expect(screen.getByText('Registration review and booking').closest('details')).toHaveAttribute('open');
+  expect(screen.getByText('Booking details').closest('details')).toHaveAttribute('open');
   expect(screen.getByLabelText('Participant')).toHaveValue(applicationReference);
 });
 
@@ -1030,7 +1030,7 @@ it.each(['success','failure'])('R10 approval refreshes delivery records or clear
   await user.click(screen.getByText('Delivery management'));
   await user.click(screen.getByRole('button',{name:'Load delivery records'}));
   await screen.findByText(/Old notice/);
-  await user.click(screen.getByText('Registration review and booking'));
+  await user.click(screen.getByText('Booking details'));
   await user.click(screen.getByRole('button',{name:'Choose a registration'}));
   await user.selectOptions(screen.getByLabelText('Participant'),reg.id);
   const form=await screen.findByRole('form',{name:'Review application'});

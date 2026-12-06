@@ -166,3 +166,12 @@ input::placeholder, textarea::placeholder { color: #596d60; opacity: 1; }
   .language-options button {min-height:44px;}
 }
 .workspace .footer, .workspace .footer > span { color: #496354; }
+
+.review-location {scroll-margin-top:72px}
+.review-result {padding:12px 16px; background:#ebf4ed; border-left:3px solid #266b53; border-radius:0 12px 12px 0; color:#193f31;}
+.review-reference p {overflow-wrap:anywhere;}
+.review-reference summary,.review-profile summary {min-height:42px;align-content:center}
+
+.footer .site-information {color:#315d4b;font-size:14px;max-width:55ch}
+.site-information summary {min-height:38px;align-content:center;cursor:pointer}
+.site-information p {line-height:1.55}

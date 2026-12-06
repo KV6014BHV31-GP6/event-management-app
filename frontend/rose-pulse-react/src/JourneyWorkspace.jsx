@@ -31,7 +31,7 @@ function actionLabel(path) {
   return tr(actionLabels[segments.at(-1)] || actionLabels[segments.at(-2)] || actionLabels[segments[0]] || 'Saved action');
 }
 function momentLabel(value, zone) {
-  try { return value ? formatEventDateTime(value, zone || 'Asia/Kuala_Lumpur', locale()) + ' · ' + (zone || 'Asia/Kuala_Lumpur') : tr('Unavailable'); } catch { return tr('Unavailable'); }
+  try { return value ? formatEventDateTime(value, zone || 'Asia/Kuala_Lumpur', locale()) + ' · ' + (!zone || zone === 'Asia/Kuala_Lumpur' ? 'MYT' : zone) : tr('Unavailable'); } catch { return tr('Unavailable'); }
 }
 function editableTime(value, zone) {
   try { return isoToZonedInput(value, zone); } catch { return ''; }
@@ -387,6 +387,11 @@ function JourneySession({
         }
         if (active.current && mutationEpoch === recordEpoch.current) {
           setRetryRead(null);
+          if (path.endsWith('/review')) {
+            const result = registrationDetails.current?.querySelector('.review-location');
+            result?.focus({preventScroll:true});
+            result?.scrollIntoView?.({block:'start'});
+          }
           if (path !== root + '/outreach') setMessage(saved + ' · ' + tr('Updated from server.'));
         }
       };
@@ -588,10 +593,10 @@ function JourneySession({
      {pending.map(row => (
        <div key={row.body.operation_id}>
          <p><strong>{actionLabel(row.path)}</strong> · {row.path.startsWith(root + '/') ? applicationEvent?.title || tr('Selected event') : tr('Selected event')}</p>
-          <details><summary>{tr('Operation reference and path')}</summary><code>{row.body.operation_id}</code> · <code>{row.path}</code>
+          <details><summary>{tr('Operation reference and path')}</summary><code>{row.body.operation_id}</code> {staff && <code>{row.path}</code>}
             <button type="button" className="text-button" onClick={() => run(async () => {
               try {
-                await navigator.clipboard.writeText(row.body.operation_id + ' ' + row.path);
+                await navigator.clipboard.writeText(row.body.operation_id + (staff ? ' ' + row.path : ''));
                 setMessage(tr('Reference copied.'));
               } catch { setMessage(tr('Copy is unavailable. Select and copy the reference above.')); }
             })}>{tr('Copy reference')}</button></details>
@@ -662,7 +667,7 @@ function JourneySession({
         {tr('Check saved offer receipts')}
       </button>
     )}{person && <>
-      <h3>{personName}</h3>
+      <h3 className="review-location" tabIndex={-1}>{personName}</h3>
       {registration.offer && <section className="booking-offer">
         {registration.offer?.expires_at && <OfferExpiry expires={registration.offer.expires_at} zone={zone}/>}
         {!staff && registration.offer?.state === 'offered' && <div className="form-actions"><button className="button" disabled={busy || !registration.allowed_actions?.includes('accept_offer')} onClick={() => mutate('/offers/' + registration.offer.id + '/accept', {}, registration.offer.version)}>{tr('Accept held offer')}</button><button className="button button-quiet" disabled={busy || !registration.allowed_actions?.includes('decline_offer')} onClick={() => mutate('/offers/' + registration.offer.id + '/decline', {}, registration.offer.version)}>{tr('Decline offer')}</button></div>}
@@ -670,15 +675,22 @@ function JourneySession({
       {auth.user?.role === 'user' && typeof person.can_cancel === 'boolean' && <ParticipantWaitlist key={registrationId + ':' + registration.version}
         runtime={runtime} auth={auth} registrationId={registrationId} navigate={navigate}
         eventTimeZone={zone} onChanged={refreshRegistration} showOfferActions={false} />}
-      <p>{tr('Application reference')}: {person.id}</p>{eventTitle && <p>{tr('Event')}: {eventTitle}</p>}
+      {eventTitle && <p>{tr('Event')}: {eventTitle}</p>}
+      <dl className="receipt review-result">
+        <dt>{tr('Booking')}</dt><dd><strong>{person.offer_expired && registration.booking_state === 'waitlisted' ? tr('Offer expired') : tr(registration.booking_state)}</strong></dd>
+        <dt>{tr('Review')}</dt><dd>{tr(registration.review.state)} · {registration.review.reason || registration.review_reason}</dd>
+      </dl>
+      <details className="review-profile" key={person.id} open={staff ? true : undefined}>
+        <summary>{tr('Application details')}</summary>
       <dl className="receipt">
         <dt>{tr('Age group')}</dt><dd>{groupName('age_groups', person.age_group_code)}</dd>
         <dt>{tr('Income group (optional)')}</dt><dd>{groupName('income_bands', person.income_band_code)}</dd>
         <dt>{tr('Phone')}</dt><dd>{person.phone || tr('Unavailable')}</dd>
         <dt>{tr('Source')}</dt><dd>{tr(channelLabels[registration.attribution?.source_kind] || 'Source not recorded')}</dd>
-        <dt>{tr('Booking')}</dt><dd><strong>{person.offer_expired && registration.booking_state === 'waitlisted' ? tr('Offer expired') : tr(registration.booking_state)}</strong></dd>
-        <dt>{tr('Review')}</dt><dd>{tr(registration.review.state)} · {registration.review.reason || registration.review_reason}</dd>
       </dl>
+      </details>
+      <details className="review-reference"><summary>{tr('Application reference')}</summary><p>{person.id}</p></details>
+
       {registration.review.state === 'correction_requested' && Array.isArray(registration.review.correction_fields) &&
         <p>{tr('Correction requested')}: {registration.review.correction_fields.filter(k => correctionLabels[k] && (auth.user || k !== 'supporting_documents'))
           .map(k => tr(correctionLabels[k])).join(' · ')}</p>}

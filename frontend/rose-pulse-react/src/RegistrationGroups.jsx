@@ -15,6 +15,12 @@ const stagingLabels = {
   demo_income_c: ['Demo income category C (illustrative)', 'Illustrative income group C'],
 };
 const optionLabel = row => {
+  if (row.code === '18_29' && row.name === 'Synthetic 18–29') return tr('18–29 years');
+  if (row.name === 'Synthetic income fixture') {
+    const sample = {'Band A':'Illustrative income group A', SYNTHETIC:'Illustrative income group B',
+      SYNTH_TEST_ONLY:'Illustrative income group C'};
+    if (Object.hasOwn(sample,row.code)) return tr(sample[row.code]);
+  }
   const entry = Object.hasOwn(stagingLabels, row.code) && stagingLabels[row.code];
   return entry && entry[0] === row.name ? tr(entry[1]) : row.name;
 };

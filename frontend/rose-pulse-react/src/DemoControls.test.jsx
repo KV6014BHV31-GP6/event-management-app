@@ -47,7 +47,7 @@ it('starts collapsed, remains keyboard reachable and expands without a transport
   expect(screen.getByRole('button', {name: 'Simulated Offline'})).toBeVisible();
   expect(screen.getByRole('button', {name: 'Restore Connection'})).toBeVisible();
   expect(screen.getByRole('button', {name: 'Lose next sync acknowledgement'})).toBeVisible();
-  expect(screen.getByRole('button', {name: 'Reconcile'})).toBeVisible();
+  expect(screen.getByRole('button', {name: 'Check result'})).toBeVisible();
   await user.click(disclosure);
   expect(disclosure.closest('details')).not.toHaveAttribute('open');
   for (const action of [offline, restore, loseAck, navigate]) expect(action).not.toHaveBeenCalled();
@@ -73,7 +73,7 @@ it('fills the current application from Demo tools without submitting or replacin
   await user.type(within(form).getByLabelText('First name'), 'Entered');
   await user.click(screen.getByText('Demo tools · Synthetic data'));
   const tools = screen.getByText('Demo tools · Synthetic data').closest('details');
-  expect(within(tools).queryByRole('button', {name: 'Reconcile'})).toBeNull();
+  expect(within(tools).queryByRole('button', {name: 'Check result'})).toBeNull();
   await user.click(within(tools).getByRole('button', {name: 'Fill synthetic demo details'}));
   const values = new FormData(form);
   expect(values.get('first_name')).toBe('Entered');

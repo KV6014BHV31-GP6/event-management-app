@@ -33,6 +33,7 @@ export default function WhatsAppConversation({runtime, auth, navigate, registrat
   const {i18n} = useTranslation();
   const lang = i18n.resolvedLanguage === 'ms' ? 'ms' : 'en';
   const t = copy[lang];
+  const [about, setAbout] = useState(false);
   const [messages, setMessages] = useState([]);
   const [replies, setReplies] = useState([]);
   const [replyAck, setReplyAck] = useState(null);
@@ -283,11 +284,19 @@ export default function WhatsAppConversation({runtime, auth, navigate, registrat
     <header className="nu-wa-header">
       <button className="nu-wa-back" onClick={() => navigate('registrations')} aria-label={t.back}>‹</button>
       <span className="nu-wa-avatar" aria-hidden="true"><img src="/images/r4/rose-mark.svg" alt="" width="32" height="32"/></span>
-      <div className="nu-wa-identity"><h1>{t.title}</h1><p>{t.subtitle}</p></div>
+      <div className="nu-wa-identity"><h1>{t.title}</h1><button className="nu-wa-channel" aria-expanded={about} aria-controls="nu-wa-about" onClick={() => setAbout(!about)}>
+        WhatsApp · {pick('Preview','Pratonton')} ⓘ
+      </button></div>
       <button className="nu-wa-refresh" onClick={() => session.current?.read('manual')} disabled={loading || !!action}>{t.refresh}</button>
       <label className="nu-wa-language"><span className="nu-wa-sr">{t.language}</span><select value={lang} onChange={e => runtime.chooseAccountLanguage ? runtime.chooseAccountLanguage(e.target.value) : i18n.changeLanguage(e.target.value)}><option value="en">EN</option><option value="ms">BM</option></select></label>
     </header>
-    <div className="nu-wa-notice"><span>{messages.some(m => m.delivery_status === 'delivered' && m.external_delivery) ? t.mixedNotice : messages.length && messages.every(m => ['pending','dry_run','scheduled','cancelled','expired'].includes(m.delivery_status)) ? pick('Demo chat · No WhatsApp messages sent','Sembang demo · Tiada mesej WhatsApp dihantar') : pick('Local updates · WhatsApp delivery unconfirmed','Kemas kini tempatan · Penghantaran WhatsApp belum disahkan')}</span></div>
+    <div id="nu-wa-about" hidden={!about}>
+      <div className="nu-wa-notice">
+        {messages.some(m => m.delivery_status === 'delivered' && m.external_delivery) ? t.mixedNotice
+          : pick('Replies here update your booking. This preview does not send messages to your phone.',
+            'Balasan di sini mengemas kini tempahan anda. Pratonton ini tidak menghantar mesej ke telefon anda.')}
+      </div>
+    </div>
     {!registrationId && (groups.length > 1 || (selected && !groups.some(m => m.registration_id === selected))) && <div className="nu-wa-filter"><label htmlFor="nu-wa-booking">{t.choose}</label><select id="nu-wa-booking" value={selected} onChange={e => setSelected(e.target.value)}><option value="">{t.all}</option>{selected && !groups.some(m => m.registration_id === selected) && <option value={selected}>{t.selectedMissing}</option>}{groups.map(m => <option key={m.registration_id} value={m.registration_id}>{m.event_title}{m.event_start_at ? ` · ${format(m.event_start_at, m.event_timezone, lang)}` : ''}{messages.some(n => n.registration_id === m.registration_id && fresh && !blockedOffers.has(n.cta?.offer_id) && offerIsActive(n) && !!bookingParams(n)) ? ` · ${t.urgent}` : ''}</option>)}</select>{selected && <p className="nu-wa-filter-selected"><span>{t.selectedLabel}: </span>{groups.find(m => m.registration_id === selected)?.event_title || t.selectedMissing}</p>}</div>}
     <div className="nu-wa-thread" ref={thread} onScroll={({currentTarget:el}) => {
       following.current = el.scrollHeight - el.clientHeight - el.scrollTop < 40;

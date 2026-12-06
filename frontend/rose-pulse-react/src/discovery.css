@@ -50,3 +50,5 @@
  .event-card .card-button svg {transition:transform .18s ease-out}
  .event-card .card-button:is(:hover,:focus-visible) svg {transform:translateX(3px)}
 }
+
+img[src$="movement-yoga-2020.jpg"] {object-position:50% 74%}

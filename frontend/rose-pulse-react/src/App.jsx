@@ -616,7 +616,12 @@ function Shell({ children }) {
         </main>
         <footer className="footer">
           <span>ROSE · PULSE</span>
-          <span>{tr("Independent educational project. All activities are fictional. No medical appointments are booked.")} {tr("Demo art uses AI.")}</span>
+          <details className="site-information">
+            <summary>{tr("About these activities")}</summary>
+            <p>{tr("Independent educational project. All activities are fictional. No medical appointments are booked.")}</p>
+            <p>{tr("Practice classifications")}</p>
+            <p>{tr("Photo note")} <a href="/images/events/credits.html">{tr("Photo credits")}</a></p>
+          </details>
           <Link view="help">
             {tr("Help & information")}
             <Icon name="arrow" size={14} />

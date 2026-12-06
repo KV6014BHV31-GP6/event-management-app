@@ -511,14 +511,11 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
                   : record.event_title || tr("Community event application")}
               </h3>
               <BookingStatus record={record} Status={Status}/>
-              {organizer ? <>
-                <p className="record-reference">{tr("Application reference")} · <span>{record.id}</span></p>
-                <p className="small muted">{tr("Submitted on")} &middot; {recordDate(record.created_at, record.event_timezone)} · {channelLabel(record.channel, titleCase)}</p>
-              </> : <details className="participant-record-meta">
+              <details className="participant-record-meta">
                 <summary>{i18nLanguage() === "ms" ? "Butiran permohonan" : "Application details"}</summary>
                 <p className="record-reference">{tr("Application reference")} · <span>{record.id}</span></p>
                 <p className="small muted">{tr("Submitted on")} &middot; {recordDate(record.created_at, record.event_timezone)} · {channelLabel(record.channel, titleCase)}</p>
-              </details>}
+              </details>
               {record.event_start_time && <p>{tr("Event date")} &middot; {recordDate(record.event_start_time, record.event_timezone)}</p>}
               {organizer && record.event_title && <p>{record.event_title}</p>}
               {(organizer || record.status !== "waiting") && <RecordOutcome record={record} />}

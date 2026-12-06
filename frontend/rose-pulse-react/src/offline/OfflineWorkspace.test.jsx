@@ -290,7 +290,7 @@ it("uses downloaded options after offline restart and edits only the original un
   vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
   const view = page();
   try {
-    await screen.findByRole("option", { name: "Synthetic 18–29" });
+    await screen.findByRole("option", { name: "18–29 years" });
     for (const [label, value] of [
       ["First name", "Synthetic"], ["Last name", "Example"], ["Phone", "0000000000"],
       ["National ID", "SYNTHETIC-EXAMPLE"], ["Gender", "female"], ["Age group", "18_29"],
