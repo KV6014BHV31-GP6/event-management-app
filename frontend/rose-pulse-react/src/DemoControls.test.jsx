@@ -198,7 +198,7 @@ it('blocks a filename lookalike and prevents a second upload after an unknown ac
   await user.click(screen.getByRole('button', {name: 'Remove file 1'}));
   await user.click(screen.getByRole('button', {name: 'Select synthetic demo document'}));
   expect(await picker.current.prepareSubmission()).toBeNull();
-  expect(await screen.findByRole('alert')).toHaveTextContent(/upload result is unknown/);
+  expect(await screen.findByRole('alert')).toHaveTextContent(/Upload result unknown/);
   expect(await picker.current.prepareSubmission()).toBeNull();
   expect(uploadFile).toHaveBeenCalledTimes(1);
 });

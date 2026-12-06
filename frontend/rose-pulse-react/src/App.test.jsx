@@ -332,7 +332,7 @@ it('discovers assisted account recovery from Login and keeps its code out of the
   expect(await screen.findByRole('heading', { name: 'Recover account access' })).toBeInTheDocument();
   expect(screen.getByLabelText('Recovery code')).toHaveAttribute('type', 'password');
   expect(window.location.search).toBe('?view=recovery');
-  expect(screen.getByText(/No message is sent and identity is not verified/)).toBeInTheDocument();
+  expect(screen.getByText(/No message is sent or identity checked/)).toBeInTheDocument();
 });
 it('keeps verified Profile identity and local Logout alongside the real own-profile form', async () => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, status: 200, json: async () => ({
@@ -712,7 +712,7 @@ describe("React application workflows (controlled API fixtures)", () => {
     });
     render(<App runtime={runtime} />);
     expect(
-      await screen.findByText(/Your saved login could not be verified/),
+      await screen.findByText("We couldn’t verify your saved login. Sign in again, or sign out before choosing Guest."),
     ).toBeVisible();
     expect(
       screen.queryByRole("button", { name: /Continue as guest/ }),
@@ -774,7 +774,7 @@ it('primary Apply opens the managed Guest form and hands the confirmed reference
   const {user} = await setup({view: 'event', params: '&event=' + event.public_id, methods: {getEvent: vi.fn(async () => managed)}});
   await user.click(await screen.findByRole('link', {name: 'Apply for this event'}));
   const form = await screen.findByRole('form', {name: 'Submit application'});
-  expect(screen.getByText('Guest application — no account will be created.')).toBeInTheDocument();
+  expect(screen.getByText("Guest application. No account created.")).toBeInTheDocument();
   expect(screen.getByText(event.overview)).toBeInTheDocument();
   for (const [label, value] of [['First name', 'Siti'], ['Last name', 'Demo'], ['Phone', '00000001'], ['National ID', 'SIM-0001']])
     await user.type(within(form).getByLabelText(label), value);
@@ -826,7 +826,7 @@ it('keeps all six source events and an unknown listing, with correct public page
   await screen.findByRole('heading',{name:'Source activity 5'});
   expect(getEvents).toHaveBeenCalledTimes(1);
   expect(screen.getByText('6 events')).toBeInTheDocument();
-  expect(screen.getByRole('button',{name:'Next page'})).toBeDisabled();
+  expect(screen.queryByRole('button',{name:'Next page'})).not.toBeInTheDocument();
   await user.click(screen.getByRole('button',{name:'Refresh'}));
   await waitFor(() => expect(getEvents).toHaveBeenCalledTimes(2));
   fireEvent.focus(window);
@@ -954,7 +954,7 @@ it("shows only reported allocatable places and distinguishes configured capacity
     total:{approved:4,capacity:15}, waitingCount:0},online_quota:10,offline_quota:5};
   await setup({view:"events",methods:{getEvents:async()=>({data:[fixture],page:1,page_size:6,total_count:1,total_pages:1})}});
   await screen.findByRole("heading",{name:event.title});
-  expect(screen.getByText("15 total places · Subject to approval")).toBeInTheDocument();
+  expect(screen.getByText("15 total places")).toBeInTheDocument();
   expect(screen.getByText(/Available to allocate: 2/)).toBeInTheDocument();
   expect(screen.queryByText(/Available to allocate: (4|7)/)).toBeNull();
 });
@@ -1140,8 +1140,10 @@ it.each([undefined, "user"])("opens the legacy review summary before submission 
   if (!role) await user.click(await screen.findByRole("button", {name: /Continue as guest/}));
   const firstName = await screen.findByLabelText("First name");
   const summary = screen.getByText("Review your application").closest("details");
-  expect(summary).toHaveAttribute("open");
+  expect(summary).not.toHaveAttribute("open");
   await user.type(firstName, "Synthetic");
+  await user.click(within(summary).getByText("Review your application"));
+  expect(summary).toHaveAttribute("open");
   expect(within(summary).getByText("Synthetic")).toBeVisible();
   await user.click(within(summary).getByRole("button", {name: "Edit application details"}));
   expect(firstName).toHaveFocus();
@@ -1151,14 +1153,14 @@ it.each([undefined, "user"])("opens the legacy review summary before submission 
 it('does not claim a guest profile is verified', async () => {
   await setup({view:'profile'});
   expect(screen.getByText('Log in to see your account and registrations.')).toBeVisible();
-  expect(screen.queryByText('Your account has been verified.')).toBeNull();
+  expect(screen.queryByText("Account verified.")).toBeNull();
 });
 
 it('retains Past events on search and shows singular event and place counts', async () => {
   const past = {...event, end_time:'2020-01-01T00:00:00Z', start_time:'2019-12-31T23:00:00Z'};
   const {user} = await setup({view:'events',params:'&group=past',methods:{getEvents:async()=>({data:[past],page:1,total_count:1,total_pages:1})}});
   expect(await screen.findByText('1 event')).toBeVisible();
-  expect(screen.getByText('1 total place · Subject to approval')).toBeVisible();
+  expect(screen.getByText('1 total place')).toBeVisible();
   await user.type(screen.getByRole('searchbox',{name:'Search events'}),'Synthetic community hall');
   await user.click(screen.getByRole('button',{name:'Search events'}));
   expect(new URLSearchParams(window.location.search).get('group')).toBe('past');

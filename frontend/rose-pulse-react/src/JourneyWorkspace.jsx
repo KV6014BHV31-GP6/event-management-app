@@ -1070,7 +1070,7 @@ function JourneySession({
           {auth.user && <FilePicker runtime={runtime} initialFiles={initialFiles} operationScope={'application:' + eventId} purpose="supporting_document" allowDemoSample ref={applicationPicker}
            onChange={applicationChanged} onBlocked={attachmentChanged} disabled={busy} />}
          </div>
-         <ApplicationSummary defaultOpen runtime={auth.user ? runtime : undefined} files={applicationFiles}
+         <ApplicationSummary runtime={auth.user ? runtime : undefined} files={applicationFiles}
            source={referral?.leader_display_name} />
        </fieldset>
       </ActionForm>}</ApplicationDraftBoundary>

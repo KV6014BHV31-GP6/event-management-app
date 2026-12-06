@@ -98,7 +98,7 @@ it('distinguishes a committed profile receipt from a failed current read', async
   render(<ProfileEditor runtime={runtimeFor()} auth={authFor()} />);
   await screen.findByDisplayValue('Synthetic profile');
   fireEvent.submit(screen.getByRole('form', { name: 'Personal profile' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('The save receipt is confirmed, but the current profile could not be read.');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Save confirmed. The latest profile couldn’t load, so reload it before editing.');
   expect(screen.getByRole('button', { name: 'Save profile' })).toBeDisabled();
 });
 it('reconciles an unknown profile receipt manually before permitting another save', async () => {
@@ -111,7 +111,7 @@ it('reconciles an unknown profile receipt manually before permitting another sav
   render(<ProfileEditor runtime={runtimeFor()} auth={authFor()} />);
   await screen.findByDisplayValue('Synthetic profile');
   fireEvent.submit(screen.getByRole('form', { name: 'Personal profile' }));
-  await screen.findByText('The result is unknown. Check the original request before sending anything again.');
+  await screen.findByText("Result unknown. Check the original request before sending anything again.");
   expect(screen.getByRole('button', { name: 'Save profile' })).toBeDisabled();
   expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: 'Check profile save result' }));
@@ -223,7 +223,7 @@ it('after unknown ACK and remount, requires code re-entry before a manual receip
   const props = { runtime: runtimeFor(), auth: anonymous, navigate: vi.fn() };
   const view = render(<RecoveryWorkspace {...props} />);
   fillReset(code, selectedPassword); fireEvent.submit(screen.getByRole('form', { name: 'Recover account access' }));
-  await screen.findByText('The result is unknown. Check the original request before sending anything again.');
+  await screen.findByText("Result unknown. Check the original request before sending anything again.");
   expect(screen.getByLabelText('Original new password')).toHaveValue('');
   const originalId = JSON.parse(localStorage.getItem(RECOVERY_MARKER_KEY)).operation_id;
   view.unmount(); render(<RecoveryWorkspace {...props} />);

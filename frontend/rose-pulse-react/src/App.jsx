@@ -917,18 +917,12 @@ function Events({ home = false }) {
         </div>
       </section>}
       {!home && (
-        <Heading
-          eyebrow={tr("FIND YOUR COMMUNITY")}
-          title={tr("Explore events")}
-        >
-          {tr("Find activities, meet people and make time for your wellbeing.")}
-        </Heading>
+        <Heading title={tr("Explore events")} />
       )}
 
       <section className="events-section" aria-labelledby="events-title">
         <div className="section-heading">
           <div>
-            {!home && <p className="eyebrow">{tr("WHAT\u2019S ON")}</p>}
             <h2 id="events-title">
               {home
                 ? tr("Upcoming community events")
@@ -952,6 +946,7 @@ function Events({ home = false }) {
             </button>
           )}
         </div>
+        <p className="application-confirmation-note">{tr("A place is confirmed once your application is approved.")}</p>
         {!home && <nav className="discovery-tabs" aria-label={tr("Event collections")}>
           {[["all", "All events"], ["community", "Community events"], ["past", "Past events"], ...(PRESENTER_TOOLS ? [["demo", "Practice activities"]] : [])].map(([value, label]) => <Link key={value} view="events" params={{group: value, keyword, page: 1, pageSize}} aria-current={group === value ? "page" : undefined}>{tr(label)}{state.data && <span>{discoveryView(matchingCatalogue, value).length}</span>}</Link>)}
         </nav>}
@@ -1037,7 +1032,7 @@ function Events({ home = false }) {
               )}
             </div>
           ))}
-        {!home && state.data && totalPages > 0 && (
+        {!home && state.data && totalPages > 1 && (
           <div className="pagination" aria-label={tr("Event pages")}>
             <span>
               {tr("Page")}{" "}
@@ -1103,7 +1098,6 @@ function Events({ home = false }) {
             </form>
           </div>
         )}
-        {home && <p className="application-confirmation-note">{tr("A place is confirmed once your application is approved.")}</p>}
       </section>
     </div>
   );
@@ -1417,7 +1411,6 @@ function AuthForm({ signup = false }) {
             <fieldset disabled={locked(state)}>
               <legend className="sr-only">
                 {signup ? tr("Create account") : tr("Login")}
-                {tr("details")}
               </legend>
               <Field
                 label={tr("Username")}
@@ -2233,7 +2226,7 @@ function Application({ event }) {
                       )}
                     </p>
                   )}
-                  <ApplicationSummary runtime={guest ? undefined : runtime} files={supportingFiles} defaultOpen />
+                  <ApplicationSummary runtime={guest ? undefined : runtime} files={supportingFiles} />
                   <p className="form-disclaimer">
                     {tr(
                       "Submitting sends an application. A place is not confirmed.",

@@ -203,7 +203,7 @@ it("recovers the same original upload after reload while retaining the existing 
     new File(["abc"], "proof.pdf", { type: "application/pdf" }));
   await user.click(screen.getByRole("checkbox", { name: /sample files only/ }));
   await user.click(screen.getByRole("button", { name: "Upload selected files" }));
-  await screen.findByText(/upload result is unknown/i);
+  await screen.findByText(/upload result unknown/i);
   const { operationId } = uploadFile.mock.calls[0][3];
   first.unmount();
 
@@ -212,7 +212,7 @@ it("recovers the same original upload after reload while retaining the existing 
   other.unmount();
   render(picker("application:receipt"));
   await user.click(screen.getByRole("button", { name: "Check upload result" }));
-  expect(await screen.findByText(/no receipt for this upload yet/)).toBeVisible();
+  expect(await screen.findByText(/no online receipt for this upload yet/i)).toBeVisible();
   expect(onBlocked.mock.lastCall[0]).toBe(true);
   await user.click(screen.getByRole("button", { name: "Check upload result" }));
   await waitFor(() => expect(onChange.mock.lastCall[0]).toEqual([original, recovered]));
@@ -242,7 +242,7 @@ it("keeps valid files in a mixed selection and allows a known rate-limit reply t
   await user.click(screen.getByRole("checkbox", { name: /sample files only/ }));
   const upload = screen.getByRole("button", { name: "Upload selected files" });
   await user.click(upload);
-  expect(await screen.findByText(/limiting uploads/)).toHaveTextContent("proof.pdf");
+  expect(await screen.findByText(/Uploads are temporarily limited/i)).toHaveTextContent("proof.pdf");
   expect(upload).toBeEnabled();
   expect(screen.queryByRole("button", { name: "Check upload result" })).not.toBeInTheDocument();
   await user.click(upload);
@@ -302,7 +302,7 @@ async function loseOriginalUpload(user) {
   await user.upload(screen.getByLabelText(/Supporting documents/), originalRecoveryFile());
   await user.click(screen.getByRole("checkbox", { name: /sample files only/ }));
   await user.click(screen.getByRole("button", { name: "Upload selected files" }));
-  await screen.findByText(/upload result is unknown/i);
+  await screen.findByText(/upload result unknown/i);
 }
 
 it("retries a retained original file only after an explicit missing-receipt check and keeps the operation ID", async () => {
@@ -400,7 +400,7 @@ it("keeps the unresolved reference after a server conflict and requires another 
   const saved = localStorage.getItem(recoveryKey);
   await user.click(screen.getByRole("button", { name: "Check upload result" }));
   await user.click(await screen.findByRole("button", { name: "Retry original upload (same reference)" }));
-  expect(await screen.findByText("The retry did not confirm the upload. Check the original result again.")).toBeVisible();
+  expect(await screen.findByText("Upload still unconfirmed after retrying. Check the original result again.")).toBeVisible();
   expect(uploadFile).toHaveBeenCalledTimes(2);
   expect(uploadFile.mock.calls[1][3]).toEqual(uploadFile.mock.calls[0][3]);
   expect(localStorage.getItem(recoveryKey)).toBe(saved);

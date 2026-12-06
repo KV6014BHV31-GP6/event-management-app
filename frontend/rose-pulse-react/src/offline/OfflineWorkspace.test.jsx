@@ -19,6 +19,7 @@ const event = {
 };
 const unknown =
   "The connection result is unknown. Reconcile saved references before another send.";
+const unknownDisplay = "Connection result unknown. Check your saved references before sending again.";
 async function setup({ failReadback = false, managed = false, restored = false } = {}) {
   const store = createOfflineStore({
     name: `workspace-recovery-${crypto.randomUUID()}`,
@@ -143,25 +144,25 @@ describe("offline workspace after a durable unknown write", () => {
       await user.click(
         screen.getByRole("button", { name: "Manually sync selected event" }),
       );
-      expect(await screen.findByRole("alert")).toHaveTextContent(unknown);
+      expect(await screen.findByRole("alert")).toHaveTextContent(unknownDisplay);
       expect(
         (await store.drafts(actor)).every(
           (row) => row.state === "needs_review",
         ),
       ).toBe(true);
       expect(
-        await screen.findByRole("button", { name: "Reconcile saved batch" }),
+        await screen.findByRole("button", { name: "Check saved batch" }),
       ).toBeEnabled();
       expect(within(screen.getByRole("navigation", {name:"Next step"})).getByRole("link", {name:"Review recovery"})).toHaveAttribute("href", "#offline-queue");
       expect(
         screen.getByRole("button", { name: "Manually sync selected event" }),
       ).toBeDisabled();
-      expect(screen.getAllByText("Needs review / reconcile")).toHaveLength(3);
+      expect(screen.getAllByText("Needs review")).toHaveLength(3);
       expect(api.getEvent).toHaveBeenCalledWith(event.public_id);
       expect(api.submitOfflineBatch).toHaveBeenCalledTimes(1);
       expect(api.getOfflineBatch).not.toHaveBeenCalled();
       await user.click(
-        screen.getByRole("button", { name: "Reconcile saved batch" }),
+        screen.getByRole("button", { name: "Check saved batch" }),
       );
       await waitFor(() =>
         expect(screen.getAllByText("Application received — pending at submission")).toHaveLength(3),
@@ -183,7 +184,7 @@ describe("offline workspace after a durable unknown write", () => {
         screen.getByRole("button", { name: "Manually sync selected event" }),
       );
       await waitFor(() => expect(readDrafts).toHaveBeenCalledTimes(2));
-      expect(screen.getByRole("alert")).toHaveTextContent(unknown);
+      expect(screen.getByRole("alert")).toHaveTextContent(unknownDisplay);
       expect(screen.getByRole("alert")).not.toHaveTextContent(
         "Local storage is unavailable.",
       );
@@ -209,7 +210,7 @@ describe("managed Leader manual sync after restoring a saved token", () => {
     const { store, api, runtime, user, verifyIdentity } = await setup({ managed: true, restored: true });
     try {
       await user.click(screen.getByRole("button", { name: "Manually sync selected event" }));
-      expect(await screen.findByRole("alert")).toHaveTextContent(unknown);
+      expect(await screen.findByRole("alert")).toHaveTextContent(unknownDisplay);
       const assignmentCalls = read.mock.calls.filter(([path]) => path !== "/api/v1/registration-options");
       expect(assignmentCalls).toHaveLength(1);
       expect(assignmentCalls[0][0]).toBe("/api/v2/operations/events/" + event.public_id);
@@ -232,7 +233,7 @@ describe("managed Leader manual sync after restoring a saved token", () => {
     const { store, api, user, verifyIdentity } = await setup({ managed: true, restored: true });
     try {
       await user.click(screen.getByRole("button", { name: "Manually sync selected event" }));
-      expect(await screen.findByRole("alert")).toHaveTextContent("Your Leader account is not assigned");
+      expect(await screen.findByRole("alert")).toHaveTextContent("Your leader account isn’t assigned");
       const assignmentCalls = read.mock.calls.filter(([path]) => path !== "/api/v1/registration-options");
       expect(assignmentCalls).toHaveLength(1);
       expect(verifyIdentity).toHaveBeenCalledTimes(1);

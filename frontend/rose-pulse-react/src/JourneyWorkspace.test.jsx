@@ -98,7 +98,7 @@ it('submits null income and unknown attribution without a participant source sel
     }
   });
   await act(async () => finish());
-  expect(screen.queryByText('Saved by server. Current information has been read again.')).not.toBeInTheDocument();
+  expect(screen.queryByText("Saved and refreshed with the latest information.")).not.toBeInTheDocument();
   const dialog = await screen.findByRole('dialog', {name: 'Application submitted successfully'});
   expect(dialog).toHaveTextContent(applicationReference);
   expect(dialog).toHaveTextContent(publicEvent.title);
@@ -109,7 +109,7 @@ it('submits null income and unknown attribution without a participant source sel
   await user.click(close);
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   const receipt = screen.getByRole('region', {name: 'Application recorded — pending review'});
-  expect(receipt).toHaveAccessibleDescription(`Keep your application reference: ${applicationReference} An application does not confirm a place.`);
+  expect(receipt).toHaveAccessibleDescription(`Keep your application reference: ${applicationReference} Applications do not reserve a place.`);
   expect(receipt).toHaveFocus();
   await user.click(within(receipt).getByRole('button', {name:'Open application receipt'}));
   const reopened = await screen.findByRole('dialog');
@@ -526,7 +526,7 @@ it.each(['actor','revision','event'])('leader attribution: clears loaded rows an
   expect(screen.getByText('Synthetic Leader A')).toBeInTheDocument();
   let resolve;const later=new Promise(r=>resolve=r);const json=vi.fn(async()=>attributionStats());
   fetch.mockReturnValueOnce(later);
-  await user.click(screen.getByRole('button',{name:'Read current statistics'}));
+  await user.click(screen.getByRole('button',{name:"Refresh statistics"}));
   const actor=change==='actor'?selfActor:attributionActor;
   view.rerender(<JourneyWorkspace runtime={change==='actor'?attributionRuntime(actor):runtime}
     auth={{user:actor,revision:change==='event'?1:2}}
@@ -1081,7 +1081,7 @@ it.each(['success','failure'])('R10 approval refreshes delivery records or clear
   await user.selectOptions(within(form).getByLabelText('Decision'),'approve');
   await user.click(within(form).getByRole('button',{name:'Review application'}));
   if(outcome==='success') await screen.findByText(/Latest notice/);
-  else await screen.findByText('Saved. The latest information could not be read. Refresh to check it.');
+  else await screen.findByText("Saved. Latest details unavailable. Refresh to check.");
   expect(screen.queryByText(/Old notice/)).toBeNull();
   expect(outboxReads).toBe(2);
   expect(fetch.mock.calls.filter(([path,req])=>path.endsWith('/review') && req.method==='POST')).toHaveLength(1);

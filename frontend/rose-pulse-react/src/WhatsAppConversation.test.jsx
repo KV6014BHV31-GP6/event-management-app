@@ -114,13 +114,13 @@ it('groups an inbox by booking and makes an active hold easy to find', async () 
   expect(screen.getByRole('heading',{name:'Another event'})).toBeTruthy();
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
   fireEvent.change(filter,{target:{value:''}});
-  expect(screen.getByText('Declining releases this place and cancels this booking.')).toBeTruthy();
+  expect(screen.getByText("Declining frees up the place and cancels your booking.")).toBeTruthy();
 });
 it('never offers a decision for an expired or malformed hold', async () => {
   const expired = {...offer,cta:{...offer.cta,expires_at:'2020-01-01T00:00:00Z'}};
   vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[expired]}));
   show();
-  expect(await screen.findByText('This offer is no longer available. Refresh to check your booking.')).toBeTruthy();
+  expect(await screen.findByText("This offer is no longer available. Refresh your booking.")).toBeTruthy();
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
   expect(screen.queryByRole('button',{name:'Decline offer'})).toBeNull();
 });
@@ -129,14 +129,14 @@ it('does not expose actions for an offer link pointing at another booking', asyn
   const forged = {...offer, cta:{...offer.cta,href:'/?view=operations&event=event1&registration=other'}};
   vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[forged]}));
   show();
-  expect(await screen.findByText('This offer is no longer available. Refresh to check your booking.')).toBeTruthy();
+  expect(await screen.findByText("This offer is no longer available. Refresh your booking.")).toBeTruthy();
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
   expect(screen.queryByRole('button',{name:/Open booking/})).toBeNull();
 });
 it('shows a recoverable message when the inbox cannot load', async () => {
   vi.spyOn(demoTransport,'fetch').mockRejectedValue(new TypeError('offline'));
   show();
-  expect(await screen.findByText('Could not load the latest updates. Check your connection and try again.')).toBeTruthy();
+  expect(await screen.findByText("Couldn’t load updates. Check your connection and try again.")).toBeTruthy();
   expect(screen.getByRole('button',{name:'Try again'})).toBeTruthy();
 });
 
@@ -181,7 +181,7 @@ it('on refresh failure keeps the thread but disables stale offers until a succes
   await act(async()=>{vi.advanceTimersByTime(20000);});
   expect(screen.getByRole('heading',{name:'Sample event'})).toBeTruthy();
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
-  expect(screen.getByText('Updates could not be verified. Refresh to respond to an offer.')).toBeTruthy();
+  expect(screen.getByText("Refresh before replying to this offer.")).toBeTruthy();
   await act(async()=>{fireEvent(window,new Event('focus'));});
   expect(screen.getByRole('button',{name:'Accept place'})).toBeTruthy();
 });
@@ -216,7 +216,7 @@ it('does not re-enable an offer with an unresolved decision after successful ref
   vi.spyOn(demoTransport,'fetch').mockImplementation(async url => {if(url.startsWith('/api/v2/notifications/')) return reply({messages:[offer]}); writes++; throw new TypeError('response lost');});
   show(); await screen.findByRole('button',{name:'Accept place'});
   fireEvent.click(screen.getByRole('button',{name:'Accept place'}));
-  expect(await screen.findByText('A response is awaiting verification. Open your booking to reconcile it.')).toBeTruthy();
+  expect(await screen.findByText("Reply unconfirmed. Check your booking.")).toBeTruthy();
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
   fireEvent.click(screen.getByRole('button',{name:'Refresh'}));
   await waitFor(()=>expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull());
@@ -229,7 +229,7 @@ it('bounds a read even if the transport does not settle after abort', async () =
   vi.useFakeTimers(); show(); await act(async()=>{});
   await act(async()=>{vi.advanceTimersByTime(20000);}); expect(reads).toBe(2);
   await act(async()=>{vi.advanceTimersByTime(15000);});
-  expect(screen.getByText('Updates could not be verified. Refresh to respond to an offer.')).toBeTruthy();
+  expect(screen.getByText("Refresh before replying to this offer.")).toBeTruthy();
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
 });
 
@@ -260,8 +260,8 @@ it.each([['accept','approved','Confirmed'],['decline','cancelled','Cancelled']])
   });
   show(); await screen.findByRole('button',{name:choice==='accept'?'Accept place':'Decline offer'});
   fireEvent.click(screen.getByRole('button',{name:choice==='accept'?'Accept place':'Decline offer'}));
-  expect(await screen.findByText(`The latest booking read showed ${label}. The response to your request was not verified; open the booking to check its receipt.`)).toBeTruthy();
-  expect(screen.queryByText('The result could not be confirmed. Refresh your booking before trying again.')).toBeNull();
+  expect(await screen.findByText(`Booking ${label.toLowerCase()}. Your reply result is unverified; check the booking receipt.`)).toBeTruthy();
+  expect(screen.queryByText("Result unconfirmed. Refresh your booking before trying again.")).toBeNull();
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
   expect(screen.queryByRole('button',{name:'Decline offer'})).toBeNull();
   expect(writes).toBe(1);
@@ -276,9 +276,9 @@ it('replaces uncertainty when a later read reveals the terminal status', async (
   });
   show(); await screen.findByRole('button',{name:'Accept place'});
   fireEvent.click(screen.getByRole('button',{name:'Accept place'}));
-  expect(await screen.findByText('The result could not be confirmed. Refresh your booking before trying again.')).toBeTruthy();
+  expect(await screen.findByText("Result unconfirmed. Refresh your booking before trying again.")).toBeTruthy();
   fireEvent.click(screen.getByRole('button',{name:'Refresh'}));
-  expect(await screen.findByText('The latest booking read showed Confirmed. The response to your request was not verified; open the booking to check its receipt.')).toBeTruthy();
+  expect(await screen.findByText("Booking confirmed. Your reply result is unverified; check the booking receipt.")).toBeTruthy();
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
 });
 
@@ -291,7 +291,7 @@ it('shows a terminal expiry without recommending a retry', async () => {
   });
   show();
   fireEvent.click(await screen.findByRole('button',{name:'Accept place'}));
-  expect(await screen.findByText(/offer expired before your reply arrived/)).toBeTruthy();
+  expect(await screen.findByText(/offer expired before your reply/)).toBeTruthy();
   expect(screen.queryByRole('button',{name:'Try again'})).toBeNull();
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
   expect(sent).toBe(1);
