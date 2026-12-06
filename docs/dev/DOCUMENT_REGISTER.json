@@ -1,7 +1,7 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-06T07:28:08.068844+00:00",
+  "reviewed_at": "2026-12-06T07:29:17.203697+00:00",
   "reason": "Licensed event images, user-facing booking decisions and practice disclosures",
   "document_count": 553,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
@@ -9529,7 +9529,7 @@
     {
       "document_id": "DEMO-DOC-8067F1FBADF70CC3",
       "path": "frontend/rose-pulse-react/src/JourneyWorkspace.test.jsx",
-      "revision": 19,
+      "revision": 20,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -9658,13 +9658,20 @@
           "size_bytes": 65547,
           "superseded_at": "2026-12-06T07:28:08.068844+00:00",
           "reason": "Licensed event images, user-facing booking decisions and practice disclosures"
+        },
+        {
+          "revision": 19,
+          "sha256": "9f30de7ba59d057d946e4ce5b79e7a4ed1885820b77cbffa434ff57830e195e6",
+          "size_bytes": 68189,
+          "superseded_at": "2026-12-06T07:29:17.203697+00:00",
+          "reason": "Licensed event images, user-facing booking decisions and practice disclosures"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "9f30de7ba59d057d946e4ce5b79e7a4ed1885820b77cbffa434ff57830e195e6",
-      "size_bytes": 68189
+      "sha256": "9efdebe352c320a26a42f5bdd823e897174c568662e37018466c164fb551f623",
+      "size_bytes": 68487
     },
     {
       "document_id": "DEMO-DOC-0BE31B8D84278C30",

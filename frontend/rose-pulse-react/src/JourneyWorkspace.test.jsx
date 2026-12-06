@@ -775,16 +775,20 @@ async function readGuest(user, ref, name) {
 it('allows a guest booking mutation after OTP request and verification succeed in the regular workspace', async () => {
   await changeLanguage('en');
   const ref = applicationReference;
+  let cancelled = false;
   const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (path, request) => {
     if (path.endsWith('/guest-access/challenges'))
       return response({challenge_id:'synthetic-challenge', demo_access_token:'synthetic-token'});
     if (path.endsWith('/guest-access/challenges/synthetic-challenge/verify'))
       return response({registration_id:ref, grant_token:'synthetic-grant'});
-    if (path.endsWith('/registrations/' + ref)) return response(booking(ref, 'First'));
+    if (path.endsWith('/registrations/' + ref)) return response(cancelled
+      ? {...booking(ref, 'First'), booking_state:'cancelled', allowed_actions:[]}
+      : booking(ref, 'First'));
     if (path.endsWith('/registrations/' + ref + '/cancel')) {
       expect(request.headers['X-Guest-Grant']).toBe('synthetic-grant');
       const body = JSON.parse(request.body);
       expect(body.data.reason).toBe('Schedule changed');
+      cancelled = true;
       return response({contract_version:body.contract_version, operation_id:body.operation_id,
         outcome:'applied', kind:'booking_cancel', resource_id:ref, effects:{registration_id:ref, status:'cancelled'}});
     }
@@ -807,6 +811,8 @@ it('allows a guest booking mutation after OTP request and verification succeed i
   await user.click(within(cancelForm).getByRole('button', {name:'Cancel booking'}));
   await waitFor(() => expect(fetch.mock.calls.some(([path, request]) =>
     path.endsWith('/registrations/' + ref + '/cancel') && request.method === 'POST')).toBe(true));
+  expect(await screen.findByText(/Changes saved\./)).toBeInTheDocument();
+  expect(screen.getByText('cancelled', {exact:true})).toBeInTheDocument();
   expect(screen.queryByText('Save or discard the unsaved form before another action.')).not.toBeInTheDocument();
 });
 
