@@ -182,9 +182,7 @@ export function ApplicationSummary({ files = [], runtime, source, defaultOpen = 
   );
   return (
     <details ref={section} className="application-summary" open={defaultOpen || undefined} onToggle={update}>
-      <summary><strong>{tr("Review your application")}</strong>{" "}
-        <span className="small muted">{tr("Check your details before submitting.")}</span>
-      </summary>
+      <summary><strong>{tr("Review your application")}</strong></summary>
       {review && (
         <dl className="receipt">
           {participantFields.map(({ name, label }) => (

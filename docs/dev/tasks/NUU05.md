@@ -9,3 +9,6 @@ Experience revision extends recording SHA dd158e3 with homepage search, pending 
 # NU content restoration, 2026-12-06
 
 Base: ac3df759308d1a69d452a0174869f9fc040e3e01. Owner requested old activity photos and descriptions, removal of practice-site wording, and deployment. Restore original public image URLs used by 62dc6a3, retain unchanged event fixture copy and all business/data state, update EN/MS presentation and image attribution, retain fictional medical-service and local-message disclosures. No full local regression run requested; normal hosted CI/release rules remain.
+
+### 2026-12-06: Product copy and progressive disclosure
+Based on dev_demo 39b89a237747b7caf2fc3c48f40789a4092957e1. Sol Medium API review applied to English, Malay and WhatsApp UI copy; reduced duplicated catalogue text and collapsed review summaries by default. Booking, permissions, transaction safety, event images and data unchanged. Local frontend run: 671/673 passed before correcting two outdated copy assertions; final affected two suites passed 41/41. Production build passed. CI and deployment tracked separately.

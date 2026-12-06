@@ -135,6 +135,6 @@ it("does not send an update request if a correlated reply channel is unavailable
   fireEvent.click(screen.getByRole("button", {name: "Apply update"}));
   expect(worker.postMessage).not.toHaveBeenCalled();
   expect(reloadShell).not.toHaveBeenCalled();
-  expect(screen.getByText("The update request could not be sent. Save your work and reload this tab when you are ready.")).toBeVisible();
+  expect(screen.getByText("Couldn’t send the update request. Save your work, then reload this tab when ready.")).toBeVisible();
   expect(screen.getByRole("button", {name: "Apply update"})).toBeEnabled();
 });
