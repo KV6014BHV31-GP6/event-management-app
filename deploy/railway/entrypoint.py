@@ -136,12 +136,13 @@ def main():
     os.environ.update(env)
     sys.path.insert(0, str(ROOT / "backend"))
     # Explicit, one-time staging-only Schema migration; never run it by default.
-    from registration_groups_staging import apply_registration_groups
+    from registration_groups_staging import apply_registration_groups, apply_self_reported_income_bands
     result = asyncio.run(apply_registration_groups(env))
     print('NU registration group staging: ' + result['status'], flush=True)
     from offline_documents_staging import apply_offline_documents
     print('NU offline documents staging: ' + asyncio.run(apply_offline_documents(env)), flush=True)
     asyncio.run(verify_or_initialize_fresh_db())
+    print('NU self-reported income staging: ' + asyncio.run(apply_self_reported_income_bands(env)), flush=True)
     # This explicit release operation is idempotent and keeps its immutable DB receipt.
     # The default remains no seed. Credentials never enter Node or request handlers.
     operation = env.get('NU_STAGING_CONTENT_OPERATION')

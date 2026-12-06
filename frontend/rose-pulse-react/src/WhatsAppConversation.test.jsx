@@ -31,7 +31,7 @@ it('keeps cancelled reminders distinct and does not pretend they were delivered'
   vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[{...offer,id:'r',kind:'scheduled_reminder',delivery_status:'cancelled',message:'Reminder payload',cta:null,scheduled_at:'2030-01-01T00:00:00Z'}]}));
   show();
   expect(await screen.findByText('Cancelled reminder')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button',{name:/WhatsApp.*Preview/}));
+  fireEvent.click(screen.getByRole('button',{name:/WhatsApp.*In app/}));
   expect(screen.getByText(/does not send messages to your phone/)).toBeVisible();
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
 });

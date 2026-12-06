@@ -49,7 +49,7 @@ describe("three-file gallery and authenticated supporting documents", () => {
       new File(["abc"], "synthetic-replacement.png", { type: "image/png" }),
     );
     await user.click(
-      screen.getByRole("checkbox", { name: /fictional information only/ }),
+      screen.getByRole("checkbox", { name: /sample files only/ }),
     );
     await user.click(
       screen.getByRole("button", { name: "Upload selected files" }),
@@ -81,7 +81,7 @@ describe("three-file gallery and authenticated supporting documents", () => {
       new File(["abc"], "synthetic.pdf", { type: "application/pdf" }),
     );
     await user.click(
-      screen.getByRole("checkbox", { name: /fictional information only/ }),
+      screen.getByRole("checkbox", { name: /sample files only/ }),
     );
     await user.click(
       screen.getByRole("button", { name: "Upload selected files" }),
@@ -149,7 +149,7 @@ it("previews chosen documents and replaces a rejected file while retaining succe
   expect(screen.getByRole("link", {name: "Download to view PDF"})).toHaveAttribute("download", "reject.pdf");
   expect(screen.getByText(/application\/pdf · 3/)).toBeVisible();
   expect(onBlocked.mock.lastCall[0]).toBe(true);
-  await user.click(screen.getByRole("checkbox", {name: /fictional information only/}));
+  await user.click(screen.getByRole("checkbox", {name: /sample files only/}));
   await user.click(screen.getByRole("button", {name: "Upload selected files"}));
   expect(await screen.findByText("Upload failed")).toBeVisible();
   expect(onChange.mock.lastCall[0].map((file) => file.name)).toEqual(["good.png"]);
@@ -201,7 +201,7 @@ it("recovers the same original upload after reload while retaining the existing 
   const first = render(picker("application:receipt"));
   await user.upload(screen.getByLabelText(/Supporting documents/),
     new File(["abc"], "proof.pdf", { type: "application/pdf" }));
-  await user.click(screen.getByRole("checkbox", { name: /fictional information only/ }));
+  await user.click(screen.getByRole("checkbox", { name: /sample files only/ }));
   await user.click(screen.getByRole("button", { name: "Upload selected files" }));
   await screen.findByText(/upload result is unknown/i);
   const { operationId } = uploadFile.mock.calls[0][3];
@@ -239,7 +239,7 @@ it("keeps valid files in a mixed selection and allows a known rate-limit reply t
   ]);
   expect(screen.getByRole("alert")).toHaveTextContent("notes.txt");
   expect(screen.getByText("proof.pdf")).toBeVisible();
-  await user.click(screen.getByRole("checkbox", { name: /fictional information only/ }));
+  await user.click(screen.getByRole("checkbox", { name: /sample files only/ }));
   const upload = screen.getByRole("button", { name: "Upload selected files" });
   await user.click(upload);
   expect(await screen.findByText(/limiting uploads/)).toHaveTextContent("proof.pdf");
@@ -267,7 +267,7 @@ it("reports the current file and confirmed count while awaiting each upload", as
     new File(["abc"], "proof-of-address.pdf", { type: "application/pdf" }),
     new File(["def"], "proof-of-income.pdf", { type: "application/pdf" }),
   ]);
-  await user.click(screen.getByRole("checkbox", { name: /fictional information only/ }));
+  await user.click(screen.getByRole("checkbox", { name: /sample files only/ }));
   await user.click(screen.getByRole("button", { name: "Upload selected files" }));
   expect(await screen.findByText("Uploading file 1 of 2. 0 completed.")).toBeVisible();
   expect(onChange.mock.lastCall[0]).toEqual([]);
@@ -300,7 +300,7 @@ const originalRecoveryFile = () => new File(["abc"], "proof.pdf", { type: "appli
 const recoveredFile = { ...fileReference(2, "supporting_document"), name: "proof.pdf", mime_type: "application/pdf" };
 async function loseOriginalUpload(user) {
   await user.upload(screen.getByLabelText(/Supporting documents/), originalRecoveryFile());
-  await user.click(screen.getByRole("checkbox", { name: /fictional information only/ }));
+  await user.click(screen.getByRole("checkbox", { name: /sample files only/ }));
   await user.click(screen.getByRole("button", { name: "Upload selected files" }));
   await screen.findByText(/upload result is unknown/i);
 }

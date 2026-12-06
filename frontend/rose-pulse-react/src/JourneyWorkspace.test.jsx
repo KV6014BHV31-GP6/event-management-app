@@ -375,7 +375,7 @@ it.each([0,2])('leader attribution: shows only the current Leader self row with 
   expect(region).not.toHaveTextContent('synthetic-leader-b');
   expect(region).not.toHaveTextContent(unavailable);
   expect(within(region).queryByText('No applications are attributed to you in this summary.')!==null).toBe(count===0);
-  expect(screen.queryByRole('button',{name:'Read closeout preview',hidden:true})).not.toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:'Check before closing',hidden:true})).not.toBeInTheDocument();
   expect(screen.queryByRole('form',{name:'Finalize completed event',hidden:true})).not.toBeInTheDocument();
   expect(fetch.mock.calls.every(([,options])=>options.method==='GET')).toBe(true);
 });
@@ -505,7 +505,7 @@ it.each(['preview','finalized','legacy'])('leader attribution: renders Owner %s 
   const user=userEvent.setup();await user.click(screen.getByRole('button',{name:'Open event'}));
   await screen.findByRole('heading',{name:'Synthetic attribution event'});
   await user.click(screen.getByText('Attendance and closeout'));
-  await user.click(screen.getByRole('button',{name:'Read closeout preview'}));
+  await user.click(screen.getByRole('button',{name:'Check before closing'}));
   const region=await screen.findByRole('region',{name:'Recorded Leader attribution'});
   if(state==='legacy'){
     expect(within(region).getByText(unavailable)).toBeInTheDocument();
@@ -1062,7 +1062,7 @@ it('R09 finalizing refreshes the event header and disables terminal actions', as
   await user.click(screen.getByRole('button',{name:'Open event'}));
   await screen.findByText('Event status: Published');
   await user.click(screen.getByText('Attendance and closeout'));
-  await user.click(screen.getByRole('button',{name:'Read closeout preview'}));
+  await user.click(screen.getByRole('button',{name:'Check before closing'}));
   const form=screen.getByRole('form',{name:'Finalize completed event'});
   await waitFor(()=>expect(within(form).getByRole('button',{name:'Finalize completed event'})).toBeEnabled());
   await user.selectOptions(within(form).getByLabelText('Local attendance reconciliation'),'all local actions reconciled');

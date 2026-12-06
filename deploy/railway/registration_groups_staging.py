@@ -24,6 +24,7 @@ TARGET = {
 from sqlalchemy import text
 
 OPERATION = "nu-staging-registration-groups-20261117-v1"
+INCOME_SELF_REPORT_OPERATION = "nu-staging-income-self-report-20261206-v1"
 BACKUP_PATH = Path("/data/release-backups/registration-groups-20261117-before.json")
 AGES = (
     ("0_17", "Demo only: under 18", 0, 17),
@@ -37,12 +38,22 @@ INCOMES = (
     ("demo_income_b", "Demo income category B (illustrative)", 2),
     ("demo_income_c", "Demo income category C (illustrative)", 3),
 )
+SELF_REPORTED_INCOMES = (
+    ("B40", "B40", 4),
+    ("M40", "M40", 5),
+    ("T20", "T20", 6),
+)
 
 
 def require_staging_env(env):
     """Refuse all production, wrong staging or implicit activation environments."""
     if env.get("NU_STAGING_GROUPS_OPERATION") != OPERATION:
         return False
+    require_staging_target(env)
+    return True
+
+
+def require_staging_target(env):
     if (env.get("NU_DEMO_PROFILE") != "synthetic"
         or env.get("RAILWAY_ENVIRONMENT_NAME") != "staging"
         or env.get("RAILWAY_SERVICE_NAME") != "rose-pulse-web"
@@ -59,7 +70,6 @@ def require_staging_env(env):
         or parsed.port not in {None, 5432}
         or parsed.path != "/nu_staging" or parsed.query or parsed.fragment):
         raise ValueError("REFUSE_WRONG_DATABASE_ENDPOINT")
-    return True
 
 
 def save_scoped_backup(registrations, participants):
@@ -221,6 +231,65 @@ async def apply_registration_groups(env):
             ), {"k": OPERATION, "digest": backup_hash})
         return {"status": "APPLIED", "operation": OPERATION,
                 "backup_sha256": backup_hash, "ages": len(AGES), "income_bands": len(INCOMES)}
+    finally:
+        await async_engine.dispose()
+
+
+async def apply_self_reported_income_bands(env):
+    operation = env.get("NU_STAGING_INCOME_OPERATION")
+    if not operation:
+        return "SKIPPED_NO_EXPLICIT_OPERATION"
+    if operation != INCOME_SELF_REPORT_OPERATION:
+        raise ValueError("UNKNOWN_STAGING_INCOME_OPERATION")
+    require_staging_target(env)
+    from src.core.database import async_engine
+
+    try:
+        async with async_engine.begin() as conn:
+            await conn.execute(text("SET LOCAL lock_timeout = '5s'"))
+            await conn.execute(text("SET LOCAL statement_timeout = '90s'"))
+            db = await conn.scalar(text("SELECT current_database()"))
+            is_superuser = await conn.scalar(text(
+                "SELECT rolsuper FROM pg_roles WHERE rolname = current_user"
+            ))
+            if db != "nu_staging" or is_superuser is not False:
+                raise ValueError("REFUSE_WRONG_OR_PRIVILEGED_DATABASE")
+            await conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": OPERATION})
+            await conn.execute(text(
+                "LOCK TABLE public.age_groups, public.income_bands IN SHARE ROW EXCLUSIVE MODE"
+            ))
+            receipts = set((await conn.execute(text(
+                "SELECT migration_id FROM public.registration_group_schema_migrations "
+                "WHERE migration_id IN (:legacy, :income)"
+            ), {"legacy": OPERATION, "income": operation})).scalars())
+            if OPERATION not in receipts:
+                raise ValueError("REFUSE_MISSING_REGISTRATION_GROUPS_RECEIPT")
+            ages = set((await conn.execute(text(
+                "SELECT code,name,min_age,max_age FROM public.age_groups"
+            ))).tuples())
+            if ages != set(AGES):
+                raise ValueError("REFUSE_UNEXPECTED_STAGING_AGE_GROUPS")
+            read_bands = text("SELECT code,name,display_order,is_active FROM public.income_bands")
+            legacy_bands = {(*band, True) for band in INCOMES}
+            expected_bands = legacy_bands | {(*band, True) for band in SELF_REPORTED_INCOMES}
+            bands = set((await conn.execute(read_bands)).tuples())
+            if operation in receipts:
+                if bands != expected_bands:
+                    raise ValueError("SELF_REPORTED_INCOME_RECEIPT_MISMATCH")
+                return "ALREADY_APPLIED"
+            if bands != legacy_bands:
+                raise ValueError("REFUSE_UNEXPECTED_STAGING_INCOME_BANDS")
+            await conn.execute(text(
+                "INSERT INTO public.income_bands(code,name,display_order,is_active) "
+                "VALUES(:code,:name,:position,TRUE)"
+            ), [{"code": code, "name": name, "position": position}
+                for code, name, position in SELF_REPORTED_INCOMES])
+            if set((await conn.execute(read_bands)).tuples()) != expected_bands:
+                raise ValueError("SELF_REPORTED_INCOME_READBACK_MISMATCH")
+            await conn.execute(text(
+                "INSERT INTO public.registration_group_schema_migrations(migration_id) VALUES(:k)"
+            ), {"k": operation})
+        return "APPLIED"
     finally:
         await async_engine.dispose()
 

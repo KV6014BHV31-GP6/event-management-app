@@ -27,7 +27,7 @@ const labels = {
   changed:['Your decision was recorded. Refresh the booking to see its latest status.','Keputusan anda telah direkodkan. Muat semula tempahan untuk melihat status terkini.'],
   uncertain:['The result is unknown. Do not send it again. Continue your saved application to check its receipt.','Keputusan tidak diketahui. Jangan hantar lagi. Teruskan permohonan yang disimpan untuk menyemak resitnya.'],
   failed:['The action could not be completed. Refresh to check the current status.','Tindakan tidak dapat diselesaikan. Muat semula untuk menyemak status terkini.'],
-  whatsapp:['Open WhatsApp preview','Buka pratonton WhatsApp'],
+  whatsapp:['Open booking chat','Buka perbualan tempahan'],
 };
 const text = key => labels[key][i18n.resolvedLanguage === 'ms' ? 1 : 0];
 

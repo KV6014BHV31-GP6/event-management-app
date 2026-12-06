@@ -118,7 +118,7 @@ it('preselects the bundled PDF from Demo tools without uploading or consenting',
   expect(screen.getByText('sample-supporting-document.pdf')).toBeVisible();
   expect(screen.getByText('Selected file — awaiting upload')).toBeVisible();
   expect(screen.getByRole('link', {name: 'Download to view PDF'})).toHaveAttribute('download', 'sample-supporting-document.pdf');
-  expect(screen.getByRole('checkbox', {name: /fictional information only/})).not.toBeChecked();
+  expect(screen.getByRole('checkbox', {name: /sample files only/})).not.toBeChecked();
   expect(screen.getByRole('button', {name: 'Upload selected files'})).toBeDisabled();
   expect(onChange.mock.lastCall[0]).toEqual([]);
   expect(uploadFile).not.toHaveBeenCalled();

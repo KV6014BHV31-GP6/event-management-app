@@ -31,7 +31,7 @@ describe("user-triggered public sharing", () => {
   it("builds a canonical URL and includes actual event time and location", () => {
     const share = publicShare(event, origin);
     expect(share.url).toBe(url);
-    expect(share.text).toContain("Fictional educational activity. No medical appointment is booked.");
+    expect(share.text).toContain("Practice event. No medical appointment is booked.");
     expect(share.text).toContain(event.title);
     expect(share.text).toContain("09:00");
     expect(share.text).toContain("10:00");
@@ -59,15 +59,15 @@ describe("user-triggered public sharing", () => {
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
     render(<EventShare event={event} />);
     const local = "http://127.0.0.1:5291/?view=event&event=" + event.public_id;
-    expect(screen.getByLabelText("Local demo link")).toHaveValue(local);
+    expect(screen.getByLabelText("Local link")).toHaveValue(local);
     expect(screen.getByText(/Another phone cannot open it/)).toBeVisible();
-    expect(screen.getByRole("button", { name: "WhatsApp demo" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "WhatsApp draft" })).toBeEnabled();
     expect(screen.queryByRole("link", { name: "Share on WhatsApp" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Share via device" })).not.toBeInTheDocument();
     expect(write).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Copy demo link" }));
+    await user.click(screen.getByRole("button", { name: "Copy local link" }));
     expect(write).toHaveBeenCalledExactlyOnceWith(local);
-    expect(screen.getByRole("status")).toHaveTextContent("Local demo link copied.");
+    expect(screen.getByRole("status")).toHaveTextContent("Local link copied.");
   });
 
   it("keeps the local link selectable when copying fails", async () => {
@@ -75,9 +75,9 @@ describe("user-triggered public sharing", () => {
     const user = userEvent.setup();
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
     render(<EventShare event={event} />);
-    await user.click(screen.getByRole("button", { name: "Copy demo link" }));
-    expect(screen.getByRole("status")).toHaveTextContent(/Select the local demo link and copy it manually/);
-    expect(screen.getByLabelText("Local demo link")).toHaveAttribute("readonly");
+    await user.click(screen.getByRole("button", { name: "Copy local link" }));
+    expect(screen.getByRole("status")).toHaveTextContent(/Select the local link and copy it manually/);
+    expect(screen.getByLabelText("Local link")).toHaveAttribute("readonly");
   });
 
   it("opens a local WhatsApp simulation, copies only on demand and restores focus on Escape", async () => {
@@ -86,15 +86,15 @@ describe("user-triggered public sharing", () => {
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
     const fetch = vi.spyOn(globalThis, "fetch");
     render(<EventShare event={event} />);
-    const trigger = screen.getByRole("button", { name: "WhatsApp demo" });
+    const trigger = screen.getByRole("button", { name: "WhatsApp draft" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await user.click(trigger);
-    const dialog = screen.getByRole("dialog", { name: "WhatsApp demo" });
+    const dialog = screen.getByRole("dialog", { name: "WhatsApp draft" });
     const close = within(dialog).getByRole("button", { name: "Close" });
     expect(close).toHaveFocus();
     expect(dialog).toHaveAccessibleDescription(/No message was sent/);
     const local = "http://127.0.0.1:5291/?view=event&event=" + event.public_id;
-    const preview = within(dialog).getByLabelText("WhatsApp demo message");
+    const preview = within(dialog).getByLabelText("Message to copy");
     expect(preview.value).toBe(publicShare(event).text + "\n" + local);
     expect(preview.value).not.toContain("must-not-share");
     expect(within(dialog).getByRole("link", { name: "Open event" })).toHaveAttribute("href", local);
@@ -113,12 +113,12 @@ describe("user-triggered public sharing", () => {
     const user = userEvent.setup();
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
     render(<EventShare event={event} />);
-    const trigger = screen.getByRole("button", { name: "WhatsApp demo" });
+    const trigger = screen.getByRole("button", { name: "WhatsApp draft" });
     await user.click(trigger);
-    const dialog = screen.getByRole("dialog", { name: "WhatsApp demo" });
+    const dialog = screen.getByRole("dialog", { name: "WhatsApp draft" });
     await user.click(within(dialog).getByRole("button", { name: "Copy message" }));
     expect(within(dialog).getByRole("status")).toHaveTextContent(/Select and copy the message below/);
-    expect(within(dialog).getByLabelText("WhatsApp demo message")).toHaveAttribute("readonly");
+    expect(within(dialog).getByLabelText("Message to copy")).toHaveAttribute("readonly");
     await user.click(within(dialog).getByRole("button", { name: "Close" }));
     expect(trigger).toHaveFocus();
   });

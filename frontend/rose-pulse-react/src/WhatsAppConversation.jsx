@@ -285,7 +285,7 @@ export default function WhatsAppConversation({runtime, auth, navigate, registrat
       <button className="nu-wa-back" onClick={() => navigate('registrations')} aria-label={t.back}>‹</button>
       <span className="nu-wa-avatar" aria-hidden="true"><img src="/images/r4/rose-mark.svg" alt="" width="32" height="32"/></span>
       <div className="nu-wa-identity"><h1>{t.title}</h1><button className="nu-wa-channel" aria-expanded={about} aria-controls="nu-wa-about" onClick={() => setAbout(!about)}>
-        WhatsApp · {pick('Preview','Pratonton')} ⓘ
+        WhatsApp · <span style={{whiteSpace:'nowrap'}}>{pick('In app','Di sini')} ⓘ</span>
       </button></div>
       <button className="nu-wa-refresh" onClick={() => session.current?.read('manual')} disabled={loading || !!action}>{t.refresh}</button>
       <label className="nu-wa-language"><span className="nu-wa-sr">{t.language}</span><select value={lang} onChange={e => runtime.chooseAccountLanguage ? runtime.chooseAccountLanguage(e.target.value) : i18n.changeLanguage(e.target.value)}><option value="en">EN</option><option value="ms">BM</option></select></label>
@@ -293,8 +293,8 @@ export default function WhatsAppConversation({runtime, auth, navigate, registrat
     <div id="nu-wa-about" hidden={!about}>
       <div className="nu-wa-notice">
         {messages.some(m => m.delivery_status === 'delivered' && m.external_delivery) ? t.mixedNotice
-          : pick('Replies here update your booking. This preview does not send messages to your phone.',
-            'Balasan di sini mengemas kini tempahan anda. Pratonton ini tidak menghantar mesej ke telefon anda.')}
+          : pick('Replies here update your booking. This chat does not send messages to your phone.',
+            'Balasan di sini mengemas kini tempahan anda. Perbualan ini tidak menghantar mesej ke telefon anda.')}
       </div>
     </div>
     {!registrationId && (groups.length > 1 || (selected && !groups.some(m => m.registration_id === selected))) && <div className="nu-wa-filter"><label htmlFor="nu-wa-booking">{t.choose}</label><select id="nu-wa-booking" value={selected} onChange={e => setSelected(e.target.value)}><option value="">{t.all}</option>{selected && !groups.some(m => m.registration_id === selected) && <option value={selected}>{t.selectedMissing}</option>}{groups.map(m => <option key={m.registration_id} value={m.registration_id}>{m.event_title}{m.event_start_at ? ` · ${format(m.event_start_at, m.event_timezone, lang)}` : ''}{messages.some(n => n.registration_id === m.registration_id && fresh && !blockedOffers.has(n.cta?.offer_id) && offerIsActive(n) && !!bookingParams(n)) ? ` · ${t.urgent}` : ''}</option>)}</select>{selected && <p className="nu-wa-filter-selected"><span>{t.selectedLabel}: </span>{groups.find(m => m.registration_id === selected)?.event_title || t.selectedMissing}</p>}</div>}

@@ -14,6 +14,10 @@ const stagingLabels = {
   demo_income_b: ['Demo income category B (illustrative)', 'Illustrative income group B'],
   demo_income_c: ['Demo income category C (illustrative)', 'Illustrative income group C'],
 };
+const previousIncome = row =>
+  (/^demo_income_[abc]$/.test(row.code) && stagingLabels[row.code][0] === row.name)
+  || (row.name === 'Synthetic income fixture' && ['Band A','SYNTHETIC','SYNTH_TEST_ONLY'].includes(row.code));
+
 const optionLabel = row => {
   if (row.code === '18_29' && row.name === 'Synthetic 18–29') return tr('18–29 years');
   if (row.name === 'Synthetic income fixture') {
@@ -83,12 +87,12 @@ export function RegistrationGroups({ options: downloaded, defaultValues = {} } =
         <span>{tr(label)} {required && <small>{tr('Required')}</small>}</span>
         <select name={name} required={required} defaultValue={defaultValues[name] ?? ""} aria-label={tr(label)} aria-describedby={prefix + name + '-status'}>
           <option value="">{tr(required ? 'Choose an option' : 'Not provided')}</option>
-          {(options?.[key] || []).map(row => <option value={row.code} key={row.code}>{optionLabel(row)}</option>)}
+          {(options?.[key] || []).filter(row => required || !previousIncome(row) || defaultValues[name] === row.code).map(row => <option value={row.code} key={row.code}>{optionLabel(row)}</option>)}
         </select>
         <small id={prefix + name + '-status'}>{tr(downloaded === null ? 'Reconnect and download this event again to save its options.' :
           failed && !options ? 'Options could not be loaded.' :
           !options ? 'Loading options…' : !options[key].length ? 'Options have not been configured.' :
-          required ? 'Select your age group.' : 'You may leave this blank.')}</small>
+          required ? 'Select your age group.' : options[key].some(row => row.code === 'B40' && row.name === 'B40') ? 'Income guidance' : 'You may leave this blank.')}</small>
       </label>)}
     {downloaded === undefined && failed && <button type="button" className="text-button" onClick={() => setAttempt(value => value + 1)}>{tr('Retry options')}</button>}
   </>;

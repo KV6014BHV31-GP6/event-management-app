@@ -296,7 +296,7 @@ it("uses downloaded options after offline restart and edits only the original un
       ["National ID", "SYNTHETIC-EXAMPLE"], ["Gender", "female"], ["Age group", "18_29"],
     ]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
     await userEvent.selectOptions(screen.getByLabelText(/^Keep draft for/), "1");
-    const consent = () => screen.getByRole("checkbox", { name: /confirm .*synthetic|confirm .*fictional/i });
+    const consent = () => screen.getByRole("checkbox", { name: /I used sample details only/i });
     await userEvent.click(consent());
     await userEvent.click(screen.getByRole("button", { name: "Save draft on this device" }));
     const edit = await screen.findByRole("button", { name: "Edit local draft" });
