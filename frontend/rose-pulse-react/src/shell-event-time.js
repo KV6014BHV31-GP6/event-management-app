@@ -8,12 +8,17 @@ export function formatEventTime(event, timestamp = event.start_time, { includeZo
   if (!timestamp) return tr("Unavailable");
   const timeZone = eventTimeZone(event);
   try {
+    const instant = new Date(timestamp);
     const date = new Intl.DateTimeFormat(locale(), {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone,
-    }).format(new Date(timestamp));
-    return includeZone ? `${date} (${timeZone})` : date;
+      day: "numeric", month: "short", year: "numeric", timeZone,
+    }).format(instant);
+    const time = new Intl.DateTimeFormat(locale(), {
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone,
+    }).format(instant);
+    const zoneLabel = timeZone === "Asia/Kuala_Lumpur" ? "MYT" :
+      new Intl.DateTimeFormat(locale(), {timeZone, timeZoneName: "short"}).formatToParts(instant)
+        .find(part => part.type === "timeZoneName")?.value || timeZone;
+    return date + ", " + time + (includeZone ? " · " + zoneLabel : "");
   } catch {
     return tr("Unavailable");
   }

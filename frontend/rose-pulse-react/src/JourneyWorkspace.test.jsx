@@ -957,6 +957,7 @@ it('warns before guest form loss and carries the referral to login', async () =>
   expect(screen.getByText('Fictional event. Sample details only.', {selector:'p.small.muted'})).toBeInTheDocument();
   expect(screen.queryByText('Educational project. Fictional events; sample details only. No medical appointments.')).not.toBeInTheDocument();
   expect(screen.queryByText('Awaiting review. No place is reserved.')).not.toBeInTheDocument();
+  expect(screen.getByText('Already have an account?')).toBeInTheDocument();
   const button = screen.getByRole('button',{name:'Login',exact:true});
   await userEvent.click(button);
   expect(navigate).not.toHaveBeenCalled();

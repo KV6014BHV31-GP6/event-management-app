@@ -1057,7 +1057,7 @@
   "Illustrative income group A": "Previous category A",
   "Illustrative income group B": "Previous category B",
   "Illustrative income group C": "Previous category C",
-  "Add to calendar": "Add to calendar",
+  "Add to calendar": "Add to Calendar",
   "Community event flyer": "Community event flyer",
   "Check in": "Check in",
   "Review event applications": "Review event applications",
@@ -1404,5 +1404,7 @@
   "Topic, venue": "Topic, venue",
   "Open pending application": "Open pending application",
   "Income guidance": "Choose your household group if known.",
-  "Fictional event. Sample details only.": "Fictional event. Sample details only."
+  "Fictional event. Sample details only.": "Fictional event. Sample details only.",
+  "Already have an account?": "Already have an account?",
+  "Share": "Share"
 }

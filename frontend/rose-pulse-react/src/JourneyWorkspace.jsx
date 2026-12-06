@@ -1024,8 +1024,8 @@ function JourneySession({
    <p className="small muted">{tr('Fictional event. Sample details only.')}</p>
    {!loaded.applicationReceipt && auth.user?.role === 'user' && <p className="notice">{tr('Applying with your verified participant account: {{username}}', {username: auth.user.username})}</p>}
    {!loaded.applicationReceipt && guestAllowed && <p className="notice">
-     <span>{tr('Guest application — no account will be created.')}</span> {tr('Guest form details, including sensitive information, are discarded when you leave this page.')}{' '}
-     <button className="button button-quiet" onClick={() => { if (window.confirm(tr('Going to login will discard the details entered in this guest form, including sensitive information. Continue?'))) navigate('login', {event: eventId, ref: initialRef}); }}>{tr('Login')}</button>
+      {tr('Already have an account?')}{' '}
+      <button type="button" className="text-button" onClick={() => { if (window.confirm(tr('Going to login will discard the details entered in this guest form, including sensitive information. Continue?'))) navigate('login', {event: eventId, ref: initialRef}); }}>{tr('Login')}</button>
    </p>}
    {loaded.applicationReceipt ? (
      staff && <button type="button" className="button button-quiet" disabled={busy} onClick={() => {
@@ -1069,7 +1069,7 @@ function JourneySession({
           {auth.user && <FilePicker runtime={runtime} initialFiles={initialFiles} operationScope={'application:' + eventId} purpose="supporting_document" allowDemoSample ref={applicationPicker}
            onChange={applicationChanged} onBlocked={attachmentChanged} disabled={busy} />}
          </div>
-         <ApplicationSummary runtime={auth.user ? runtime : undefined} files={applicationFiles}
+         <ApplicationSummary requireComplete runtime={auth.user ? runtime : undefined} files={applicationFiles}
            source={referral?.leader_display_name} />
        </fieldset>
       </ActionForm>}</ApplicationDraftBoundary>

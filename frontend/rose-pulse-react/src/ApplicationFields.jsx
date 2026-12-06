@@ -5,6 +5,7 @@ import { PRESENTER_TOOLS } from "./demo-transport.js";
 import { PrivateDocuments } from "./PrivateDocuments.jsx";
 import { RegistrationGroups } from "./RegistrationGroups.jsx";
 import { tr } from "./i18n/index.js";
+import { incomplete } from "./ApplicationGuide.jsx";
 
 const participantFields = [
   { name: "first_name", label: "First name", maxLength: 20, autoComplete: "given-name" },
@@ -129,12 +130,18 @@ export function ParticipantFields({ preserveNationalId = false, account }) {
   );
 }
 
-export function ApplicationSummary({ files = [], runtime, source, defaultOpen = false }) {
+export function ApplicationSummary({ files = [], runtime, source, defaultOpen = false, requireComplete = false }) {
   const section = useRef(null);
   const [review, setReview] = useState(null);
+  const [ready, setReady] = useState(!requireComplete);
   const { i18n } = useTranslation();
   const update = () => {
     const form = section.current?.closest("form");
+    if (requireComplete) {
+      const complete = !!form && incomplete(form).length === 0;
+      setReady(complete);
+      if (!complete && section.current) section.current.open = false;
+    }
     if (!section.current?.open || !form) {
       setReview(null);
       return;
@@ -160,7 +167,7 @@ export function ApplicationSummary({ files = [], runtime, source, defaultOpen = 
       form.removeEventListener("input", update);
       form.removeEventListener("change", update);
     };
-  }, [i18n.resolvedLanguage]);
+  }, [i18n.resolvedLanguage, requireComplete]);
   const gender = genderChoices.find(([value]) => value === review?.gender);
   const attribution = applicationSources.find(([value]) => value === review?.source_kind);
   const edit = (name) => {
@@ -181,7 +188,7 @@ export function ApplicationSummary({ files = [], runtime, source, defaultOpen = 
     </button>
   );
   return (
-    <details ref={section} className="application-summary" open={defaultOpen || undefined} onToggle={update}>
+    <details ref={section} className="application-summary" hidden={requireComplete && !ready} open={defaultOpen || undefined} onToggle={update}>
       <summary><strong>{tr("Review your application")}</strong></summary>
       {review && (
         <dl className="receipt">

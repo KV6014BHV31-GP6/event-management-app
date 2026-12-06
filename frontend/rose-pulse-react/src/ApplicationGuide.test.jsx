@@ -19,6 +19,7 @@ it('reports progress and moves keyboard focus through incomplete details and rev
   </form>);
   const progress = screen.getByRole('progressbar', { name: 'Required' });
   expect(progress).toHaveAttribute('aria-valuenow', '0');
+  expect(screen.queryByRole('button', { name: /Check application/ })).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Next required field' }));
   expect(screen.getByRole('textbox', { name: 'First name' })).toHaveFocus();
   await user.type(screen.getByRole('textbox', { name: 'First name' }), 'Sample');

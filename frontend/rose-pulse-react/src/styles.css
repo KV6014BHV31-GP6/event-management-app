@@ -3234,3 +3234,12 @@ summary:focus-visible { outline: 3px solid #bd8d3c; outline-offset: 4px; }
   .registration-row .record-actions {justify-content:flex-start;}
   .registration-status-filter {flex:1 1 180px;}
 }
+
+/* Compact event share actions. */
+.event-share .share-primary {display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.event-share .share-primary .button {display:inline-flex;align-items:center;gap:7px;flex:0 1 auto;font-size:14px;min-height:44px}
+.event-share .share-preview-heading {display:flex;align-items:center;gap:9px;margin-top:12px}
+.event-share .share-preview-toggle {text-decoration:underline;min-height:36px;padding:3px 6px;font-size:13px}
+.event-share .share-fallback:not([hidden]) {margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:8px}
+.event-share .share-fallback .form-actions {flex-wrap:wrap}
+.event-share [hidden], .application-summary[hidden] {display:none!important}

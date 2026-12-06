@@ -58,6 +58,7 @@ describe("user-triggered public sharing", () => {
     const user = userEvent.setup();
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
     render(<EventShare event={event} />);
+    await user.click(screen.getByRole("button", { name: "Share", exact: true }));
     const local = "http://127.0.0.1:5291/?view=event&event=" + event.public_id;
     expect(screen.getByLabelText("Local link")).toHaveValue(local);
     expect(screen.getByText(/Another phone cannot open it/)).toBeVisible();
@@ -75,6 +76,7 @@ describe("user-triggered public sharing", () => {
     const user = userEvent.setup();
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
     render(<EventShare event={event} />);
+    await user.click(screen.getByRole("button", { name: "Share", exact: true }));
     await user.click(screen.getByRole("button", { name: "Copy local link" }));
     expect(screen.getByRole("status")).toHaveTextContent(/Select the local link and copy it manually/);
     expect(screen.getByLabelText("Local link")).toHaveAttribute("readonly");
@@ -86,6 +88,7 @@ describe("user-triggered public sharing", () => {
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
     const fetch = vi.spyOn(globalThis, "fetch");
     render(<EventShare event={event} />);
+    await user.click(screen.getByRole("button", { name: "Share", exact: true }));
     const trigger = screen.getByRole("button", { name: "WhatsApp draft" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await user.click(trigger);
@@ -113,6 +116,7 @@ describe("user-triggered public sharing", () => {
     const user = userEvent.setup();
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
     render(<EventShare event={event} />);
+    await user.click(screen.getByRole("button", { name: "Share", exact: true }));
     const trigger = screen.getByRole("button", { name: "WhatsApp draft" });
     await user.click(trigger);
     const dialog = screen.getByRole("dialog", { name: "WhatsApp draft" });
@@ -128,6 +132,10 @@ describe("user-triggered public sharing", () => {
     const user = userEvent.setup();
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
     render(<EventShare event={event} />);
+    expect(screen.queryByRole("link", { name: "Share on WhatsApp" })).toBeNull();
+    expect(screen.queryByLabelText("Event share message")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Show", exact: true }));
+    await user.click(screen.getByRole("button", { name: "Share", exact: true }));
     const link = screen.getByRole("link", { name: "Share on WhatsApp" });
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
     expect(new URL(link.href).searchParams.get("text")).toBe(screen.getByLabelText("Event share message").value);
@@ -144,7 +152,7 @@ describe("user-triggered public sharing", () => {
     const share = vi.fn().mockRejectedValue(new DOMException("cancel", "AbortError"));
     vi.stubGlobal("navigator", { share, canShare: () => true });
     render(<EventShare event={event} />);
-    const button = screen.getByRole("button", { name: "Share via device" });
+    const button = screen.getByRole("button", { name: "Share", exact: true });
     expect(share).not.toHaveBeenCalled();
     button.click();
     expect(share).toHaveBeenCalledExactlyOnceWith({
@@ -152,7 +160,9 @@ describe("user-triggered public sharing", () => {
       text: publicShare(event, origin).text,
       url,
     });
-    expect(await screen.findByRole("status")).toHaveTextContent("Sharing cancelled.");
+    await Promise.resolve();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Share on WhatsApp" })).toBeNull();
   });
 
   it("explains fallback when native sharing and Clipboard are unavailable", async () => {
@@ -162,6 +172,7 @@ describe("user-triggered public sharing", () => {
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
     render(<EventShare event={event} />);
     expect(screen.queryByRole("button", { name: "Share via device" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Share", exact: true }));
     await user.click(screen.getByRole("button", { name: "Copy share message" }));
     expect(screen.getByRole("status")).toHaveTextContent(/Copy is unavailable/);
     expect(screen.getByLabelText("Event share message").value).toContain(url);
@@ -173,8 +184,12 @@ describe("user-triggered public sharing", () => {
     const user = userEvent.setup();
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
     render(<EventShare event={event} />);
+    await user.click(screen.getByRole("button", { name: "Share", exact: true }));
     await user.click(screen.getByRole("button", { name: "Copy share message" }));
+    await user.click(screen.getByRole("button", { name: "Show", exact: true }));
     expect(write).toHaveBeenCalledExactlyOnceWith(screen.getByLabelText("Event share message").value);
+    await user.click(screen.getByRole("button", { name: "Hide", exact: true }));
+    expect(screen.queryByLabelText("Event share message")).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent("Event share message copied.");
   });
 });
