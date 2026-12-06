@@ -1,3 +1,5 @@
+import { selectBatchRows } from "./queue.js";
+
 /** Manual-only coordinator. Every send/reconcile starts with fresh server identity. */
 export function createManualSync({
   store,
@@ -30,10 +32,8 @@ export function createManualSync({
     );
     throw error;
   }
-  async function uploadDocuments(verified, eventId) {
+  async function uploadDocuments(verified, eventId, drafts) {
     const { actor, token } = verified;
-    const drafts = (await store.drafts(actor)).filter(row =>
-      row.event_public_id === eventId && row.state === "pending_sync" && !row.batch_id);
     let firstFailure;
     for (const draft of drafts) {
       for (const document of draft.documents ?? []) {
@@ -81,10 +81,15 @@ export function createManualSync({
     sync(actor, eventId) {
       return guarded(async () => {
         const verified = await verifyIdentity(actor);
-        const documentFailure = await uploadDocuments(verified, eventId);
+        const pending = (await store.drafts(verified.actor)).filter(row =>
+          row.event_public_id === eventId && row.state === "pending_sync" && !row.batch_id);
+        const eligible = pending.filter(row => !row.documents?.some(doc => doc.state === "rejected"));
+        const drafts = selectBatchRows(eligible, eventId);
+        const documentFailure = await uploadDocuments(verified, eventId, drafts) ??
+          (eligible.length < pending.length ? new Error("Replace refused files before syncing those drafts again.") : null);
         let batch;
         try {
-          batch = await store.prepareBatch(verified.actor, eventId);
+          batch = await store.prepareBatch(verified.actor, eventId, drafts.map(row => row.client_submission_id));
         } catch (error) {
           if (documentFailure && error.code === "offline_no_pending") throw documentFailure;
           throw error;

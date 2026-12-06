@@ -163,7 +163,8 @@ export function createJourneyClient({fetchImpl=demoTransport.fetch,storage=globa
      ...(expectedVersion !== undefined ? {expected_version: expectedVersion} : {}), data};
    const fingerprint = await payloadFingerprint(body);
    const current = records(actorId);
-   if (current.some(row => row.path === path))
+   if (current.some(row => row.path === path || (offerDecision(path) &&
+       offerDecision(row.path)?.[1] === offerDecision(path)[1])))
      throw new Error('This action has an unresolved reference. Reconcile it first.');
    const sensitive = path === '/accounts';
    const row = {path, body: sensitive ? {...body, data: {...data, password: undefined}} : body,

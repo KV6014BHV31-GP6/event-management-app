@@ -205,7 +205,7 @@ it('selects a named registration and gates review/correction to server allowed a
     name: 'Choose a registration'
   }));
   await waitFor(() => expect(screen.getByRole('option', {
-    name: /Siti Demo · pending ·\s*#reg$/
+    name: /Siti Demo · pending/
   })).toBeInTheDocument());
   await user.selectOptions(screen.getByLabelText('Participant'), 'reg');
   const form = await screen.findByRole('form', {
@@ -251,7 +251,7 @@ it('clears private registration content immediately on actor change and ignores 
     name: 'Choose a registration'
   }));
   await waitFor(() => expect(screen.getByRole('option', {
-    name: /Siti Demo · pending ·\s*#reg$/
+    name: /Siti Demo · pending/
   })).toBeInTheDocument());
   await user.selectOptions(screen.getByLabelText('Participant'), 'reg');
   view.rerender(<JourneyWorkspace runtime={runtime} auth={{
@@ -348,7 +348,7 @@ it('leader attribution: shows owner event rows',async()=>{
   expect(within(table).getByRole('columnheader',{name:'Leader'})).toBeInTheDocument();
   expect(within(table).getByRole('columnheader',{name:'Applications'})).toBeInTheDocument();
   expect(within(table).getByRole('row',{name:'Synthetic Leader A 3'})).toBeInTheDocument();
-  expect(within(table).getByRole('row',{name:'Leader name unavailable Recorded Leader reference: synthetic-leader-b 1'})).toBeInTheDocument();
+  expect(within(table).getByRole('row',{name:'Leader name unavailable 1'})).toBeInTheDocument();
   expect(within(table).getByRole('row',{name:'Unattributed applications 2'})).toBeInTheDocument();
   expect(within(table).getByRole('row',{name:'All event applications 6'})).toBeInTheDocument();
   expect(screen.getByText('Counts include applications in every status, not confirmed places or attendance.')).toBeInTheDocument();
@@ -375,7 +375,7 @@ it.each([0,2])('leader attribution: shows only the current Leader self row with 
   expect(region).not.toHaveTextContent('synthetic-leader-b');
   expect(region).not.toHaveTextContent(unavailable);
   expect(within(region).queryByText('No applications are attributed to you in this summary.')!==null).toBe(count===0);
-  expect(screen.queryByRole('button',{name:'Read closeout preview',hidden:true})).not.toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:'Check before closing',hidden:true})).not.toBeInTheDocument();
   expect(screen.queryByRole('form',{name:'Finalize completed event',hidden:true})).not.toBeInTheDocument();
   expect(fetch.mock.calls.every(([,options])=>options.method==='GET')).toBe(true);
 });
@@ -455,7 +455,7 @@ it('leader attribution: escapes supplied labels and keeps a long missing-name re
   await readAttribution(attributionStats(breakdown));
   const region=screen.getByRole('region',{name:'Recorded Leader attribution'});
   expect(within(region).getByText(markup)).toBeInTheDocument();
-  expect(within(region).getByText(`Recorded Leader reference: ${longId}`)).toBeInTheDocument();
+  expect(region).not.toHaveTextContent(longId);
   expect(region.querySelector('img,script')).toBeNull();
   expect(globalThis.attributionScriptRan).toBeUndefined();
   expect(region).toHaveClass('journey-facts');
@@ -479,10 +479,11 @@ it.each(['en', 'ms'])('outbox uses canonical delivery truth and only offers fail
   render(<JourneyWorkspace runtime={attributionRuntime()} auth={{user: attributionActor, revision: 1}}
     initialEvent={attributionEvent} navigate={() => {}} />);
   const user = userEvent.setup();
-  await user.click(screen.getByRole('button', {name: tr('Read current event')}));
+  await user.click(screen.getByRole('button', {name: tr('Open event')}));
   await screen.findByRole('heading', {name: 'Synthetic attribution event'});
-  await user.click(screen.getByText(tr('Offers, reminders and Demo outbox')));
-  await user.click(screen.getByRole('button', {name: tr('Read Demo outbox')}));
+  await user.click(screen.getByText(language === 'ms' ? 'Tawaran dan peringatan' : 'Offers and reminders'));
+  await user.click(screen.getByText(language === 'ms' ? 'Pengurusan penghantaran' : 'Delivery management'));
+  await user.click(screen.getByRole('button', {name: language === 'ms' ? 'Muatkan rekod penghantaran' : 'Load delivery records'}));
   await screen.findByText(/Legacy internal notification/);
   expect(screen.getAllByText(new RegExp(tr('Internal simulation — no external delivery')))).toHaveLength(2);
   expect(screen.getByRole('heading', {name: new RegExp(tr('Provider accepted — delivery not confirmed'))})).toBeInTheDocument();
@@ -501,10 +502,10 @@ it.each(['preview','finalized','legacy'])('leader attribution: renders Owner %s 
   const original=JSON.stringify(closeout);
   const fetch=vi.spyOn(globalThis,'fetch').mockImplementation(async path=>response(path.endsWith('/closeout')?closeout:attributionCurrentEvent()));
   render(<JourneyWorkspace runtime={attributionRuntime()} auth={{user:attributionActor,revision:1}} initialEvent={attributionEvent} navigate={()=>{}}/>);
-  const user=userEvent.setup();await user.click(screen.getByRole('button',{name:'Read current event'}));
+  const user=userEvent.setup();await user.click(screen.getByRole('button',{name:'Open event'}));
   await screen.findByRole('heading',{name:'Synthetic attribution event'});
   await user.click(screen.getByText('Attendance and closeout'));
-  await user.click(screen.getByRole('button',{name:'Read closeout preview'}));
+  await user.click(screen.getByRole('button',{name:'Check before closing'}));
   const region=await screen.findByRole('region',{name:'Recorded Leader attribution'});
   if(state==='legacy'){
     expect(within(region).getByText(unavailable)).toBeInTheDocument();
@@ -564,7 +565,7 @@ it.each([
 it('keeps the registration disclosure uniquely named and the quick action distinct', async () => {
   const actor = {id:'synthetic-label-owner',role:'organizer'};
   render(<JourneyWorkspace runtime={{withVerifiedAccount:fn=>fn('synthetic-token',actor)}} auth={{user:actor,revision:1}} navigate={()=>{}} />);
-  const summary = screen.getByText(tr('Registration review and booking'),{exact:true});
+  const summary = screen.getByText(tr('Booking details'),{exact:true});
   expect(summary.tagName).toBe('SUMMARY');
   const shortcut = screen.getByRole('button',{name:tr('Review applications')});
   await userEvent.setup().click(shortcut);
@@ -623,7 +624,7 @@ it.each(['success','failed verification','delayed previous read','mismatched rea
     await user.type(screen.getByLabelText('Verification code'),'123456');
     await user.click(screen.getByRole('button',{name:'Verify code'}));
   };
-  const read=()=>user.click(screen.getByRole('button',{name:'Read registration'}));
+  const read=()=>user.click(screen.getByRole('button',{name:'Refresh booking'}));
   await begin(a);
   await verify();
   await screen.findByText('First Guest');
@@ -639,7 +640,7 @@ it.each(['success','failed verification','delayed previous read','mismatched rea
     expect(screen.queryByRole('form',{name:'Cancel booking'})).not.toBeInTheDocument();
   if(scenario==='failed verification') {
     await screen.findByText('Verification refused');
-    expect(screen.queryByRole('button',{name:'Read registration'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:'Refresh booking'})).not.toBeInTheDocument();
   } else {
     if(scenario==='mismatched read') await screen.findByText('The registration details could not be verified.');
     else await screen.findByText('Second Guest');
@@ -656,6 +657,25 @@ it.each(['success','failed verification','delayed previous read','mismatched rea
 const outreachEventId='ABCDEFGHIJKLMNOPQRSTU';
 const secondOutreachEventId='BCDEFGHIJKLMNOPQRSTUV';
 const referralUrl='/?view=event&event='+outreachEventId+'&ref=approved-leader';
+it('leader selects only assigned events including rehearsal and can open offline drafts', async () => {
+  const actor={id:'leader-test',role:'leader'};
+  const rehearsal={public_id:'-AmZswKlKz_Z5Qrzir9US',title:'Rehearsal',workflow:{state:'published'},reserved_quota:2};
+  vi.spyOn(globalThis,'fetch').mockImplementation(async path => {
+    if (path === '/api/v2/me/leader-events') return response({events:[rehearsal]});
+    throw new Error('Unexpected request');
+  });
+  const navigate=vi.fn();
+  render(<JourneyWorkspace runtime={{withVerifiedAccount:fn=>fn('test-token',actor)}} auth={{user:actor,revision:1}} openEventWorkspace navigate={navigate}/>);
+  expect(await screen.findByRole('option',{name:'Rehearsal'})).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Offline drafts'}));
+  expect(navigate).toHaveBeenCalledWith('offline',{event:''});
+});
+it('leader sees an explicit empty assignment state', async () => {
+  const actor={id:'leader-test',role:'leader'};
+  vi.spyOn(globalThis,'fetch').mockResolvedValue(response({events:[]}));
+  render(<JourneyWorkspace runtime={{withVerifiedAccount:fn=>fn('test-token',actor)}} auth={{user:actor,revision:1}} openEventWorkspace navigate={()=>{}}/>);
+  expect(await screen.findByText('No events are currently assigned to you. Ask an Organizer about an assignment.')).toBeInTheDocument();
+});
 function outreachFixture(mode) {
   const actor={id:'outreach-leader',role:'leader'};
   const event=public_id=>({event:{...publicEvent,public_id,location:'Community hall'},workflow:{version:1,state:'published'}});
@@ -667,6 +687,7 @@ function outreachFixture(mode) {
     const [,id,suffix]=match;
     if(suffix==='') return response(event(id));
     if(suffix==='/leaders') return response({leaders:[{active:true,leader_id:actor.id,public_url:referralUrl}]});
+    if(suffix==='/stats') return response({...attributionStats(),quota:{...attributionStats().quota,offline:{...attributionStats().quota.offline,allocatable_for_viewer:2,reserved_remaining_by_leader:{[actor.id]:1}}}});
     if(suffix==='/promotion') return response({
       state:mode==='draft'?'draft':'approved',approved_text:'Meet at the hall.',paused:false,
       flyer_data:{title:'Community workshop',location:'Community hall',start_time:publicEvent.start_time,
@@ -715,15 +736,15 @@ it.each(['success','failure','late'])('R5 refreshes the scoped list after a conf
   const view=render(<JourneyWorkspace {...props}/>);
   await screen.findByText('No outreach reports yet.');
   const form=screen.getByRole('form',{name:'Report outreach'});
-  fireEvent.change(within(form).getByLabelText('Reported at'),{target:{value:'2026-11-18T01:00'}});
-  fireEvent.change(within(form).getByLabelText('Self-reported quantity'),{target:{value:'2'}});
+  fireEvent.change(within(form).getByLabelText('Date and time'),{target:{value:'2026-11-18T01:00'}});
+  fireEvent.change(within(form).getByLabelText('Quantity'),{target:{value:'2'}});
   fireEvent.change(within(form).getByLabelText('Notes'),{target:{value:'Saved outreach note'}});
   fireEvent.submit(form);
   await screen.findByText('Outreach report saved.');
   if(mode==='failure') {
-    await screen.findByText('The outreach list could not be refreshed. Use Read outreach reports to try again.');
+    await screen.findByText('Couldn’t load outreach reports. Select View outreach reports to try again.');
     expect(screen.getByText('Outreach report saved.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button',{name:'Read outreach reports'}));
+    await userEvent.click(screen.getByRole('button',{name:'View outreach reports'}));
   }
   if(mode==='late') {
     await waitFor(()=>expect(fetch.mock.calls.filter(([p,r])=>p.endsWith('/outreach') && r.method==='GET')).toHaveLength(2));
@@ -750,6 +771,50 @@ async function readGuest(user, ref, name) {
   await user.click(screen.getByRole('button',{name:'Verify code'}));
   await screen.findByText(name+' Guest');
 }
+
+it('allows a guest booking mutation after OTP request and verification succeed in the regular workspace', async () => {
+  await changeLanguage('en');
+  const ref = applicationReference;
+  let cancelled = false;
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (path, request) => {
+    if (path.endsWith('/guest-access/challenges'))
+      return response({challenge_id:'synthetic-challenge', demo_access_token:'synthetic-token'});
+    if (path.endsWith('/guest-access/challenges/synthetic-challenge/verify'))
+      return response({registration_id:ref, grant_token:'synthetic-grant'});
+    if (path.endsWith('/registrations/' + ref)) return response(cancelled
+      ? {...booking(ref, 'First'), booking_state:'cancelled', allowed_actions:[]}
+      : booking(ref, 'First'));
+    if (path.endsWith('/registrations/' + ref + '/cancel')) {
+      expect(request.headers['X-Guest-Grant']).toBe('synthetic-grant');
+      const body = JSON.parse(request.body);
+      expect(body.data.reason).toBe('Schedule changed');
+      cancelled = true;
+      return response({contract_version:body.contract_version, operation_id:body.operation_id,
+        outcome:'applied', kind:'booking_cancel', resource_id:ref, effects:{registration_id:ref, status:'cancelled'}});
+    }
+    throw new Error('Unexpected request: ' + path);
+  });
+  render(<JourneyWorkspace runtime={{}} auth={{user:null,revision:1}} initialEvent={publicEvent.public_id}
+    initialPublicEvent={publicEvent} navigate={vi.fn()} />);
+  const user = userEvent.setup();
+  await user.click(screen.getByText('Guest verification', {selector:'summary'}));
+  const requestForm = screen.getByRole('form', {name:'Request verification code'});
+  await user.type(within(requestForm).getByLabelText('Registration reference'), ref);
+  await user.type(within(requestForm).getByLabelText('Phone'), '0000000001');
+  await user.click(within(requestForm).getByRole('button', {name:'Request verification code'}));
+  const verifyForm = await screen.findByRole('form', {name:'Verify code'});
+  await user.type(within(verifyForm).getByLabelText('Verification code'), '123456');
+  await user.click(within(verifyForm).getByRole('button', {name:'Verify code'}));
+  await screen.findByText('First Guest');
+  const cancelForm = screen.getByRole('form', {name:'Cancel booking'});
+  await user.type(within(cancelForm).getByLabelText('Cancellation reason'), 'Schedule changed');
+  await user.click(within(cancelForm).getByRole('button', {name:'Cancel booking'}));
+  await waitFor(() => expect(fetch.mock.calls.some(([path, request]) =>
+    path.endsWith('/registrations/' + ref + '/cancel') && request.method === 'POST')).toBe(true));
+  expect(await screen.findByText(/Changes saved\./)).toBeInTheDocument();
+  expect(screen.getByText('cancelled', {exact:true})).toBeInTheDocument();
+  expect(screen.queryByText('Save or discard the unsaved form before another action.')).not.toBeInTheDocument();
+});
 
 it.each(['accept','decline'])('S1 recovers a consumed guest %s using the original operation receipt', async decision => {
   const a=applicationReference;
@@ -795,18 +860,18 @@ it.each(['accept','decline'])('S1 recovers a consumed guest %s using the origina
   await screen.findByRole('alert');
   const saved=journal()[0];
   expect(saved.body).toEqual(intent);
-  await user.click(screen.getByRole('button',{name:'Read registration'}));
+  await user.click(screen.getByRole('button',{name:'Refresh booking'}));
   await screen.findByText(decision==='accept'?'confirmed':'cancelled',{exact:true});
   expect(screen.queryByRole('button',{name:'Retry exact saved action'})).not.toBeInTheDocument();
-  expect(screen.getByRole('button',{name:'Reconcile'})).toBeVisible();
+  expect(screen.getByRole('button',{name:'Check result'})).toBeVisible();
   expect(saved.guest_registration_id).toBe(a);
   if(decision==='accept') {
     await readGuest(user, b,'Second');
     expect(view.container).not.toHaveTextContent(intent.operation_id);
-    expect(screen.queryByRole('button',{name:'Reconcile'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:'Check result'})).not.toBeInTheDocument();
     await readGuest(user, a,'First');
   }
-  await user.click(screen.getByRole('button',{name:'Reconcile'}));
+  await user.click(screen.getByRole('button',{name:'Check result'}));
   await screen.findByText('Original receipt recovered. Read the current resource.');
   expect(calls).toEqual([['POST',intent.operation_id],['GET',intent.operation_id]]);
   expect(journal()).toHaveLength(0);
@@ -862,4 +927,192 @@ it('S1 hides legacy offer identifiers and ignores a late receipt after a grant c
   expect(fetch.mock.calls.filter(([path]) => /\/(offers|receipts)\//.test(path))
     .map(([path, request]) => [path, request.method]))
     .toEqual([['/api/v2/operations/receipts/' + row.body.operation_id, 'GET']]);
+});
+
+it('lets the organizer reach an owned event beyond the first page', async () => {
+  const actor = {id:'synthetic-page-owner', role:'organizer'};
+  const getOrganizerEvents = vi.fn(async (_token, options) => ({
+    data: options.page === 1 ? Array.from({length:24}, (_,i)=>({public_id:`page-one-${i}`, title:`Event ${i+1}`, workflow:{state:'published'}})) :
+      [{public_id:'page-two-event', title:'Event 25', workflow:{state:'published'}}], total_pages:2,
+  }));
+  const runtime = {withVerifiedAccount: fn => fn('synthetic',actor), api:{getOrganizerEvents}};
+  const navigate = vi.fn();
+  render(<JourneyWorkspace runtime={runtime} auth={{user:actor,revision:1}} navigate={navigate} openEventWorkspace/>);
+  fireEvent.click(screen.getByRole('button',{name:'Choose an event'}));
+  await screen.findByRole('option',{name:'Event 24'});
+  fireEvent.click(screen.getByRole('button',{name:'Next page'}));
+  await screen.findByRole('option',{name:'Event 25'});
+  fireEvent.change(screen.getByLabelText('Event'),{target:{value:'page-two-event'}});
+  expect(navigate).toHaveBeenCalledWith('operations',{event:'page-two-event'});
+  expect(getOrganizerEvents).toHaveBeenLastCalledWith('synthetic',{page:2,pageSize:24},actor);
+});
+
+
+it('warns before guest form loss and carries the referral to login', async () => {
+  const navigate = vi.fn();
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => response({event_public_id:'123456789012345678901',active:true,attribution_kind:'leader_referral',leader_display_name:'Synthetic Leader'}));
+  render(<JourneyWorkspace runtime={{}} auth={{user:null,revision:1}} initialEvent="123456789012345678901" initialPublicEvent={publicEvent} initialRef="opaque-ref" navigate={navigate}/>);
+  await screen.findByText(/Referred by.*Synthetic Leader/);
+  const button = screen.getByRole('button',{name:'Log in as a participant'});
+  await userEvent.click(button);
+  expect(navigate).not.toHaveBeenCalled();
+  expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/discard.*sensitive/));
+  await userEvent.click(button);
+  expect(navigate).toHaveBeenCalledWith('login',{event:'123456789012345678901',ref:'opaque-ref'});
+});
+
+it('shows pending applications for this event and selects one for review', async () => {
+  const owner={id:'pending-review-owner',role:'organizer'};
+  const eventId=attributionEvent;
+  const runtime={withVerifiedAccount:fn=>fn('test-token',owner),api:{getOrganizerRegistrations:vi.fn().mockResolvedValue([
+    {id:applicationReference,event_public_id:eventId,first_name:'Synthetic',last_name:'Applicant',status:'pending'},
+    {id:'01K00000000000000000000002',event_public_id:'different-event',first_name:'Other',last_name:'Event',status:'pending'},
+  ])}};
+  vi.spyOn(globalThis,'fetch').mockImplementation(async path=>response(path.endsWith('/stats')?attributionStats():attributionCurrentEvent()));
+  render(<JourneyWorkspace runtime={runtime} auth={{user:owner,revision:1}} initialEvent={eventId} openEventWorkspace navigate={()=>{}}/>);
+  const queue=await screen.findByRole('region',{name:'Pending review'});
+  expect(within(queue).getByText('Synthetic Applicant')).toBeInTheDocument();
+  expect(within(queue).queryByText('Other Event')).not.toBeInTheDocument();
+  fireEvent.click(within(queue).getByRole('button',{name:'Select for review'}));
+  expect(screen.getByText('Booking details').closest('details')).toHaveAttribute('open');
+  expect(screen.getByLabelText('Participant')).toHaveValue(applicationReference);
+});
+
+
+it('R06 resolves assignment names before a targeted revoke and removes its referral link', async () => {
+  let active = true;
+  const leader = {id:'internal-leader-secret', username:'Amin Leader', role:'leader', enabled:true};
+  const fetch = vi.spyOn(globalThis,'fetch').mockImplementation(async (path, request) => {
+    if (path.includes('/accounts?')) return response({accounts:[leader]});
+    if (path.endsWith('/leaders/internal-leader-secret') && request.method === 'POST') {
+      const body=JSON.parse(request.body); active=false;
+      return response({...body,outcome:'applied',kind:'leader',resource_id:leader.id,effects:{active:false}});
+    }
+    if (path.endsWith('/leaders')) return response({leaders:[{leader_id:leader.id,active,reserved_quota:2,version:1,public_url:'?view=event&ref=synthetic'}]});
+    if (path.endsWith('/stats')) return response(attributionStats());
+    return response(attributionCurrentEvent());
+  });
+  const confirm=vi.spyOn(window,'confirm').mockReturnValue(true);
+  const view=render(<JourneyWorkspace runtime={attributionRuntime()} auth={{user:attributionActor,revision:1}} initialEvent={attributionEvent} navigate={()=>{}}/>);
+  const user=userEvent.setup();
+  await user.click(screen.getByRole('button',{name:'Open event'}));
+  await screen.findByRole('heading',{name:'Synthetic attribution event'});
+  await user.click(screen.getByText('Leader assignments and referral'));
+  await user.click(screen.getByRole('button',{name:'Read assignments'}));
+  await screen.findByRole('option',{name:'Amin Leader'});
+  expect(screen.getByRole('link',{name:'Public referral link'})).toBeVisible();
+  expect(view.container).not.toHaveTextContent(leader.id);
+  await user.click(screen.getByRole('button',{name:'Revoke assignment'}));
+  await waitFor(()=>expect(screen.queryByRole('link',{name:'Public referral link'})).toBeNull());
+  expect(confirm).toHaveBeenCalledWith('Revoke assignment for Amin Leader?');
+  expect(fetch.mock.calls.filter(([path,req])=>path.endsWith('/leaders/internal-leader-secret') && req.method==='POST')).toHaveLength(1);
+  expect(view.container).not.toHaveTextContent(leader.id);
+});
+
+it('R11 names the responsible leader in outreach after reading accounts', async () => {
+  const fetch=vi.spyOn(globalThis,'fetch').mockImplementation(async path => {
+    if(path.includes('/accounts?')) return response({accounts:[{id:'private-leader',username:'Nora Leader',role:'leader',enabled:true}]});
+    if(path.endsWith('/outreach')) return response({reports:[{id:'r1',leader_id:'private-leader',channel:'flyer',quantity:3,reported_at:'2026-11-18T01:00:00Z',notes:'Community visit'}]});
+    return response(attributionCurrentEvent());
+  });
+  const view=render(<JourneyWorkspace runtime={attributionRuntime()} auth={{user:attributionActor,revision:1}} initialEvent={attributionEvent} navigate={()=>{}}/>);
+  const user=userEvent.setup();
+  await user.click(screen.getByRole('button',{name:'Open event'}));
+  await screen.findByRole('heading',{name:'Synthetic attribution event'});
+  await user.click(screen.getByText('Promotion and outreach'));
+  await user.click(screen.getByRole('button',{name:'View outreach reports'}));
+  await screen.findByText('Leader: Nora Leader');
+  expect(view.container).not.toHaveTextContent('private-leader');
+  expect(fetch.mock.calls.some(([path])=>path.includes('/accounts?scope=assignable_leaders'))).toBe(true);
+});
+
+it('normalizes the initial event overview without hiding organizer-authored content', async () => {
+  const event={...publicEvent,overview:'Join the workshop. Fictional event. AI-generated images.'};
+  const view=render(<JourneyWorkspace runtime={{}} auth={{user:null,revision:1}} initialEvent={event.public_id} initialPublicEvent={event} navigate={()=>{}}/>);
+  await userEvent.click(screen.getByText('Registration details'));
+  expect(screen.getByText('Join the workshop.')).toBeVisible();
+  expect(view.container).not.toHaveTextContent('AI-generated images');
+});
+
+it('R09 completed events show the current state and disable invalid changes', async () => {
+  vi.spyOn(globalThis,'fetch').mockResolvedValue(response(attributionCurrentEvent()));
+  render(<JourneyWorkspace runtime={attributionRuntime()} auth={{user:attributionActor,revision:1}} initialEvent={attributionEvent} navigate={()=>{}}/>);
+  const user=userEvent.setup();
+  await user.click(screen.getByRole('button',{name:'Open event'}));
+  await screen.findByText('Event status: Completed');
+  await user.click(screen.getByText('Workflow and event changes'));
+  expect(within(screen.getByRole('form',{name:'Edit event'})).getByRole('button',{name:'Edit event'})).toBeDisabled();
+  expect(within(screen.getByRole('form',{name:'Postpone event'})).getByRole('button',{name:'Postpone event'})).toBeDisabled();
+  expect(within(screen.getByRole('form',{name:'Cancel event'})).getByRole('button',{name:'Cancel event'})).toBeDisabled();
+});
+
+
+it.each(['success','failure'])('R10 approval refreshes delivery records or clears stale records on %s', async outcome => {
+  let approved=false, outboxReads=0;
+  const reg={id:'registration-synthetic',event_public_id:attributionEvent,first_name:'Sara',last_name:'Example',status:'pending',supporting_documents:[]};
+  const runtime={...attributionRuntime(),api:{getOrganizerRegistrations:vi.fn(async()=>[reg])}};
+  const fetch=vi.spyOn(globalThis,'fetch').mockImplementation(async (path,request) => {
+    if(path.includes('/outbox?')) {
+      outboxReads++;
+      if(outboxReads>1 && outcome==='failure') return {ok:false,status:503,json:async()=>({})};
+      return response({messages:[{id:'m',kind:'reminder',delivery_status:'dry_run',message:approved?'Latest notice':'Old notice'}]});
+    }
+    if(path.endsWith('/review') && request.method==='POST') {
+      const body=JSON.parse(request.body);approved=true;
+      return response({...body,outcome:'applied',kind:'review',resource_id:reg.id,effects:{status:'approved'}});
+    }
+    if(path.endsWith('/registrations/'+reg.id)) return response({registration:{...reg,status:approved?'approved':'pending'},version:3,review:{state:approved?'approved':'awaiting_review',reason:''},booking_state:approved?'confirmed':'pending',allowed_actions:approved?[]:['approve']});
+    if(path.endsWith('/stats')) return response(attributionStats());
+    return response(attributionCurrentEvent());
+  });
+  render(<JourneyWorkspace runtime={runtime} auth={{user:attributionActor,revision:1}} initialEvent={attributionEvent} navigate={()=>{}}/>);
+  const user=userEvent.setup();
+  await user.click(screen.getByRole('button',{name:'Open event'}));
+  await screen.findByRole('heading',{name:'Synthetic attribution event'});
+  await user.click(screen.getByText('Offers and reminders'));
+  await user.click(screen.getByText('Delivery management'));
+  await user.click(screen.getByRole('button',{name:'Load delivery records'}));
+  await screen.findByText(/Old notice/);
+  await user.click(screen.getByText('Booking details'));
+  await user.click(screen.getByRole('button',{name:'Choose a registration'}));
+  await user.selectOptions(screen.getByLabelText('Participant'),reg.id);
+  const form=await screen.findByRole('form',{name:'Review application'});
+  await user.selectOptions(within(form).getByLabelText('Decision'),'approve');
+  await user.click(within(form).getByRole('button',{name:'Review application'}));
+  if(outcome==='success') await screen.findByText(/Latest notice/);
+  else await screen.findByText('Saved. The latest information could not be read. Refresh to check it.');
+  expect(screen.queryByText(/Old notice/)).toBeNull();
+  expect(outboxReads).toBe(2);
+  expect(fetch.mock.calls.filter(([path,req])=>path.endsWith('/review') && req.method==='POST')).toHaveLength(1);
+});
+
+
+it('R09 finalizing refreshes the event header and disables terminal actions', async () => {
+  let finalized=false;
+  const actor={id:'settlement-owner-synthetic',role:'organizer'};
+  const runtime={...attributionRuntime(actor),offline:{drafts:vi.fn(async()=>[])}};
+  const closeout=()=>({version:4,state:finalized?'finalized':'preview',as_of_utc:'2026-11-03T10:01:00Z',totals:{applications:0},attribution:{direct:0,leader_referral:0,unknown:0},pending_attendance_count:0,active_offer_count:0,blockers:[]});
+  vi.spyOn(globalThis,'fetch').mockImplementation(async (path,request)=>{
+    if(path.endsWith('/closeout') && request.method==='POST') {
+      const body=JSON.parse(request.body);finalized=true;
+      return response({...body,outcome:'applied',kind:'closeout',resource_id:attributionEvent,effects:{state:'completed'}});
+    }
+    if(path.endsWith('/closeout')) return response(closeout());
+    return response({...attributionCurrentEvent(),workflow:{...attributionCurrentEvent().workflow,state:finalized?'completed':'Published'}});
+  });
+  render(<JourneyWorkspace runtime={runtime} auth={{user:actor,revision:1}} initialEvent={attributionEvent} navigate={()=>{}}/>);
+  const user=userEvent.setup();
+  await user.click(screen.getByRole('button',{name:'Open event'}));
+  await screen.findByText('Event status: Published');
+  await user.click(screen.getByText('Attendance and closeout'));
+  await user.click(screen.getByRole('button',{name:'Check before closing'}));
+  const form=screen.getByRole('form',{name:'Finalize completed event'});
+  await waitFor(()=>expect(within(form).getByRole('button',{name:'Finalize completed event'})).toBeEnabled());
+  await user.selectOptions(within(form).getByLabelText('Local attendance reconciliation'),'all local actions reconciled');
+  await user.click(within(form).getByRole('button',{name:'Finalize completed event'}));
+  await screen.findByText('Event status: Completed');
+  expect(within(form).getByRole('button',{name:'Finalize completed event'})).toBeDisabled();
+  await user.click(screen.getByText('Workflow and event changes'));
+  expect(within(screen.getByRole('form',{name:'Edit event'})).getByRole('button',{name:'Edit event'})).toBeDisabled();
 });

@@ -27,6 +27,9 @@ async def seed_isolated_browser():
             if actual[0] != target.database or actual[1]:
                 raise ValueError('Exact non-superuser browser test identity required.')
             await seed_group_options(db)
+            for order, code in enumerate(('B40', 'M40', 'T20'), start=4):
+                if not await db.get(IncomeBandModel, code):
+                    db.add(IncomeBandModel(code=code, name=code, display_order=order, is_active=True))
             await db.commit()
     finally:
         await async_engine.dispose()

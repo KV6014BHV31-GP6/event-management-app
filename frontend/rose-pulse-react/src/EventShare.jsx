@@ -42,9 +42,9 @@ function localDemoLink(event, referralCode) {
 
 export function publicShare(event, origin = globalThis.location.origin, referralCode) {
   const title = event.title;
-  const formatted = event.start_time && event.end_time && formatEventSchedule(event);
+  const formatted = event.start_time && event.end_time && formatEventSchedule(event, { fullZone: true });
   const schedule = formatted && formatted !== tr("Unavailable") ? formatted : "";
-  const text = [title, schedule, event.location].filter(Boolean).join("\n");
+  const text = [tr("Fictional educational activity. No medical appointment is booked."), title, schedule, event.location].filter(Boolean).join("\n");
   const url = title?.trim() && schedule && event.location?.trim()
     ? eventLink(event.public_id, shareOrigin(origin), referralCode)
     : "";

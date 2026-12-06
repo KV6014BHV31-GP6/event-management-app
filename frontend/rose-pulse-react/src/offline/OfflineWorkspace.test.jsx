@@ -1,3 +1,4 @@
+import { locale } from "../i18n/index.js";
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -86,6 +87,55 @@ async function setup({ failReadback = false, managed = false, restored = false }
   );
   return { store, api, runtime, readDrafts, user: userEvent.setup(), verifyIdentity };
 }
+it("shows the next sync step for queued drafts without sending them", async () => {
+  const {store, api} = await setup();
+  const next = screen.getByRole("navigation", {name:"Next step"});
+  expect(within(next).getByText("Your queued drafts are ready for manual sync when connected.")).toBeVisible();
+  expect(within(next).getByRole("link", {name:"Go to sync"})).toHaveAttribute("href", "#offline-queue");
+  expect(api.submitOfflineBatch).not.toHaveBeenCalled();
+  await store.close();
+});
+it("reports zero received and specific next steps when the entire batch is refused", async () => {
+  const {store, api, user} = await setup();
+  api.submitOfflineBatch.mockImplementation(async (_,request) => ({
+    items:request.items.map(({client_submission_id},i)=>({
+      client_submission_id,outcome:"rejected",code:["EVENT_CLOSED","EVENT_FULL","INVALID_APPLICATION"][i],
+    })),
+  }));
+  await user.click(screen.getByRole("button",{name:"Manually sync selected event"}));
+  await screen.findByText("0 of 3 applications received.");
+  await screen.findByText(/^Registration has closed/);
+  expect(screen.getByText(/^This event is full/)).toBeVisible();
+  expect(screen.getByText(/^Check participant details/)).toBeVisible();
+  expect(screen.queryByText(/pending at submission/i)).toBeNull();
+  await store.close();
+});
+
+it("lets staff choose a public event beyond the first page", async () => {
+  const {store, api, user} = await setup();
+  const next = {...event, public_id:"ZYXWVUTSRQPONMLKJIHGF", id:25, title:"Event 25"};
+  const first = Array.from({length:24}, (_, i) => ({
+    ...event, id:i + 1, title:"Event " + (i + 1), public_id:"A".repeat(19) + String(i).padStart(2, "0"),
+  }));
+  api.getEvents = vi.fn(async ({page})=>({data:page===1?first:[next],total_pages:2}));
+  await user.click(screen.getByRole("button",{name:"Load available events"}));
+  const nextButton = await screen.findByRole("button",{name:"Next page"});
+  await waitFor(()=>expect(nextButton).toBeEnabled());
+  expect(screen.getByRole("option", {name:"Event 24"})).toBeInTheDocument();
+  await user.click(nextButton);
+  await screen.findByRole("option",{name:next.title});
+  await waitFor(()=>expect(screen.getByLabelText("Online event")).toBeEnabled());
+  await user.selectOptions(screen.getByLabelText("Online event"),next.public_id);
+  expect(api.getEvents).toHaveBeenLastCalledWith({page:2,pageSize:24});
+  expect(nextButton).toBeDisabled();
+  expect(api.getEvent).not.toHaveBeenCalled();
+  api.getEvent.mockResolvedValueOnce(next);
+  await user.click(screen.getByRole("button", {name:"Download selected event"}));
+  await waitFor(() => expect(screen.getByLabelText("Downloaded event")).toHaveValue(next.public_id));
+  expect(api.getEvent).toHaveBeenCalledWith(next.public_id);
+  await store.close();
+});
+
 describe("offline workspace after a durable unknown write", () => {
   it("rereads needs_review after the coordinator throws, exposes reconciliation and disables another sync", async () => {
     const { store, api, user, verifyIdentity } = await setup();
@@ -102,6 +152,7 @@ describe("offline workspace after a durable unknown write", () => {
       expect(
         await screen.findByRole("button", { name: "Reconcile saved batch" }),
       ).toBeEnabled();
+      expect(within(screen.getByRole("navigation", {name:"Next step"})).getByRole("link", {name:"Review recovery"})).toHaveAttribute("href", "#offline-queue");
       expect(
         screen.getByRole("button", { name: "Manually sync selected event" }),
       ).toBeDisabled();
@@ -239,29 +290,41 @@ it("uses downloaded options after offline restart and edits only the original un
   vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
   const view = page();
   try {
-    await screen.findByRole("option", { name: "Synthetic 18–29" });
+    await screen.findByRole("option", { name: "18–29 years" });
     for (const [label, value] of [
       ["First name", "Synthetic"], ["Last name", "Example"], ["Phone", "0000000000"],
       ["National ID", "SYNTHETIC-EXAMPLE"], ["Gender", "female"], ["Age group", "18_29"],
     ]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
-    const consent = () => screen.getByRole("checkbox", { name: /confirm .*synthetic|confirm .*fictional/i });
+    await userEvent.selectOptions(screen.getByLabelText(/^Keep draft for/), "1");
+    const consent = () => screen.getByRole("checkbox", { name: /I used sample details only/i });
     await userEvent.click(consent());
     await userEvent.click(screen.getByRole("button", { name: "Save draft on this device" }));
     const edit = await screen.findByRole("button", { name: "Edit local draft" });
     const [saved] = await store.drafts(actor);
     expect(saved.application.age_group_code).toBe("18_29");
     const card = within(edit.closest("article"));
-    expect(card.getByRole("heading")).toHaveTextContent(saved.client_submission_id.slice(-8));
+    expect(saved.expires_at - saved.created_at).toBe(86400000);
     expect(saved.synthetic_only).toBe(true);
     expect(card.getByText("Synthetic Example", { exact: true })).toBeVisible();
     const savedNotice = () => within(screen.getByRole("button", { name: "Add another draft" }).closest("[role=status]"));
     expect(savedNotice().getByText("Synthetic Example", { exact: true })).toBeVisible();
     expect(screen.getByRole("button", { name: "Add another draft" }).closest("[role=status]"))
-      .toHaveTextContent("Draft " + saved.client_submission_id.slice(-8) + " saved on this device.");
+      .toHaveTextContent("Saved on this device");
     fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Unsaved other person" } });
     expect(savedNotice().getByText("Synthetic Example", { exact: true })).toBeVisible();
     expect(savedNotice().queryByText("Unsaved other person", { exact: true })).toBeNull();
+    const discard = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await userEvent.selectOptions(screen.getByLabelText("Downloaded event"), "");
+    expect(screen.getByLabelText("Downloaded event")).toHaveValue(event.public_id);
+    expect(screen.getByLabelText("First name")).toHaveValue("Unsaved other person");
+    discard.mockReturnValue(true);
     await userEvent.click(edit);
+    discard.mockRestore();
+    expect(screen.getByRole("button", { name: "Queue for manual sync" })).toBeDisabled();
+    expect(screen.queryByLabelText(/^Keep draft for/)).toBeNull();
+    expect(screen.getByText("Retention date " + new Date(saved.expires_at).toLocaleString(locale()))).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Queue for manual sync" }));
+    expect((await store.drafts(actor))[0].state).toBe("draft");
     expect(screen.getByLabelText("First name")).toHaveValue("Synthetic");
     fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Synthetic edited" } });
     await userEvent.click(consent());
@@ -271,7 +334,7 @@ it("uses downloaded options after offline restart and edits only the original un
       application: { first_name: "Synthetic edited", age_group_code: "18_29" },
     }));
     await waitFor(() => expect(savedNotice().getByText("Synthetic edited Example", { exact: true })).toBeVisible());
-    expect(screen.getByRole("heading", { name: "Draft " + saved.client_submission_id.slice(-8), exact: true })).toBeVisible();
+    expect(card.getByRole("heading")).toHaveTextContent("Synthetic edited Example");
     expect(card.getByText("Synthetic edited Example", { exact: true })).toBeVisible();
     expect(card.queryByText("Synthetic Example", { exact: true })).toBeNull();
     await userEvent.click(await screen.findByRole("button", { name: "Delete local draft" }));
@@ -313,14 +376,16 @@ it("shows same-name synthetic participants on distinct draft cards without expos
   try {
     expect(saved[0].client_submission_id).not.toBe(saved[1].client_submission_id);
     for (const draft of saved) {
-      const heading = await screen.findByRole("heading", {
-        name: "Draft " + draft.client_submission_id.slice(-8), exact: true,
-      });
-      expect(within(heading.closest("article")).getByText("Synthetic Example", { exact: true })).toBeVisible();
+      const ref = await screen.findByText("Draft " + draft.client_submission_id.slice(-8));
+      const card = within(ref.closest("article"));
+      expect(card.getByRole("heading", {name:"Synthetic Example"})).toBeVisible();
+      expect(ref).not.toBeVisible();
+      await userEvent.click(card.getByText("View details"));
+      expect(ref).toBeVisible();
     }
     expect(screen.getAllByText("Synthetic Example", { exact: true })).toHaveLength(2);
     expect(screen.queryByText("Other account Example", { exact: true })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Draft " + other.client_submission_id.slice(-8), exact: true })).toBeNull();
+    expect(screen.queryByText("Draft " + other.client_submission_id.slice(-8))).toBeNull();
     expect((await store.drafts(actor)).map(draft => draft.client_submission_id).sort())
       .toEqual(saved.map(draft => draft.client_submission_id).sort());
   } finally {
@@ -351,7 +416,7 @@ it.each([
     api: {}, getSnapshot: () => auth,
   }} auth={auth} initialEvent={event.public_id} navigate={vi.fn()} />);
   try {
-    await screen.findByRole("heading", { name: "Draft " + saved.client_submission_id.slice(-8), exact: true });
+    await screen.findByText("Draft " + saved.client_submission_id.slice(-8));
     expect(screen.queryByText("Synthetic Withheld", { exact: true })).toBeNull();
   } finally {
     view.unmount();

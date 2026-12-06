@@ -1,9 +1,10 @@
 import { legacyEventFormValues, legacyEventControllerValues } from "./legacy-event-time.js";
+import "./guest.css";
 import { eventTimeZone, formatEventSchedule, formatEventTime } from "./shell-event-time.js";
 import { ShellRegistrationList } from "./ShellRegistrationList.jsx";
 import ShellUpdate from "./pwa/ShellUpdate.jsx";
 import JourneyWorkspace from "./JourneyWorkspace.jsx";
-import { eventGroup, discoveryView, eventPresentation, publicDiscovery, readDiscovery } from "./event-discovery.js";
+import { eventGroup, discoveryView, eventPresentation, publicDiscovery, readDiscovery, matchesDiscovery } from "./event-discovery.js";
 import { AccountProfile, RecoveryWorkspace } from "./AccountWorkspace.jsx";
 import { DemoImage, DemoControls, DemoToolsProvider } from "./DemoControls.jsx";
 import { tr } from "./i18n/index.js";
@@ -30,6 +31,7 @@ import { validatedQuota } from "../../live/api.mjs";
 import OfflineWorkspace from "./offline/OfflineWorkspace.jsx";
 import { FilePicker, PrivateDocuments } from "./FilePicker.jsx";
 import { validateFileReference } from "./phase2-api.js";
+const WhatsAppConversation = React.lazy(() => import("./WhatsAppConversation.jsx"));
 const OrganizerEvents = React.lazy(() =>
   import("./OrganizerWorkspace.jsx").then((module) => ({
     default: module.OrganizerEvents,
@@ -62,6 +64,7 @@ const readLocation = () => {
   const page = Number(params.get("page"));
   return {
     view: params.get("view") || "home",
+    returnView: ["whatsapp", "operations", "registrations"].includes(params.get("returnView")) ? params.get("returnView") : "",
     event: params.get("event") || "",
     ref: params.get("ref") || "",
     guestLookup: params.get("booking") === "1",
@@ -241,12 +244,31 @@ function Shell({ children }) {
   const { auth, route, runtime, navigate } = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuTrigger = useRef(null);
+  const menuPanel = useRef(null);
+  const closeNavigation = () => {
+    setMenuOpen(false);
+    menuTrigger.current?.focus();
+  };
   useEffect(() => {
     if (!menuOpen) return;
+    const panel = menuPanel.current;
+    const focusable = () => Array.from(panel?.querySelectorAll('a[href], button:not([disabled])') || []);
+    focusable()[0]?.focus();
     const close = e => {
       if (e.key === "Escape") {
-        setMenuOpen(false);
-        menuTrigger.current?.focus();
+        e.preventDefault();
+        closeNavigation();
+      } else if (e.key === "Tab") {
+        const controls = focusable();
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last?.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first?.focus();
+        }
       }
     };
     document.addEventListener("keydown", close);
@@ -281,12 +303,16 @@ function Shell({ children }) {
   useEffect(() => {
     const media = window.matchMedia?.("(max-width: 700px)");
     if (!media) return;
-    const changed = () => setMobile(media.matches);
+    const changed = () => {
+      setMobile(media.matches);
+      if (!media.matches) setMenuOpen(false);
+    };
     media.addEventListener("change", changed);
     return () => media.removeEventListener("change", changed);
   }, []);
   useEffect(() => {
     setSearch(route.keyword);
+    if (menuOpen) document.getElementById("main")?.focus();
     setMenuOpen(false);
   }, [route.view, route.keyword]);
   const nav = [
@@ -307,6 +333,7 @@ function Shell({ children }) {
       role: "user",
     },
     {view: "operations", icon: "users", label: "Event operations", role: "organizer"},
+    {view: "whatsapp", icon: "ticket", label: "WhatsApp", role: "user"},
     {
       view: "create",
       icon: "plus",
@@ -368,6 +395,7 @@ function Shell({ children }) {
     event.preventDefault();
     navigate("events", {
       keyword: search,
+      group: route.view === "events" ? route.group : "all",
       page: 1,
       pageSize: route.pageSize,
     });
@@ -379,6 +407,11 @@ function Shell({ children }) {
       </a>
       <aside
         className={`sidebar ${menuOpen ? "is-open" : ""}`}
+        ref={menuPanel}
+        id="main-navigation-panel"
+        role={mobile && menuOpen ? "dialog" : undefined}
+        aria-modal={mobile && menuOpen ? true : undefined}
+        aria-label={mobile && menuOpen ? tr("Main navigation") : undefined}
         inert={mobile && !menuOpen}
         aria-hidden={mobile && !menuOpen ? true : undefined}
       >
@@ -386,9 +419,14 @@ function Shell({ children }) {
           view="home"
           className="sidebar-mark"
           aria-label={tr("ROSE PULSE home")}
+          onClick={() => { if (mobile) { setMenuOpen(false); document.getElementById("main")?.focus(); } }}
         >
           <Brand compact />
         </Link>
+        <button className="sidebar-close icon-button" type="button"
+          aria-label={tr("Close navigation")} onClick={closeNavigation}>
+          <Icon name="close" />
+        </button>
         <nav aria-label={tr("Main navigation")}>
           {items.map((item) => (
             <Link
@@ -398,6 +436,7 @@ function Shell({ children }) {
               className={`nav-item ${currentItem(item) ? "is-active" : ""}`}
               aria-label={tr(item.label)}
               aria-current={currentItem(item) ? "page" : undefined}
+              onClick={() => { if (mobile) { setMenuOpen(false); document.getElementById("main")?.focus(); } }}
             >
               <Icon name={item.icon} />
               <span>{tr(item.label)}</span>
@@ -414,6 +453,7 @@ function Shell({ children }) {
             view="help"
             className="nav-item"
             aria-label={tr("Help & information")}
+            onClick={() => { if (mobile) { setMenuOpen(false); document.getElementById("main")?.focus(); } }}
           >
             <Icon name="help" />
             {tr("Help & information")}
@@ -441,8 +481,9 @@ function Shell({ children }) {
       {menuOpen && (
         <button
           className="menu-shade"
-          aria-label={tr("Close navigation")}
-          onClick={() => setMenuOpen(false)}
+          aria-hidden="true"
+          tabIndex={-1}
+          onClick={closeNavigation}
         />
       )}
       <div className="workspace">
@@ -452,6 +493,7 @@ function Shell({ children }) {
             className="icon-button mobile-menu" ref={menuTrigger}
             aria-label={tr("Open navigation")}
             aria-expanded={menuOpen}
+            aria-controls="main-navigation-panel"
             onClick={() => setMenuOpen(!menuOpen)}
           >
             <Icon name="menu" />
@@ -465,7 +507,7 @@ function Shell({ children }) {
             : tr(items.find(item => item.view === route.view)?.label || "ROSE · PULSE")}</p>
         </header>
         <div className="toolbar">
-          {!taskView && <form className="search" role="search" onSubmit={submitSearch}>
+          {!taskView && route.view !== "home" && <form className="search" role="search" onSubmit={submitSearch}>
             <Icon name="search" size={18} />
             <label className="sr-only" htmlFor="global-search">
               {tr("Search events")}
@@ -574,7 +616,12 @@ function Shell({ children }) {
         </main>
         <footer className="footer">
           <span>ROSE · PULSE</span>
-          <span>{tr("Independent educational project. All activities are fictional. No medical appointments are booked.")}</span>
+          <details className="site-information">
+            <summary>{tr("About these activities")}</summary>
+            <p>{tr("Independent educational project. All activities are fictional. No medical appointments are booked.")}</p>
+            <p>{tr("Practice classifications")}</p>
+            <p>{tr("Photo note")} <a href="/images/events/credits.html">{tr("Photo credits")}</a></p>
+          </details>
           <Link view="help">
             {tr("Help & information")}
             <Icon name="arrow" size={14} />
@@ -694,6 +741,7 @@ export function EventCard({ event }) {
         <span className="image-status"><span className="status">{tr(availability)}</span></span>
       </div>
       <div className="card-body">
+        <div className="card-decision">
         <h3 lang={event.contentLanguage}>
           <Link
             view="event"
@@ -714,12 +762,15 @@ export function EventCard({ event }) {
           <Icon name="location" size={15} />
           <span>{event.location}</span>
         </p>
+        </div>
+        <div className="card-tools">
         <details className="card-registration-details"><summary>{tr("Registration details")}</summary>
-          <p>{tr("Event status")} · <Status value={eventDisplayState(event)} /></p>
+          <p>{tr(Date.parse(event.end_time) <= Date.now() ? "Publication status" : "Event status")} · <Status value={eventDisplayState(event)} /></p>
           <RegistrationWindow event={event}/>
           <ReportedPlaces event={event}/>
         </details>
-        {capacity !== null && <p className="card-capacity">{tr("{{count}} total places · Subject to approval", { count: capacity })}</p>}
+        {capacity !== null && <p className="card-capacity">{tr(capacity === 1 ? "{{count}} total place · Subject to approval" : "{{count}} total places · Subject to approval", { count: capacity })}</p>}
+        </div>
         <Link
           className="button card-button"
           view="event"
@@ -734,6 +785,9 @@ export function EventCard({ event }) {
     </article>
   );
 }
+// Only public catalogue data is cached, scoped to its API and for a short interval.
+const discoveryCache = new WeakMap();
+const discoveryCacheLifetime = 30_000;
 function Events({ home = false }) {
   const { runtime, route, navigate, auth } = useApp();
   const [state, setState] = useState({
@@ -768,6 +822,11 @@ function Events({ home = false }) {
     pageSize = home ? 24 : route.pageSize,
     keyword = home ? "" : route.keyword;
   useEffect(() => {
+    const cached = discoveryCache.get(runtime.api);
+    if (reload === 0 && cached && Date.now() - cached.readAt.getTime() < discoveryCacheLifetime) {
+      setState({status: "ready", ...cached, error: ""});
+      return;
+    }
     const request = new AbortController();
     setState({
       status: "loading",
@@ -775,30 +834,39 @@ function Events({ home = false }) {
       error: "",
     });
     readDiscovery(runtime.api, {
-        page,
-        pageSize,
-        keyword,
+        page: 1,
+        pageSize: 24,
+        keyword: "",
         signal: request.signal,
       })
       .then((data) => {
-        if (!request.signal.aborted)
+        if (!request.signal.aborted) {
+          const readAt = new Date();
+          discoveryCache.set(runtime.api, {data, readAt});
           setState({
             status: "ready",
             data,
-            readAt: new Date(),
+            readAt,
             error: "",
           });
+        }
       })
       .catch((error) => {
-        if (!request.signal.aborted && error.kind !== "aborted")
+        if (!request.signal.aborted && error.kind !== "aborted") {
+          discoveryCache.delete(runtime.api);
           setState({
             status: "error",
             data: null,
             error: error.message,
           });
+        }
       });
     return () => request.abort();
-  }, [runtime, page, pageSize, keyword, reload]);
+  }, [runtime, reload]);
+  useEffect(() => {
+    if (state.status === "ready" && Date.now() - state.readAt.getTime() >= discoveryCacheLifetime)
+      setReload(value => value + 1);
+  }, [page, pageSize, keyword, group]);
   useEffect(() => setJump(String(page)), [page]);
   const goPage = (next) =>
     navigate("events", {
@@ -810,7 +878,8 @@ function Events({ home = false }) {
   const catalogue = home || !PRESENTER_TOOLS
     ? publicDiscovery(state.data?.records || [])
     : state.data?.records || [];
-  const filteredEvents = discoveryView(catalogue, group);
+  const matchingCatalogue = catalogue.filter(event => matchesDiscovery(event, keyword));
+  const filteredEvents = discoveryView(matchingCatalogue, group);
   const totalPages = Math.ceil(filteredEvents.length / pageSize);
   const currentPage = Math.min(page, Math.max(1, totalPages));
   const displayedEvents = (home
@@ -827,12 +896,25 @@ function Events({ home = false }) {
           <p className="eyebrow">{tr("WOMEN’S HEALTH · ROSE PULSE")}</p>
           <h1 id="intro-title">{tr("Cervical screening, closer to home.")}</h1>
           <p>{tr("Free screening for women in B40 communities. Apply online or get help from a community leader.")}</p>
-          <div className="intro-actions">
-            <Link view="events" className="button">{tr("Find events")}</Link>
-            <Link view={auth.user ? "registrations" : "operations"} params={auth.user ? undefined : {booking: "1"}} className="button button-quiet">{tr("Check my application")}</Link>
+        </div>
+        <div className="home-actions">
+          <form role="search" onSubmit={event => {
+            event.preventDefault();
+            navigate("events", {keyword: event.currentTarget.elements.term.value.trim(), group:"all", page:1, pageSize:6});
+          }}>
+            <label htmlFor="home-search">{tr("Search events")}</label>
+            <div className="home-search-row">
+              <input id="home-search" name="term" type="search" maxLength={120}
+                placeholder={tr("Topic, venue")} />
+              <button type="submit" className="button">{tr("Find events")}</button>
+            </div>
+          </form>
+          <div className="home-next">
+              <Link view={auth.user ? "registrations" : "operations"} params={auth.user ? undefined : {booking:"1"}}>{tr("Check my application")}</Link>
+              {auth.user?.role === "user" && <Link view="whatsapp">{tr("Booking updates")} · WhatsApp</Link>}
+
           </div>
         </div>
-        <img className="community-intro-photo" src="/images/community-lake.jpg" width="360" height="180" alt="" />
       </section>}
       {!home && (
         <Heading
@@ -842,7 +924,7 @@ function Events({ home = false }) {
           {tr("Find activities, meet people and make time for your wellbeing.")}
         </Heading>
       )}
-      <p className="synthetic-disclosure">{tr("Event imagery is AI-generated.")}</p>
+
       <section className="events-section" aria-labelledby="events-title">
         <div className="section-heading">
           <div>
@@ -852,7 +934,7 @@ function Events({ home = false }) {
                 ? tr("Upcoming community events")
                 : keyword
                   ? tr("Results for {{keyword}}", {keyword})
-                  : tr("All community events")}
+                  : tr(group === "past" ? "Past events" : group === "community" ? "Community events" : group === "demo" ? "Practice activities" : "All events")}
             </h2>
           </div>
           {home ? (
@@ -871,19 +953,19 @@ function Events({ home = false }) {
           )}
         </div>
         {!home && <nav className="discovery-tabs" aria-label={tr("Event collections")}>
-          {[["all", "All events"], ["community", "Community events"], ["past", "Past events"], ...(PRESENTER_TOOLS ? [["demo", "Practice activities"]] : [])].map(([value, label]) => <Link key={value} view="events" params={{group: value, keyword, page: 1, pageSize}} aria-current={group === value ? "page" : undefined}>{tr(label)}{state.data && <span>{discoveryView(catalogue, value).length}</span>}</Link>)}
+          {[["all", "All events"], ["community", "Community events"], ["past", "Past events"], ...(PRESENTER_TOOLS ? [["demo", "Practice activities"]] : [])].map(([value, label]) => <Link key={value} view="events" params={{group: value, keyword, page: 1, pageSize}} aria-current={group === value ? "page" : undefined}>{tr(label)}{state.data && <span>{discoveryView(matchingCatalogue, value).length}</span>}</Link>)}
         </nav>}
         {!home && (
           <div className="browse-controls">
             <p className="muted">
-              <span>{state.data
-                ? tr("{{count}} events", { count: filteredEvents.length })
+              <span role="status" aria-live="polite">{state.data
+                ? tr(filteredEvents.length === 1 ? "{{count}} event" : "{{count}} events", { count: filteredEvents.length })
                 : tr("Events from the community")}</span>
               {state.readAt && <> · {tr("Last read")} <time dateTime={state.readAt.toISOString()}>{state.readAt.toLocaleTimeString(locale())}</time></>}
               {keyword && (
                 <>
                   {" "}
-                  · <Link view="events">{tr("Clear search")}</Link>
+                  · <Link view="events" params={{group, page: 1, pageSize}}>{tr("Clear search")}</Link>
                 </>
               )}
             </p>
@@ -943,9 +1025,11 @@ function Events({ home = false }) {
               </h3>
               <p>
                 {keyword
-                  ? tr("Try another word in the event title or overview.")
+                  ? tr("Try another word in the event title, overview or location.")
                   : tr("There are no events on this page. Check back soon.")}
               </p>
+              {keyword && <Link className="button button-quiet" view="events" params={{group, page: 1, pageSize}}>{tr("Clear search")}</Link>}
+              {group !== "all" && <Link className="text-link" view="events" params={{page: 1, pageSize}}>{tr("View all events")}</Link>}
               {page > 1 && (
                 <button className="button" onClick={() => goPage(1)}>
                   {tr("Back to first page")}
@@ -956,7 +1040,7 @@ function Events({ home = false }) {
         {!home && state.data && totalPages > 0 && (
           <div className="pagination" aria-label={tr("Event pages")}>
             <span>
-              {tr("Page")}
+              {tr("Page")}{" "}
               {currentPage} {tr("of")} {totalPages}
             </span>
             <div>
@@ -1077,20 +1161,12 @@ function Quota({ event }) {
       <h3>{tr("Registration availability")}</h3>
       {quota ? (
         <>
-          <div>
-            <span>{tr("Online places")}</span>
-            <strong>
-              {quota.online.approved} {tr("approved /")} {quota.online.capacity}{" "}
-              {tr("capacity")}
-            </strong>
-          </div>
-          <div>
-            <span>{tr("Offline places")}</span>
-            <strong>
-              {quota.offline.approved} {tr("approved /")}{" "}
-              {quota.offline.capacity} {tr("capacity")}
-            </strong>
-          </div>
+          {["online","offline"].map(pool => <div key={pool}>
+            <span>{tr(pool === "online" ? "Online places" : "Offline places")}</span>
+            <strong>{tr("{{count}} of {{total}} confirmed", {
+              count:quota[pool].approved, total:quota[pool].capacity
+            })}</strong>
+          </div>)}
           <div>
             <span>{tr("Waiting")}</span>
             <strong>{quota.waitingCount}</strong>
@@ -1099,7 +1175,9 @@ function Quota({ event }) {
       ) : (
         <p className="muted">{tr("Current availability is unavailable.")}</p>
       )}
-      <small>{tr("The server decides each application\u2019s status.")}</small>
+      {event.workflow && quota?.online.capacity > 0 && quota.online.capacity === quota.online.approved &&
+        applicationAvailability(event,Date.now()) === "Applications open" &&
+        <p className="small">{tr("Full online allocation")}</p>}
     </div>
   );
 }
@@ -1129,9 +1207,17 @@ function EventDetail() {
       )}
       {event && (
         <article className="event-detail">
+          <header className="event-intro">
+            <span className="status">{tr(availability)}</span>
+            <h1 lang={event.contentLanguage}>{event.title}</h1>
+            <div className="detail-schedule">
+              <p><Icon name="calendar" size={18}/>{formatEventSchedule(event)}</p>
+              <p><Icon name="location" size={18}/>{event.location}</p>
+            </div>
+          </header>
+          <div className="detail-media">
           <div className="detail-photo">
             <EventImage event={event} detail index={imageIndex} />
-            <span className="status">{tr(availability)}</span>
           </div>
           {event.image_files?.length > 1 && (
             <div
@@ -1158,44 +1244,20 @@ function EventDetail() {
               ))}
             </div>
           )}
+          </div>
           <div className="detail-layout">
             <div>
-              <p className="eyebrow">{tr(event.workflow ? "Community events" : "Legacy event")}</p>
-              <h1 lang={event.contentLanguage}>{event.title}</h1>
-              {event.originalContent && <small>{tr("Original event content")}</small>}
+              <h2>{tr("About this event")}</h2>
               <p className="detail-overview" lang={event.contentLanguage}>
                 {event.overview ||
                   tr("The organiser has not added an overview yet.")}
               </p>
-              <dl className="event-facts">
-                <div>
-                  <dt>
-                    <Icon name="calendar" />
-                    {tr("Date & time")}
-                  </dt>
-                  <dd>
-                    {formatEventTime(event, event.start_time, {includeZone:false})}
-                    <br />
-                    <span className="muted">
-                      {tr("Ends")} {formatEventTime(event, event.end_time)}
-                    </span>
-                  </dd>
-                </div>
-                <div>
-                  <dt>
-                    <Icon name="location" />
-                    {tr("Location")}
-                  </dt>
-                  <dd>{event.location}</dd>
-                </div>
-              </dl>
               <p className="timezone-note">
-                {tr("Event status")} · <Status value={eventDisplayState(event)} />
+                {tr(Date.parse(event.end_time) <= Date.now() ? "Publication status" : "Event status")} · <Status value={eventDisplayState(event)} />
               </p>
               <RegistrationWindow event={event} />
             </div>
             <aside className="detail-action">
-              <Quota event={event} />
               {organizer || leader ? (
                 organizer && event.organizer_id !== auth.user.id
                   ? <Link view="organizer-events" className="button">{tr("Your events")}</Link>
@@ -1205,6 +1267,7 @@ function EventDetail() {
               ) : availability === "Applications open" && !state.error ? (
                 <Link view="apply" params={{event:event.public_id}} className="button">{tr("Apply for this event")}<Icon name="arrow" size={17} /></Link>
               ) : <Notice>{state.error ? tr("Refresh to check registration availability.") : tr(availability)}</Notice>}
+              <Quota event={event} />
               {!auth.user && !auth.hasToken && !auth.identityBlocked && availability === "Applications open" &&
                 <Link view="login" params={{event:event.public_id}} className="text-link">{tr("Log in as a participant")}</Link>}
               {!organizer && !leader && <p className="muted small">{tr("An application does not confirm a place.")}</p>}
@@ -1261,8 +1324,12 @@ function AuthForm({ signup = false }) {
         attempt.revision = runtime.session.revision;
         const {user} = await signingIn;
         if (!isCurrentLogin(attempt)) return;
+        if (route.returnView && (user.role === "user" || (user.role === "organizer" && route.returnView === "operations"))) {
+          navigate(route.returnView, {event: route.event, registration: route.registration}, {signedInAs: true});
+          return;
+        }
         navigate(route.event ? (user.role === "user" ? "apply" : "event") : "home",
-          route.event ? {event: route.event} : {}, {signedInAs: true});
+          route.event ? {event: route.event, ref: route.ref} : {}, {signedInAs: true});
       }
     } catch (error) {
       if (!signup) reportLoginFailure(attempt, error);
@@ -1418,6 +1485,9 @@ function AuthForm({ signup = false }) {
         <p className="small muted">
           {tr("You can also browse events and apply as a guest.")}
         </p>
+        {!auth.user && !auth.hasToken && !auth.identityBlocked && <Link className="auth-guest-link text-link" view={route.event ? "apply" : "events"} params={route.event ? {event: route.event} : undefined}>
+          {tr(route.event ? "Continue as guest" : "Browse events")}
+        </Link>}
       </section>
     </div>
   );
@@ -1467,7 +1537,9 @@ function RoleGate({ role, children }) {
           : tr("Verify your account to access this page.")}
       </p>
       {!auth.user && (
-        <Link view="login" params={route.event ? {event:route.event} : undefined} className="button">
+        <Link view="login" params={route.registration || route.view === "whatsapp"
+          ? {event: route.event, registration: route.registration, returnView: route.view}
+          : route.event ? {event:route.event} : undefined} className="button">
           {tr("Log in")}
           <Icon name="arrow" size={17} />
         </Link>
@@ -1854,6 +1926,7 @@ function Apply() {
   return (
     <>
       <Back event={route.event} />
+      <Notice>{tr("Independent educational project. All activities are fictional. No medical appointments are booked.")}</Notice>
       <Heading
         eyebrow={tr("MAKE TIME FOR COMMUNITY")}
         title={tr("Join this event")}
@@ -2229,7 +2302,7 @@ function Profile() {
   return (
     <>
       <Heading eyebrow={tr("YOUR ACCOUNT")} title={tr("Profile")}>
-        {tr("Your identity is verified with the server.")}
+        {auth.user && tr("Your identity is verified with the server.")}
       </Heading>
       {auth.user ? (
         <section className="profile-panel">
@@ -2334,7 +2407,7 @@ function Help({ leader = false }) {
             <h2>{tr("Available in this version")}</h2>
             <p>
               {tr(
-                "Public browsing, account access and online writes require a connection. Synthetic local capture is available only in Offline drafts. Messages and automated notifications are not connected.",
+                "Public browsing, account access and online writes require a connection. Synthetic local capture is available only in Offline drafts. WhatsApp shows saved notifications in preview. No messages are sent.",
               )}
             </p>
           </>
@@ -2453,6 +2526,7 @@ export default function App({ runtime }) {
         create: "Create event",
         edit: "Edit event",
         registrations: "My registrations",
+        whatsapp: "WhatsApp",
         manage: "Manage registrations",
         profile: "Profile",
         help: "Help",
@@ -2466,6 +2540,15 @@ export default function App({ runtime }) {
   }, [route.view, route.guestLookup, i18n.resolvedLanguage]);
   let content;
   switch (route.view) {
+    case "whatsapp":
+      if (!auth.checking && auth.user?.role === "user") {
+        return <React.Suspense fallback={<p role="status">{tr("Loading current workspace…")}</p>}>
+          <WhatsAppConversation key={auth.user.id + route.registration}
+            runtime={runtime} auth={auth} navigate={navigate} registrationId={route.registration} />
+        </React.Suspense>;
+      }
+      content = <RoleGate role="user" />;
+      break;
     case "operations": {
       const workspace = <JourneyWorkspace runtime={runtime} auth={auth}
         initialEvent={route.event}

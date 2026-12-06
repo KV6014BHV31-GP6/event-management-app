@@ -1,0 +1,15 @@
+.offline-next-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-block: 1px solid var(--line);
+  margin-block: 1rem;
+}
+.offline-next-step p { margin: .25rem 0 0; }
+.offline-next-step .button { flex: none; }
+@media (max-width: 700px) {
+  .offline-next-step { align-items: stretch; flex-direction: column; }
+  .offline-next-step .button { align-self: flex-start; }
+}

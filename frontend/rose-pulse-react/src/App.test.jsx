@@ -413,28 +413,29 @@ describe("React application workflows (controlled API fixtures)", () => {
     );
     await user.click(screen.getByRole("button", { name: "EN" }));
     expect(
-      screen.getByText(/NGO language and sensitive-consent review are pending/),
+      screen.getByText(/Malay wording and consent for sensitive information are still under review/),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "English" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Bahasa Melayu" })).toBeEnabled();
     expect(screen.queryByText("5,000")).not.toBeInTheDocument();
   });
-  it("uses only the server keyword search contract and resets pagination", async () => {
+  it("searches displayed event content and resets pagination", async () => {
     const { user, api } = await setup({
       view: "events",
-      params: "&page=3&pageSize=12&keyword=old",
+      params: "&page=3&pageSize=12",
     });
     await screen.findByRole("heading", { name: event.title });
     const search = screen.getByRole("searchbox", { name: "Search events" });
     await user.clear(search);
-    await user.type(search, "health");
+    await user.type(search, "Synthetic community hall");
     await user.click(screen.getByRole("button", { name: "Search events" }));
     await waitFor(() =>
       expect(api.getEvents).toHaveBeenLastCalledWith(
-        expect.objectContaining({ page: 1, pageSize: 12, keyword: "health" }),
+        expect.objectContaining({ page: 1, pageSize: 24, keyword: "" }),
       ),
     );
-    expect(window.location.search).toContain("keyword=health");
+    expect(new URLSearchParams(window.location.search).get("keyword")).toBe("Synthetic community hall");
+    expect(await screen.findByRole("heading", { name: event.title })).toBeVisible();
     expect(screen.queryByLabelText("Category")).not.toBeInTheDocument();
   });
   it("keeps API failure visible and provides a read-only retry without mock fallback", async () => {
@@ -558,7 +559,7 @@ describe("React application workflows (controlled API fixtures)", () => {
     expect(screen.queryByLabelText("Event title")).not.toBeInTheDocument();
     expect(createEvent).not.toHaveBeenCalled();
     await user.click(within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("link", { name: "Leader workspace" }));
-    expect(screen.getByRole("heading", { name: "Leader event workspace" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Leader workspace" })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Offline drafts" }));
     expect(await screen.findByRole("heading", { name: "Offline registration drafts" })).toBeVisible();
   });
@@ -807,17 +808,29 @@ it('keeps all six source events and an unknown listing, with correct public page
     page_size:pageSize,total_count:rows.length,total_pages:Math.ceil(rows.length/pageSize)}));
   const {user} = await setup({view:'events', methods:{getEvents}});
   await screen.findByRole('heading',{name:'Source activity 5'});
+  expect(getEvents).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('heading',{name:'Exercise activity 0'})).not.toBeInTheDocument();
   expect(screen.queryByRole('link',{name:/practice activities|demo exercises/i})).not.toBeInTheDocument();
   expect(screen.getByText('7 events')).toBeInTheDocument();
   await user.click(screen.getByRole('button',{name:'Next page'}));
   await screen.findByRole('heading',{name:'New neighbourhood workshop'});
+  expect(getEvents).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole('link',{name:'New neighbourhood workshop'}));
+  await screen.findByRole('heading',{name:event.title});
+  await user.click(screen.getByRole('link',{name:'All events'}));
+  await screen.findByRole('heading',{name:'New neighbourhood workshop'});
+  expect(getEvents).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('heading',{name:'Exercise activity 1'})).not.toBeInTheDocument();
   expect(screen.getByRole('button',{name:'Next page'})).toBeDisabled();
   await user.click(screen.getByRole('link',{name:'Community events 6'}));
   await screen.findByRole('heading',{name:'Source activity 5'});
+  expect(getEvents).toHaveBeenCalledTimes(1);
   expect(screen.getByText('6 events')).toBeInTheDocument();
   expect(screen.getByRole('button',{name:'Next page'})).toBeDisabled();
+  await user.click(screen.getByRole('button',{name:'Refresh'}));
+  await waitFor(() => expect(getEvents).toHaveBeenCalledTimes(2));
+  fireEvent.focus(window);
+  await waitFor(() => expect(getEvents).toHaveBeenCalledTimes(3));
 });
 
 
@@ -828,7 +841,7 @@ it.each([
   const catalogue={page:1,page_size:24,total_pages:1,total_count:1,data:[managedEvent]};
   const pool={available:1,approved:0,capacity:1,offer_holds:0};
   vi.spyOn(globalThis,'fetch').mockImplementation(async path => ({
-    ok:true, status:200, json:async()=>path.endsWith('/stats') ? {
+    ok:true, status:200, json:async()=>path.endsWith('/me/leader-events') ? {events:[managedEvent]} : path.endsWith('/stats') ? {
       counts:{pending:0,approved:0,waiting:0,offer_holds:0,applications:0},
       quota:{online:pool,offline:pool},attribution:{direct:0,leader_referral:0,unknown:0},
       alert:{state:'normal'},instruction:{text:''},
@@ -970,10 +983,15 @@ it("keeps an assigned leader's exact application route and returns to the same e
     params: '&event=' + event.public_id + '&registration=' + ID,
     methods: {getEvent: async () => managed}});
   expect(await screen.findByRole('heading', {name: 'View application', exact: true})).toBeVisible();
-  expect(await screen.findByText('Application reference: ' + ID)).toBeVisible();
+  {
+    const ref = await screen.findByText(ID,{selector:'.review-reference p'});
+    const details = ref.closest('details');
+    if (!details.open) details.querySelector('summary').click();
+    expect(ref).toBeVisible();
+  }
   expect(fetch.mock.calls.some(([url]) => url.endsWith('/registrations/' + ID))).toBe(true);
   expect(screen.queryByRole('form', {name: 'Review application'})).toBeNull();
-  await user.click(screen.getByRole('button', {name: 'Leader event workspace', exact: true}));
+  await user.click(screen.getByRole('button', {name: 'Leader workspace', exact: true}));
   expect(new URLSearchParams(window.location.search).get('view')).toBe('leader');
   expect(new URLSearchParams(window.location.search).get('event')).toBe(event.public_id);
   expect(new URLSearchParams(window.location.search).has('registration')).toBe(false);
@@ -1039,7 +1057,12 @@ it.each(["correction_requested", "offered"])("continues the member's exact %s bo
     .toEqual([["/api/v2/operations/me/profile", "GET"]]);
   await user.click(link);
   expect(await screen.findByRole("heading", {name: "View application", exact: true})).toBeVisible();
-  expect(await screen.findByText("Application reference: " + ID)).toBeVisible();
+  {
+    const ref = await screen.findByText(ID,{selector:'.review-reference p'});
+    const details = ref.closest('details');
+    if (!details.open) details.querySelector('summary').click();
+    expect(ref).toBeVisible();
+  }
   expect(screen.getByRole("heading", {name: "Synthetic SameRecord"})).toBeVisible();
   expect(new URLSearchParams(window.location.search).get("event")).toBe(event.public_id);
   expect(new URLSearchParams(window.location.search).get("registration")).toBe(ID);
@@ -1062,7 +1085,12 @@ it.each(["correction_requested", "offered"])("continues the member's exact %s bo
   await waitFor(() => expect(requests).toEqual([[readPath, "GET"], [actionPath, "POST"], [readPath, "GET"]]));
   await waitFor(() => expect(screen.queryByRole(correction ? "form" : "button",
     {name: correction ? "Submit correction" : "Accept held offer"})).toBeNull());
-  expect(screen.getByText("Application reference: " + ID)).toBeVisible();
+  {
+    const ref = await screen.findByText(ID,{selector:'.review-reference p'});
+    const details = ref.closest('details');
+    if (!details.open) details.querySelector('summary').click();
+    expect(ref).toBeVisible();
+  }
   expect(fetch.mock.calls.every(([, options]) => options.headers.Authorization === "Bearer synthetic-token")).toBe(true);
 });
 
@@ -1074,7 +1102,12 @@ it("opens a verified member's direct same-record operations route with one regis
   }));
   await setup({view: "operations", role: "user",
     params: "&event=" + event.public_id + "&registration=" + ID});
-  expect(await screen.findByText("Application reference: " + ID)).toBeVisible();
+  {
+    const ref = await screen.findByText(ID,{selector:'.review-reference p'});
+    const details = ref.closest('details');
+    if (!details.open) details.querySelector('summary').click();
+    expect(ref).toBeVisible();
+  }
   expect(fetch.mock.calls.map(([path, options]) => [path, options.method]).sort())
     .toEqual([["/api/v2/operations/me/profile", "GET"], ["/api/v2/operations/registrations/" + ID, "GET"]].sort());
   expect(screen.queryByRole("form", {name: "Review application"})).toBeNull();
@@ -1112,4 +1145,66 @@ it.each([undefined, "user"])("opens the legacy review summary before submission 
   expect(within(summary).getByText("Synthetic")).toBeVisible();
   await user.click(within(summary).getByRole("button", {name: "Edit application details"}));
   expect(firstName).toHaveFocus();
+});
+
+
+it('does not claim a guest profile is verified', async () => {
+  await setup({view:'profile'});
+  expect(screen.getByText('Log in to see your account and registrations.')).toBeVisible();
+  expect(screen.queryByText('Your account has been verified.')).toBeNull();
+});
+
+it('retains Past events on search and shows singular event and place counts', async () => {
+  const past = {...event, end_time:'2020-01-01T00:00:00Z', start_time:'2019-12-31T23:00:00Z'};
+  const {user} = await setup({view:'events',params:'&group=past',methods:{getEvents:async()=>({data:[past],page:1,total_count:1,total_pages:1})}});
+  expect(await screen.findByText('1 event')).toBeVisible();
+  expect(screen.getByText('1 total place · Subject to approval')).toBeVisible();
+  await user.type(screen.getByRole('searchbox',{name:'Search events'}),'Synthetic community hall');
+  await user.click(screen.getByRole('button',{name:'Search events'}));
+  expect(new URLSearchParams(window.location.search).get('group')).toBe('past');
+  expect(await screen.findByRole('heading',{name:event.title})).toBeVisible();
+});
+
+it('refreshes a cached catalogue when returning after its 30 second lifetime', async () => {
+  vi.useFakeTimers({toFake: ['Date']});
+  vi.setSystemTime(new Date('2026-12-05T00:00:00Z'));
+  try {
+    const {user, api} = await setup({view:'events'});
+    await screen.findByRole('heading',{name:event.title});
+    await user.click(screen.getByRole('link',{name:event.title}));
+    await screen.findByRole('heading',{name:event.title});
+    vi.setSystemTime(new Date('2026-12-05T00:00:31Z'));
+    await user.click(screen.getByRole('link',{name:'All events'}));
+    await waitFor(() => expect(api.getEvents).toHaveBeenCalledTimes(2));
+  } finally { vi.useRealTimers(); }
+});
+
+it('offers an event-scoped guest return from login', async () => {
+  const {user} = await setup({view:'login',params:'&event='+event.public_id});
+  await user.click(screen.getByRole('link',{name:'Continue as guest'}));
+  expect(new URLSearchParams(location.search).get('view')).toBe('apply');
+  expect(new URLSearchParams(location.search).get('event')).toBe(event.public_id);
+});
+
+it('offers distinct recovery paths from an empty filtered search', async () => {
+  const {user} = await setup({view:'events',params:'&group=past&keyword=notfound'});
+  await screen.findByRole('heading',{name:'No events found'});
+  const empty = screen.getByRole('heading',{name:'No events found'}).closest('.empty-state');
+  expect(within(empty).getByRole('link',{name:'Clear search'})).toHaveAttribute('href',expect.stringContaining('group=past'));
+  await user.click(within(empty).getByRole('link',{name:'View all events'}));
+  expect(new URLSearchParams(location.search).has('keyword')).toBe(false);
+  expect(new URLSearchParams(location.search).has('group')).toBe(false);
+  expect(await screen.findByRole('heading',{name:event.title})).toBeVisible();
+});
+
+
+it('returns the same event and referral after participant login', async () => {
+  const ref = 'abcdefghijklmnopqrstuvwx';
+  const {user} = await setup({view:'login',params:'&event='+event.public_id+'&ref='+ref});
+  await user.type(screen.getByLabelText('Username'),'synthetic-user');
+  await user.type(screen.getByLabelText('Password'),'synthetic-password');
+  await user.click(screen.getByRole('button',{name:/^Log in/}));
+  await waitFor(() => expect(new URLSearchParams(location.search).get('view')).toBe('apply'));
+  expect(new URLSearchParams(location.search).get('event')).toBe(event.public_id);
+  expect(new URLSearchParams(location.search).get('ref')).toBe(ref);
 });

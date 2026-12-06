@@ -48,19 +48,19 @@ it("keeps the online identity blocked on warm offline reload and shows the saved
   const user = userEvent.setup();
   const view = render(<App runtime={warm} />);
   try {
-    await screen.findByRole("heading", { name: "Unlock synthetic local workspace" });
+    await screen.findByRole("heading", { name: "Unlock this workspace" });
     expect(warm.getSnapshot()).toMatchObject({
       identityBlocked: true, hasToken: true, user: null, offlineActor: null, localDraftRecovery: { id: staff.id },
     });
     await expect(warm.manualSync.sync(staff, event.public_id)).rejects.toMatchObject({ status: 401 });
     expect(screen.queryByText(/Reference ending/i)).toBeNull();
     expect(() => warm.unlockSyntheticWorkspace()).toThrow();
-    const unlock = screen.getByRole("button", { name: "Unlock local synthetic drafts" });
+    const unlock = screen.getByRole("button", { name: "Unlock saved drafts" });
     expect(unlock).toBeDisabled();
-    await user.click(screen.getByRole("checkbox", { name: /unlocks unencrypted synthetic local data only/i }));
+    await user.click(screen.getByRole("checkbox", { name: /sample drafts are stored without encryption/i }));
     await user.click(unlock);
     await screen.findByText(new RegExp(draft.client_submission_id.slice(-8)));
-    expect(screen.getByText("Cached local identity only")).toBeVisible();
+    expect(screen.getByText("Offline access only")).toBeVisible();
     expect(warm.getSnapshot()).toMatchObject({ identityBlocked: true, user: null, offlineActor: { id: staff.id } });
     await expect(warm.withVerifiedAccount(vi.fn())).rejects.toMatchObject({ status: 401 });
 
@@ -85,6 +85,23 @@ it("keeps the online identity blocked on warm offline reload and shows the saved
   } finally {
     view.unmount();
     await warm.offline.close();
+  }
+});
+
+it("offers local consent only after a gateway shell restart, with online identity blocked", async () => {
+  const {api, reload} = await signedInTab();
+  document.documentElement.dataset.shellUnavailable = "true";
+  try {
+    api.getMe.mockRejectedValueOnce(new ApiError("server", "Gateway", 502));
+    const warm = reload();
+    await warm.restore();
+    expect(warm.getSnapshot()).toMatchObject({identityBlocked:true, user:null, offlineActor:null, localDraftRecovery:{id:staff.id}});
+    expect(() => warm.unlockSyntheticWorkspace()).toThrow();
+    warm.unlockSyntheticWorkspace(consent);
+    await expect(warm.withVerifiedAccount(vi.fn())).rejects.toMatchObject({status:401});
+    expect(api.submitOfflineBatch).not.toHaveBeenCalled();
+  } finally {
+    delete document.documentElement.dataset.shellUnavailable;
   }
 });
 

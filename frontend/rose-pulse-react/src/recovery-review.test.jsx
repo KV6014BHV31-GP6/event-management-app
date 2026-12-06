@@ -12,14 +12,14 @@ it('retains a bound terminal no-intent refusal so a stale cancelled booking can 
 it('ignores a late review A receipt after a programmatic switch to B and then uses B version',async()=>{
  let release;const gate=new Promise(r=>release=r);const rows=[{id:'reg-A',first_name:'Alpha',last_name:'Synthetic',status:'pending',supporting_documents:[]},{id:'reg-B',first_name:'Beta',last_name:'Synthetic',status:'pending',supporting_documents:[]}];const view=r=>({registration:r,version:r.id==='reg-A'?3:7,review:{state:'awaiting_review',reason:''},booking_state:'pending',offer:null,allowed_actions:['reject','request_correction','cancel']});const response=data=>({ok:true,status:200,json:async()=>data});const fetch=vi.spyOn(globalThis,'fetch').mockImplementation(async(path,options={})=>{if(options.method==='POST'){const body=JSON.parse(options.body);await gate;return response({contract_version:body.contract_version,operation_id:body.operation_id,outcome:'applied',effects:{registration_id:path.includes('reg-A')?'reg-A':'reg-B'}});}return response(view(rows.find(r=>path.endsWith(r.id))));});const runtime={withVerifiedAccount:fn=>fn('token',{id:'owner'}),api:{getOrganizerRegistrations:async()=>rows}};
  render(<JourneyWorkspace runtime={runtime} auth={{user:{id:'owner',role:'organizer'},revision:1}} navigate={()=>{}}/>);
- const details=screen.getByText('Registration review and booking',{selector:'summary'}).closest('details');
+ const details=screen.getByText('Booking details',{selector:'summary'}).closest('details');
  expect(details).not.toBeNull();
  const review=within(details);
  fireEvent.click(review.getByRole('button',{name:'Choose a registration'}));
  const participant=review.getByLabelText('Participant');
- await within(participant).findByRole('option',{name:/Alpha Synthetic · pending ·\s*#reg-A$/});
+ await within(participant).findByRole('option',{name:/Alpha Synthetic · pending/i});
  fireEvent.change(participant,{target:{value:'reg-A'}});
- fireEvent.click(review.getByRole('button',{name:'Read registration'}));
+ fireEvent.click(review.getByRole('button',{name:'Refresh booking'}));
  let form=await review.findByRole('form',{name:'Review application'});
  fireEvent.change(within(form).getByLabelText('Decision'),{target:{value:'reject'}});
  fireEvent.change(within(form).getByLabelText('Review reason'),{target:{value:'Synthetic reason'}});
@@ -28,11 +28,11 @@ it('ignores a late review A receipt after a programmatic switch to B and then us
  // This programmatic record change intentionally occurs while the UI is busy.
  fireEvent.change(participant,{target:{value:'reg-B'}});
  release();
- await waitFor(()=>expect(review.getByRole('button',{name:'Read registration'})).toBeEnabled());
+ await waitFor(()=>expect(review.getByRole('button',{name:'Refresh booking'})).toBeEnabled());
  // Keep the negative assertion global: a stale A heading must appear nowhere.
  expect(screen.queryByRole('heading',{name:'Alpha Synthetic'})).not.toBeInTheDocument();
  expect(review.getByLabelText('Participant')).toHaveValue('reg-B');
- fireEvent.click(review.getByRole('button',{name:'Read registration'}));
+ fireEvent.click(review.getByRole('button',{name:'Refresh booking'}));
  await review.findByRole('heading',{name:'Beta Synthetic'});
  form=review.getByRole('form',{name:'Review application'});
  fireEvent.change(within(form).getByLabelText('Decision'),{target:{value:'reject'}});
@@ -50,7 +50,7 @@ it('unknown intent404 cannot be discarded, while an existing arrival wins over l
 import AttendanceWorkspace from './AttendanceWorkspace.jsx';
 import userEvent from '@testing-library/user-event';
 it('actual attendance UI explicitly discards a proved rejected intent and releases the local closeout guard',async()=>{
- const actor={id:'ui-review-'+crypto.randomUUID(),role:'organizer'},eventId='event';const store=createAttendanceStore();await store.saveRoster(actor,eventId,{event:{event:{title:'Synthetic review event'}},rows:[{registration_id:'reg',status:'approved',arrived:false,first_name:'Synthetic'}]});await store.capture(actor,eventId,'reg');let sends=0;const client=createJourneyClient({authorize:fn=>fn('synthetic',actor),fetchImpl:async(path,options)=>{if(options.method==='POST'){sends++;return {ok:false,status:409,json:async()=>({detail:{code:'INVALID_TRANSITION',message:'Booking cancelled'}})};}return path.includes('/attendance/')?{ok:false,status:404,json:async()=>({detail:{code:'NOT_FOUND'}})}:{ok:true,status:200,json:async()=>({workflow:{version:1}})};}});await syncAttendance({store,actor,eventId,client,verify:async()=>actor});await store.close();const onQueueState=vi.fn();render(<AttendanceWorkspace runtime={{}} client={client} actor={actor} eventId={eventId} onError={vi.fn()} onQueueState={onQueueState}/>);const user=userEvent.setup();await screen.findByRole('button',{name:'Discard refused local check-in'});expect(onQueueState).toHaveBeenLastCalledWith(true);await user.click(screen.getByRole('button',{name:'Reconcile attendance'}));await waitFor(()=>expect(screen.getByRole('button',{name:'Discard refused local check-in'})).toBeEnabled());await user.click(screen.getByRole('button',{name:'Discard refused local check-in'}));await waitFor(()=>expect(onQueueState).toHaveBeenLastCalledWith(false));expect(screen.queryByRole('button',{name:'Discard refused local check-in'})).not.toBeInTheDocument();expect(sends).toBe(1);
+ const actor={id:'ui-review-'+crypto.randomUUID(),role:'organizer'},eventId='event';const store=createAttendanceStore();await store.saveRoster(actor,eventId,{event:{event:{title:'Synthetic review event'}},rows:[{registration_id:'reg',status:'approved',arrived:false,first_name:'Synthetic'}]});await store.capture(actor,eventId,'reg');let sends=0;const client=createJourneyClient({authorize:fn=>fn('synthetic',actor),fetchImpl:async(path,options)=>{if(options.method==='POST'){sends++;return {ok:false,status:409,json:async()=>({detail:{code:'INVALID_TRANSITION',message:'Booking cancelled'}})};}return path.includes('/attendance/')?{ok:false,status:404,json:async()=>({detail:{code:'NOT_FOUND'}})}:{ok:true,status:200,json:async()=>({workflow:{version:1}})};}});await syncAttendance({store,actor,eventId,client,verify:async()=>actor});await store.close();const onQueueState=vi.fn();render(<AttendanceWorkspace runtime={{}} client={client} actor={actor} eventId={eventId} onError={vi.fn()} onQueueState={onQueueState}/>);const user=userEvent.setup();await screen.findByRole('button',{name:'Discard refused check-in'});expect(onQueueState).toHaveBeenLastCalledWith(true);await user.click(screen.getByRole('button',{name:'Check saved check-in status'}));await waitFor(()=>expect(screen.getByRole('button',{name:'Discard refused check-in'})).toBeEnabled());await user.click(screen.getByRole('button',{name:'Discard refused check-in'}));await waitFor(()=>expect(onQueueState).toHaveBeenLastCalledWith(false));expect(screen.queryByRole('button',{name:'Discard refused check-in'})).not.toBeInTheDocument();expect(sends).toBe(1);
 });
 it('concurrent synchronizers use one action and never apply the same local queue entry twice',async()=>{
  const actor={id:'race-'+crypto.randomUUID(),role:'leader'},eventId='event';const store=createAttendanceStore({name:'race-'+crypto.randomUUID()});await store.saveRoster(actor,eventId,{rows:[{registration_id:'reg',status:'approved',arrived:false}]});const action=await store.capture(actor,eventId,'reg');const client={pending:()=>[],get:async path=>path.includes('/attendance/')?{state:'arrived'}:{workflow:{version:1}},mutate:vi.fn(async()=>({}))};await Promise.all([syncAttendance({store,actor,eventId,client,verify:async()=>actor}),syncAttendance({store,actor,eventId,client,verify:async()=>actor})]);expect(client.mutate).toHaveBeenCalledTimes(2);expect(client.mutate.mock.calls.every(([,data])=>data.attendance_operation_id===action.attendance_operation_id)).toBe(true);expect((await store.pending(actor,eventId))[0].state).toBe('accepted');await store.close();

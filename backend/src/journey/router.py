@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import ulid
 from nanoid import generate
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import select, delete, func
@@ -77,9 +77,9 @@ async def owner_profile(db,user):
     profile();actor=await fresh(db,user.id if user else None)
     if actor.id not in owners() or actor.role.value!='organizer':fail('FORBIDDEN',403)
     return actor
-async def event_get(db,public):
+async def event_get(db,public,*,allow_legacy=False):
     event=await db.scalar(select(EventModel).where(EventModel.public_id==public).with_for_update().execution_options(populate_existing=True))
-    if not event or not await workflow(db,event):fail('NOT_FOUND',404)
+    if not event or (not allow_legacy and not await workflow(db,event)):fail('NOT_FOUND',404)
     return event
 async def guest(db,request,registration):
     token=request.headers.get('X-Guest-Grant','')
@@ -149,7 +149,7 @@ async def new_application(db,event,data,user,source=None,walkin=False):
     if kind=='leader_referral':
         ref=await state(db,'referral:'+str(src.get('referral_code')))
         assignment=await state(db,ref.data['assignment']) if ref else None
-        if not assignment or assignment.event_id!=event.id or not assignment.data['active']:fail('INVALID_INPUT',422)
+        if not assignment or assignment.event_id!=event.id or not await assignment_active(db,assignment):fail('INVALID_INPUT',422)
         await enabled(db,assignment.data['leader_id']);leader=assignment.data['leader_id']
     elif src.get('referral_code') is not None:fail('INVALID_INPUT',422)
     m.data={**m.data,'attributed_leader_id':leader,'source_kind':kind,'source_evidence':{'direct':'explicit_direct','leader_referral':'public_referral','unknown':'unknown'}[kind]}
@@ -158,24 +158,24 @@ async def new_application(db,event,data,user,source=None,walkin=False):
 async def registration_view(db,event,reg,actor):
     m=await alloc.meta(db,reg,False)
     work=await workflow(db,event)
-    booking_open=booking_actions_open(event, work)
+    booking_open=booking_actions_open(event, work) if work else alloc.allocations_open(event, work)
     offer=next((o for o in await alloc.offers(db,event)
                 if o.data['registration_id']==reg.id and alloc.active_offer(o, now())),None) if booking_open else None
     payload=await assets.registration_payload(db,reg,actor.id if actor else None)
     payload.update(await registration_context(db, reg, event=event, work=work, metadata=m))
     book={'pending':'pending','approved':'confirmed','waiting':'offered' if offer else 'waitlisted','cancelled':'cancelled','rejected':'rejected'}[reg.status.value]
     actions=[]
-    open_state=work.data['state'] not in {'cancelled','completed'}
+    open_state=corrections_open(event,work) if work else payload['can_cancel']
     arrived=await state(db,'arrival:'+reg.id)
     participant=await db.get(ParticipantModel,reg.participant_id)
     participant_access=not actor or actor.id==participant.user_id
     owner_access=actor and actor.role.value=='organizer' and actor.id==event.organizer_id
-    if booking_open and owner_access and reg.status==Status.pending:
+    if work and booking_open and owner_access and reg.status==Status.pending:
         actions=['reject','request_correction']
         if m.data['review']!='correction_requested':actions.insert(0,'approve')
     if open_state and not arrived and (participant_access or owner_access) and reg.status in {Status.pending,Status.approved,Status.waiting}:actions+=['cancel']
     assisted_access=owner_access or (actor and actor.role.value=='leader' and reg.created_by_user_id==actor.id)
-    if corrections_open(event,work) and not arrived and (participant_access or assisted_access) and reg.status in {Status.pending,Status.approved,Status.waiting}:actions+=['correct']
+    if work and open_state and not arrived and (participant_access or assisted_access) and reg.status in {Status.pending,Status.approved,Status.waiting}:actions+=['correct']
     if participant_access and offer and reg.status==Status.waiting and m.data['review']=='eligible':actions+=['accept_offer','decline_offer']
     review={'state':m.data['review'],'reason':m.data['reason'],'updated_at':m.data['updated_at']}
     if m.data['review']=='correction_requested':
@@ -243,8 +243,7 @@ async def correct_registration(db, event, reg, metadata, actor, data):
             await ReminderService().cancel_registration_reminders(db, reg.id)
             for offer in await alloc.offers(db, event):
                 if offer.data['registration_id'] == reg.id and offer.data['state'] == 'offered':
-                    offer.data = {**offer.data, 'state': 'invalidated'}
-                    offer.version += 1
+                    await alloc.settle_offer(db, offer, 'invalidated')
             if booking_actions_open(event, await workflow(db, event)):
                 await alloc.reconcile(db, event)
     message = ('Synthetic application updated; awaiting review.' if reg.status == Status.pending else
@@ -274,10 +273,12 @@ async def closeout(db,event):
     totals={'capacity':event.online_quota+event.offline_quota,'applications':len(rows),'bookings':len(booked)+len(walkins),'cancelled':sum(r.status==Status.cancelled for r in rows),'rejected':sum(r.status==Status.rejected for r in rows),'pending':sum(r.status==Status.pending for r in rows),'waiting':sum(r.status==Status.waiting for r in rows),'arrivals':len(arrivals),'booked_arrivals':sum(r.id in arrivals for r in booked),'walkin_arrivals':sum(r.id in arrivals for r in walkins),'no_show':sum(r.id not in arrivals for r in booked)}
     attribution,leader_breakdown=await attribution_summary.aggregate(db,event,rows)
     blockers=(['PENDING_ATTENDANCE'] if pending else [])+(['ACTIVE_OFFERS'] if active else [])+(['EVENT_NOT_ENDED'] if now()<dt(event.end_time) else [])
+    if work.data['state']!='published':blockers.insert(0,'EVENT_NOT_PUBLISHED')
     return {'version':work.version,'state':'preview','as_of_utc':iso(),'pending_attendance_count':pending,'active_offer_count':active,'totals':totals,'attribution':attribution,'leader_breakdown':leader_breakdown,'definitions':{'bookings':'all approved including walk-ins','arrivals':'unique arrived registrations','no_show':'approved non-walkin minus booked arrivals','source':'native_postgresql' if db.bind.dialect.name=='postgresql' else db.bind.dialect.name},'blockers':blockers}
 
 @router.get('/{path:path}')
-async def read(path:str,request:Request,db=Depends(get_async_db),user=Depends(get_optional_current_user)):
+async def read(path:str,request:Request,response:Response,db=Depends(get_async_db),user=Depends(get_optional_current_user)):
+    response.headers['Cache-Control']='no-store'
     try:
         profile();parts=path.strip('/').split('/');head=parts[0];identifier=parts[1] if len(parts)>1 else None;suffix='/'.join(parts[2:])
         if head=='accounts':
@@ -296,7 +297,7 @@ async def read(path:str,request:Request,db=Depends(get_async_db),user=Depends(ge
             ref=await state(db,'referral:'+str(identifier));assignment=await state(db,ref.data['assignment']) if ref else None
             if not assignment:fail('NOT_FOUND',404)
             leader=await db.get(UserModel,assignment.data['leader_id']);event=await db.get(EventModel,assignment.event_id);work=await workflow(db,event)
-            return {'event_public_id':event.public_id,'attribution_kind':'leader_referral','leader_display_name':leader.username,'active':assignment.data['active'] and work.data['state']=='published'}
+            return {'event_public_id':event.public_id,'attribution_kind':'leader_referral','leader_display_name':leader.username if leader else '', 'active':await assignment_active(db,assignment) and booking_actions_open(event,work)}
         if head=='guest-access' and identifier=='challenges' and suffix.endswith('/demo-message'):
             row=await challenge_authorize(db,suffix.split('/')[0],request)
             return {'provider':'DEMO_OTP','code':demo_code(request.headers.get('X-Demo-Challenge',''),suffix.split('/')[0]),'phone_ownership_verified':False}
@@ -323,9 +324,9 @@ async def read(path:str,request:Request,db=Depends(get_async_db),user=Depends(ge
         if head=='registrations':
             reg=await db.get(RegistrationModel,identifier)
             if not reg:fail('NOT_FOUND',404)
-            event=await event_get(db,(await db.get(EventModel,reg.event_id)).public_id)
-            await reg_access(db,event,reg,user,request)
+            event=await event_get(db,(await db.get(EventModel,reg.event_id)).public_id,allow_legacy=True)
             reg=await db.scalar(select(RegistrationModel).where(RegistrationModel.id==reg.id).with_for_update().execution_options(populate_existing=True))
+            await reg_access(db,event,reg,user,request)
             return await registration_view(db,event,reg,user)
         if head=='outbox':
             public=request.query_params.get('event_public_id');event=await event_get(db,public) if public else None
@@ -349,15 +350,17 @@ async def read(path:str,request:Request,db=Depends(get_async_db),user=Depends(ge
             return {'contract_version':VERSION,'event':jsonable_encoder(payload),'workflow':{'version':work.version,**{k:work.data.get(k) for k in ('state','timezone','registration_opens_at','registration_closes_at','change_notice')}},'policy':{**work.data['policy'],'owner':'proposal','synthetic_only':True},'as_of_utc':iso()}
         if suffix=='leaders':
             rows=(await db.scalars(select(JourneyState).where(JourneyState.event_id==event.id,JourneyState.kind=='leader'))).all()
-            return {'leaders':[{**r.data,'version':r.version} for r in rows if user.id==event.organizer_id or r.data['leader_id']==user.id],'as_of_utc':iso()}
+            return {'leaders':[{**r.data,'active':await assignment_active(db,r),'version':r.version} for r in rows if user.id==event.organizer_id or r.data['leader_id']==user.id],'as_of_utc':iso()}
         if suffix=='promotion':
             public_url='?view=event&event='+identifier
             selected=user.id if user.role.value=='leader' else request.query_params.get('leader_id')
             if selected:
                 assignment=await state(db,'leader:'+identifier+':'+selected)
-                if not assignment or not assignment.data['active']:fail('FORBIDDEN',403)
+                if not await assignment_active(db,assignment):fail('FORBIDDEN',403)
                 public_url=assignment.data['public_url']
             row=await state(db,'promotion:'+identifier);data=row.data if row else {'state':'draft','text':'','approved_text':None,'approved_at':None,'paused':False}
+            if not booking_actions_open(event,work):
+                data={**data,'state':'draft','approved_text':None,'approved_at':None,'paused':True}
             return {**data,'version':row.version if row else 0,'provider':'DEMO_TEMPLATE','public_url':public_url,'flyer_data':{'title':event.title,'overview':event.overview,'location':event.location,'start_time':iso(dt(event.start_time)),'end_time':iso(dt(event.end_time)),'timezone':work.data['timezone'],'image_files':await assets.images(db,event.id),'public_url':public_url,'text':data.get('approved_text')}}
         if suffix=='outreach':
             rows=(await db.scalars(select(JourneyState).where(JourneyState.event_id==event.id,JourneyState.kind=='outreach'))).all()
@@ -411,7 +414,6 @@ async def otp(db,path,body,request):
         reg=await db.scalar(select(RegistrationModel).where(RegistrationModel.id==reg.id).with_for_update().execution_options(populate_existing=True))
         if not reg or not await guest_booking(db, reg) or reg.phone!=body['phone']:fail('FORBIDDEN',403)
         event=await db.get(EventModel,reg.event_id)
-        if not await workflow(db,event):fail('FORBIDDEN',403)
         throttle=await state(db,'otp-rate:'+reg.id)
         attempts=throttle.data['count'] if throttle and dt(throttle.data['since'])>now()-timedelta(hours=1) else 0
         if attempts>=5:fail('RATE_LIMITED',429)
@@ -450,6 +452,15 @@ async def mutate(path:str,request:Request,db=Depends(get_async_db),user=Depends(
                 if suffix!='access' or not target or not row or not target.username.startswith(os.environ['NU_DEMO_NAMESPACE']) or identifier in owners() or identifier==actor.id:fail('FORBIDDEN',403)
                 expect(row,env)
                 if set(data)!={'enabled'} or not isinstance(data['enabled'],bool):fail('INVALID_INPUT',422)
+                if target.role.value=='leader' and data['enabled'] and not row.data['enabled']:
+                    # Released seats may have been reallocated. Require a new owner decision.
+                    assignments=await db.scalars(select(JourneyState).where(
+                        JourneyState.kind=='leader', JourneyState.data['leader_id'].as_string()==identifier
+                    ).with_for_update().execution_options(populate_existing=True))
+                    for assignment in assignments:
+                        if assignment.data['active']:
+                            assignment.data={**assignment.data,'active':False}
+                            assignment.version+=1
                 row.data={**row.data,'enabled':data['enabled']};row.version+=1
             else:
                 if set(data)!={'username','password','role','synthetic'} or data['synthetic'] is not True or data['role'] not in {'user','leader','organizer'} or not isinstance(data['username'],str) or not data['username'].startswith(os.environ['NU_DEMO_NAMESPACE']) or not 3<=len(data['username'])<=20 or not isinstance(data['password'],str) or not 8<=len(data['password'].encode())<=72:fail('INVALID_INPUT',422)
@@ -477,11 +488,12 @@ async def mutate(path:str,request:Request,db=Depends(get_async_db),user=Depends(
         elif head=='registrations':
             resource=await db.get(RegistrationModel,identifier)
             if not resource:fail('NOT_FOUND',404)
-            event=await event_get(db,(await db.get(EventModel,resource.event_id)).public_id)
+            event=await event_get(db,(await db.get(EventModel,resource.event_id)).public_id,allow_legacy=suffix=='cancel')
+            resource=await db.get(RegistrationModel,identifier,populate_existing=True)
         elif head=='offers':
             resource=await state(db,'offer:'+str(identifier))
             if not resource:fail('NOT_FOUND',404)
-            event=await event_get(db,(await db.get(EventModel,resource.event_id)).public_id)
+            event=await event_get(db,(await db.get(EventModel,resource.event_id)).public_id,allow_legacy=True)
         elif head=='outbox':
             resource=next((r for r in (await db.scalars(select(JourneyState).where(JourneyState.kind=='outbox'))).all() if r.data['id']==identifier),None)
             if not resource:fail('NOT_FOUND',404)
@@ -518,19 +530,13 @@ async def mutate(path:str,request:Request,db=Depends(get_async_db),user=Depends(
         if head=='offers':
             if resource.data['state']!='offered' or dt(resource.data['expires_at'])<=now():fail('OFFER_EXPIRED')
             expect(resource,env)
-            require_booking_actions(event,work);m=await alloc.meta(db,reg)
-            if reg.status!=Status.waiting or m.data['review']!='eligible':fail('INVALID_TRANSITION')
-            if suffix=='accept':
-                resource.data={**resource.data,'state':'accepted'};resource.version+=1;reg.status=Status.approved;m.version+=1
-                await alloc.message(db,event,reg,'confirmation','confirm:'+reg.id,'Your synthetic booking is confirmed.')
-                await ReminderService().create_reminders_for_approved_registration(db,reg.id)
-            elif suffix=='decline':
-                resource.data={**resource.data,'state':'declined'};resource.version+=1;await alloc.cancel(db,event,reg,user.id if user else None)
-            else:fail('NOT_FOUND',404)
+            await alloc.resolve_offer(db,event,reg,resource,suffix,user.id if user else None)
             await bump(db,event)
             return await receipt(db,env,actor_id,path,'offer_'+suffix,identifier,resource,{'registration_id':reg.id,'status':reg.status.value},event)
         if head=='registrations':
-            reg=resource;m=await alloc.meta(db,reg);expect(m,env)
+            if not work and event.status!=EventStatusEnum.active:fail('EVENT_CLOSED')
+            reg=resource;m=await alloc.meta(db,reg,create=bool(work));expect(m,env)
+            if not work and m.version==0:m=await alloc.meta(db,reg)
             if suffix=='review':
                 decision=data.get('decision')
                 if decision=='approve':await alloc.allocate(db,event,reg,user.id)
@@ -562,12 +568,8 @@ async def mutate(path:str,request:Request,db=Depends(get_async_db),user=Depends(
             if work.data['state'] not in {'draft','published'}:fail('INVALID_TRANSITION')
             updates=EventUpdate.model_validate(data.get('event',{})).model_dump(exclude_unset=True)
             if 'status' in updates:fail('INVALID_INPUT',422)
-            quota=await alloc.counts(db,event)
-            for p in ('online','offline'):
-                if updates.get(p+'_quota',getattr(event,p+'_quota'))<quota[p]['approved']+quota[p]['offer_holds']:fail('CAPACITY_UNAVAILABLE')
+            await require_capacity(db,event,updates)
             if updates.get('online_quota',event.online_quota)+updates.get('offline_quota',event.offline_quota)<=0:fail('INVALID_INPUT',422)
-            assignments=(await db.scalars(select(JourneyState).where(JourneyState.event_id==event.id,JourneyState.kind=='leader'))).all()
-            if sum(a.data['reserved_quota'] for a in assignments if a.data['active'])>updates.get('offline_quota',event.offline_quota):fail('CAPACITY_UNAVAILABLE')
             changed={k:data[k] for k in ('timezone','registration_opens_at','registration_closes_at') if k in data}
             if 'timezone' in changed:ZoneInfo(changed['timezone'])
             time_fields = {'registration_opens_at', 'registration_closes_at', 'checkin_opens_at', 'checkin_closes_at'}
@@ -585,28 +587,33 @@ async def mutate(path:str,request:Request,db=Depends(get_async_db),user=Depends(
                                policy={**policy,'checkin_opens_at':iso(check_open),'checkin_closes_at':iso(check_close)})
             images=updates.pop('image_file_ids',None)
             if images is not None:await assets.attach_images(db,event.id,images,user.id)
+            if 'start_time' in updates and dt(updates['start_time'])!=dt(event.start_time):
+                await alloc.invalidate_consents(db,event)
             for k,v in updates.items():setattr(event,k,v)
             work.data={**work.data,**changed}
+            if work.data['state']=='published':await alloc.reconcile(db,event)
         elif suffix=='publish':
             if work.data['state']!='draft':fail('INVALID_TRANSITION')
             if not event.title.strip() or not event.location.strip() or not event.overview or not 1<=len(await assets.images(db,event.id))<=3:fail('INVALID_INPUT',422)
             if dt(event.end_time)<=now():fail('EVENT_CLOSED')
             work.data={**work.data,'state':'published'}
         elif suffix=='postpone':
-            if work.data['state']!='published':fail('INVALID_TRANSITION')
+            if work.data['state'] not in {'published','postponed'}:fail('INVALID_TRANSITION')
             start=schedule_time('start_time',data.get('start_time'))
             end=schedule_time('end_time',data.get('end_time'))
+            if start<=now():fail('INVALID_INPUT',422,'Choose a future start for the new schedule.',field='start_time')
             reg_open=schedule_time('registration_opens_at',data.get('registration_opens_at',work.data['registration_opens_at']))
             reg_close=schedule_time('registration_closes_at',data.get('registration_closes_at'))
             check_open=schedule_time('checkin_opens_at',data.get('checkin_opens_at'))
             check_close=schedule_time('checkin_closes_at',data.get('checkin_closes_at'))
             validate_schedule(start,end,reg_open,reg_close,check_open,check_close)
+            await alloc.invalidate_consents(db,event)
             notice=text(data.get('notice'));event.start_time=start;event.end_time=end
             work.data={**work.data,'state':'postponed','change_notice':notice,
                        'registration_opens_at':iso(reg_open),'registration_closes_at':iso(reg_close),
                        'policy':{**work.data['policy'],'checkin_opens_at':iso(check_open),'checkin_closes_at':iso(check_close)}}
             for o in await alloc.offers(db,event):
-                if o.data['state']=='offered':o.data={**o.data,'state':'invalidated'};o.version+=1
+                if o.data['state']=='offered':await alloc.settle_offer(db,o,'invalidated')
             for r in await alloc.registrations(db,event):
                 if r.status in {Status.pending,Status.approved,Status.waiting}:await alloc.message(db,event,r,'event_changed','postpone:'+str(work.version)+':'+r.id,notice)
         elif suffix=='resume':
@@ -617,15 +624,18 @@ async def mutate(path:str,request:Request,db=Depends(get_async_db),user=Depends(
                               dt(work.data['registration_closes_at']),dt(policy['checkin_opens_at']),dt(policy['checkin_closes_at']))
             work.data={**work.data,'state':'published','change_notice':text(data.get('notice'))};await alloc.reconcile(db,event)
         elif suffix=='cancel':
+            if dt(event.end_time)<=now():fail('EVENT_CLOSED')
             if any([await state(db,'arrival:'+r.id) for r in await alloc.registrations(db,event)]):fail('INVALID_TRANSITION')
             reason=text(data.get('reason'));work.data={**work.data,'state':'cancelled','change_notice':reason};event.status=EventStatusEnum.cancelled
             for r in await alloc.registrations(db,event):
                 if r.status in {Status.pending,Status.approved,Status.waiting}:r.status=Status.cancelled;r.cancelled_at=now();r.cancelled_by_user_id=user.id;await alloc.message(db,event,r,'cancellation','event-cancel:'+r.id,reason);(await alloc.meta(db,r)).version+=1
             for o in await alloc.offers(db,event):
-                if o.data['state']=='offered':o.data={**o.data,'state':'invalidated'};o.version+=1
+                if o.data['state']=='offered':await alloc.settle_offer(db,o,'invalidated')
         elif suffix=='leaders' or suffix.startswith('leaders/'):
-            leader_id=suffix.split('/')[1] if '/' in suffix else data.get('leader_id');leader=await fresh(db,leader_id)
-            if leader.role.value!='leader':fail('FORBIDDEN',403)
+            leader_id=suffix.split('/')[1] if '/' in suffix else data.get('leader_id')
+            if not ('/' in suffix and data.get('active') is False):
+                leader=await fresh(db,leader_id)
+                if leader.role.value!='leader':fail('FORBIDDEN',403)
             key='leader:'+identifier+':'+leader_id;assignment=await state(db,key)
             if '/' in suffix:
                 if not assignment:fail('NOT_FOUND',404)
@@ -636,11 +646,13 @@ async def mutate(path:str,request:Request,db=Depends(get_async_db),user=Depends(
             occupied=0
             for r in await alloc.registrations(db,event):
                 if alloc.pool(r)=='offline' and r.created_by_user_id==leader_id and (r.status==Status.approved or any(o.data['registration_id']==r.id and o.data['state']=='offered' and dt(o.data['expires_at'])>now() for o in await alloc.offers(db,event))):occupied+=1
-            assignments=(await db.scalars(select(JourneyState).where(JourneyState.event_id==event.id,JourneyState.kind=='leader'))).all()
             occupied_reserved=min(occupied,assignment.data['reserved_quota']) if assignment else 0
-            if reserved<occupied_reserved or sum(a.data['reserved_quota'] for a in assignments if a.key!=key and a.data['active'])+(reserved if active else 0)>event.offline_quota:fail('CAPACITY_UNAVAILABLE')
+            if active and reserved<occupied_reserved:fail('CAPACITY_UNAVAILABLE')
             code=assignment.data['referral_code'] if assignment else secrets.token_urlsafe(18)
             row=await put(db,key,'leader',{'leader_id':leader_id,'reserved_quota':reserved,'active':active,'referral_code':code,'public_url':'?view=event&event='+identifier+'&ref='+code},event.id)
+            if active:await require_capacity(db,event,{})
+            if work.data['state']=='published':
+                await alloc.reconcile(db,event,released_pool='offline')
             if not assignment:await put(db,'referral:'+code,'referral',{'assignment':key},event.id)
             effects=dict(row.data);resource_id=leader_id
         elif suffix in {'promotion','promotion/approve','promotion/pause'}:
@@ -650,6 +662,7 @@ async def mutate(path:str,request:Request,db=Depends(get_async_db),user=Depends(
                 if not promotion or not isinstance(data.get('paused'),bool):fail('INVALID_INPUT',422)
                 await authorize_staff(db,event,user.id,True);row=await put(db,'promotion:'+identifier,'promotion',{**promotion.data,'paused':data['paused']},event.id)
             elif suffix=='promotion/approve':
+                require_booking_actions(event,work)
                 if not promotion:fail('INVALID_TRANSITION')
                 await authorize_staff(db,event,user.id,True);row=await put(db,'promotion:'+identifier,'promotion',{**promotion.data,'state':'approved','approved_text':promotion.data['text'],'approved_at':iso()},event.id)
             else:row=await put(db,'promotion:'+identifier,'promotion',{'text':text(data.get('text')),'state':'draft','approved_text':None,'approved_at':None,'paused':promotion.data.get('paused',False) if promotion else False},event.id)
@@ -702,10 +715,12 @@ async def mutate(path:str,request:Request,db=Depends(get_async_db),user=Depends(
                     attendance.data={**attendance.data,'state':'arrived','recorded_at':iso()};attendance.version+=1;await put(db,'arrival:'+reg.id,'arrival',{'operation_id':operation_id},event.id)
             effects={k:attendance.data[k] for k in ('operation_id','state','registration_id')}
         elif suffix=='walkins':
+            if dt(event.end_time)<=now():fail('EVENT_CLOSED')
             if data.get('eligibility_confirmed') is not True:fail('INVALID_INPUT',422)
             text(data.get('eligibility_note'))
             if work.data['state']!='published':fail('EVENT_CLOSED')
             if not dt(work.data['policy']['checkin_opens_at'])<=now()<=dt(work.data['policy']['checkin_closes_at']):fail('WINDOW_CLOSED')
+            await alloc.reconcile(db,event,released_pool='offline')
             if await alloc.available(db,event,'offline')<=0:fail('CAPACITY_UNAVAILABLE')
             reg,m=await new_application(db,event,data['application'],user,walkin=True);m.data={**m.data,'review':'eligible'};attendance_id=str(uuid4())
             await put(db,'attendance:'+attendance_id,'attendance',{'operation_id':attendance_id,'state':'arrived','registration_id':reg.id,'recorded_at':iso(),'device_id':'walkin','actor_id':user.id},event.id);await put(db,'arrival:'+reg.id,'arrival',{'operation_id':attendance_id},event.id);await alloc.message(db,event,reg,'confirmation','confirm:'+reg.id,'Synthetic walk-in recorded.');effects={'registration_id':reg.id,'attendance_operation_id':attendance_id,'status':'approved'}
@@ -715,6 +730,11 @@ async def mutate(path:str,request:Request,db=Depends(get_async_db),user=Depends(
             if preview['blockers']:fail(preview['blockers'][0])
             preview={**preview,'state':'finalized','version':work.version+1};await put(db,'closeout:'+identifier,'closeout',preview,event.id);work.data={**work.data,'state':'completed'};event.status=EventStatusEnum.completed;effects=preview
         else:fail('NOT_FOUND',404)
+        if suffix in {'edit','postpone','cancel','closeout'}:
+            promotion=await state(db,'promotion:'+identifier)
+            if promotion:
+                promotion.data={**promotion.data,'state':'draft','approved_text':None,'approved_at':None}
+                promotion.version+=1
         if suffix in {'edit','postpone','resume','publish','cancel','closeout'}:
             for registration in await alloc.registrations(db,event):
                 await ReminderService().create_reminders_for_approved_registration(db,registration.id)

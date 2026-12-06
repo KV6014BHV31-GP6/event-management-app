@@ -38,6 +38,15 @@ async def actors(db_session):
 def auth(user):
     return {'Authorization':'Bearer '+create_access_token({'sub':user.username})}
 
+async def enable_auto(client, public, registration_id, organizer, participant):
+    for actor, target, field in (
+        (organizer, 'events/' + public, 'allow_auto_confirm'),
+        (participant, 'registrations/' + registration_id, 'auto_confirm'),
+    ):
+        response = await client.put('/api/v2/waitlist/' + target, headers=auth(actor),
+                                    json={'expected_version': 0, field: True})
+        assert response.status_code == 200 and response.json()[field] is True
+
 
 @pytest.mark.parametrize('payload,expected', [
     ({'username':'   ','password':'test-only-password'},422),
@@ -118,6 +127,7 @@ async def test_lifecycle_ownership_roles_capacity_and_pending_cancel(client,db_s
     assert (await client.post('/api/v1/me/registrations/'+pending_other['id']+'/cancel',headers=auth(actors['a']))).json()['status']=='cancelled'
     quota=(await client.get('/api/v1/events/'+'E'*20+'2')).json()['quota']
     assert quota['total']['approved']==0
+    await enable_auto(client, PUBLIC, b['id'], actors['org'], actors['b'])
     cancel='/api/v1/me/registrations/'+a['id']+'/cancel'
     assert (await client.post(cancel,headers=auth(actors['a']))).json()['status']=='cancelled'
     assert (await client.post(cancel,headers=auth(actors['a']))).status_code==400

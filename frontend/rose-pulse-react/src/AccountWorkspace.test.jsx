@@ -115,7 +115,7 @@ it('reconciles an unknown profile receipt manually before permitting another sav
   expect(screen.getByRole('button', { name: 'Save profile' })).toBeDisabled();
   expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: 'Check profile save result' }));
-  await screen.findByText('Your profile was saved. Current information has been read from the server.');
+  await screen.findByText('Profile saved.');
   expect(screen.getByRole('button', { name: 'Save profile' })).toBeEnabled();
 });
 it.each([401, 403])('clears own protected profile when the current server refuses with%s', async status => {
@@ -157,14 +157,14 @@ it('uses only named enabled Participants and reveals synthetic delivery explicit
   expect(screen.queryByRole('option', { name: 'synthetic-disabled' })).not.toBeInTheDocument();
   change('Participant account', OTHER);
   fireEvent.submit(screen.getByRole('form', { name: 'Participant recovery assistance' }));
-  await screen.findByRole('button', { name: 'Reveal synthetic recovery code' });
+  await screen.findByRole('button', { name: 'Show recovery code' });
   expect(fetch.mock.calls.some(([path]) => path.endsWith('/demo-message'))).toBe(false);
-  fireEvent.click(screen.getByRole('button', { name: 'Reveal synthetic recovery code' }));
-  const code = await screen.findByLabelText('Synthetic recovery code');
+  fireEvent.click(screen.getByRole('button', { name: 'Show recovery code' }));
+  const code = await screen.findByLabelText('Account recovery code');
   expect(code.value.endsWith(privateCapability)).toBe(true);
   expect(JSON.stringify(Object.values(localStorage)).includes(privateCapability)).toBe(false);
   change('Participant account', '');
-  expect(screen.queryByLabelText('Synthetic recovery code')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Account recovery code')).not.toBeInTheDocument();
 });
 it('locks administrator assistance on the server403 directory response', async () => {
   const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(denied('FORBIDDEN', 403));
@@ -186,11 +186,11 @@ it('ignores an issuer secret completion after an actor switch', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Load recovery accounts' }));
   await screen.findByRole('option', { name: 'synthetic-participant' }); change('Participant account', OTHER);
   fireEvent.submit(screen.getByRole('form', { name: 'Participant recovery assistance' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Reveal synthetic recovery code' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Show recovery code' }));
   await waitFor(() => expect(resolve).toBeTypeOf('function'));
   view.rerender(<AssistedRecovery runtime={runtimeFor(OTHER, 'organizer')} auth={authFor(OTHER, 'organizer', 2)} />);
   resolve(reply({ challenge_id: CHALLENGE, provider: 'DEMO_PROVIDER', recovery_secret: privateCapability, external_delivery: false, identity_verified: false }));
-  await waitFor(() => expect(screen.queryByLabelText('Synthetic recovery code')).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByLabelText('Account recovery code')).not.toBeInTheDocument());
   expect(document.body.textContent.includes(privateCapability)).toBe(false);
 });
 it('submits one reset, clears secrets and requires an explicit new Login action', async () => {
@@ -350,7 +350,7 @@ it('recovers a precommit404 profile across remount with the exact original reque
   await waitFor(() => expect(screen.getByRole('button', { name: 'Retry original profile save' }).disabled).toBe(false));
   expect(posts).toBe(1);
   fireEvent.click(screen.getByRole('button', { name: 'Retry original profile save' }));
-  await screen.findByText('Your profile was saved. Current information has been read from the server.');
+  await screen.findByText('Profile saved.');
   expect(posts).toBe(2);
   expect(fetch.mock.calls.filter(([path]) => path.includes('/receipts/'))).toHaveLength(2);
 });
@@ -380,7 +380,7 @@ it('retries the durable original issuance target after remount even when the cur
   fireEvent.click(screen.getByRole('button', { name: 'Check assistance request' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Retry original assistance request' }).disabled).toBe(false));
   fireEvent.click(screen.getByRole('button', { name: 'Retry original assistance request' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Reveal synthetic recovery code' }).disabled).toBe(false));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Show recovery code' }).disabled).toBe(false));
   expect(posts).toBe(2);
   expect(document.querySelector('.account-delivery').textContent.includes('Original synthetic Participant')).toBe(true);
   expect(document.querySelector('.account-delivery').textContent.includes('Other current selection')).toBe(false);
@@ -395,8 +395,8 @@ it('legacy issuance reconciliation never infers its unknown target from the curr
   fireEvent.click(screen.getByRole('button', { name: 'Load recovery accounts' }));
   await screen.findByRole('option', { name: 'Current unrelated Participant' }); change('Participant account', OTHER);
   fireEvent.click(screen.getByRole('button', { name: 'Check assistance request' }));
-  await screen.findByRole('button', { name: 'Reveal synthetic recovery code' });
-  expect(screen.getByRole('button', { name: 'Reveal synthetic recovery code' }).disabled).toBe(true);
+  await screen.findByRole('button', { name: 'Show recovery code' });
+  expect(screen.getByRole('button', { name: 'Show recovery code' }).disabled).toBe(true);
   expect(document.querySelector('.account-delivery').textContent.includes('Unknown original Participant')).toBe(true);
   expect(fetch.mock.calls.some(([, options]) => options.method === 'POST')).toBe(false);
 });

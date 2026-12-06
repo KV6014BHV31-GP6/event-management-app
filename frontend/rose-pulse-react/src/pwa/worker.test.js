@@ -26,6 +26,8 @@ function harness({windows = [{id: "initiator", url: "http://127.0.0.1:5205/"}],
     },
     caches,
     URL,
+    Response,
+    Headers,
     Request: class extends Request {
       constructor(path, options) {
         super(new URL(path, "http://127.0.0.1:5205"), options);
@@ -48,6 +50,18 @@ function harness({windows = [{id: "initiator", url: "http://127.0.0.1:5205/"}],
   return { handlers, cache, caches, context };
 }
 describe("production public AppShell boundary", () => {
+  it.each([502, 503, 403, 404])("uses a marked public fallback only for transient failures (%s)", async status => {
+    const {handlers, cache, context} = harness();
+    const original = new Response('<html lang="en"></html>');
+    cache.match.mockResolvedValue(original);
+    context.fetch.mockResolvedValue(new Response("error", {status}));
+    const respondWith = vi.fn();
+    handlers.fetch({request: {method:"GET", mode:"navigate", url:context.self.location.origin+"/?view=offline", headers:new Headers()}, respondWith});
+    const response = await respondWith.mock.calls[0][0];
+    expect(response.status).toBe(status >= 500 ? 200 : status);
+    expect((await response.text()).includes("data-shell-unavailable")).toBe(status >= 500);
+    expect(await original.text()).not.toContain("data-shell-unavailable");
+  });
   it("never registers in Vite development mode", async () => {
     const register = vi.fn();
     expect(

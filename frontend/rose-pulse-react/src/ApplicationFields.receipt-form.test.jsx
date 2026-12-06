@@ -2,6 +2,7 @@ import React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { ApplicationOptions, ApplicationSummary, applicationSources } from "./ApplicationFields.jsx";
+import { changeLanguage } from "./i18n/index.js";
 
 it("reviews selected option labels and returns focus to the selected fields without submitting", () => {
   const submit = vi.fn(event => event.preventDefault());
@@ -35,4 +36,17 @@ it("reviews selected option labels and returns focus to the selected fields with
   fireEvent.click(within(summary).getByRole("button", { name: "Edit Source" }));
   expect(source).toHaveFocus();
   expect(submit).not.toHaveBeenCalled();
+});
+
+it("updates the review's empty income label when the language changes", async () => {
+  try {
+    await changeLanguage('en');
+    render(<form><select aria-label="Income" name="income_band_code" defaultValue=""><option value="">Not provided</option></select>
+      <ApplicationSummary defaultOpen /></form>);
+    expect(screen.getByText('Not provided', { selector: 'dd' })).toBeInTheDocument();
+    await changeLanguage('ms');
+    expect(await screen.findByText('Tidak diberikan', { selector: 'dd' })).toBeInTheDocument();
+  } finally {
+    await changeLanguage('en');
+  }
 });

@@ -1,0 +1,180 @@
+/* Candidate accessibility and layout refinement, layered on the adopted R4 shell. */
+:root {
+  --forest: #173c30;
+  --green: #24664e;
+  --muted: #4d6155;
+  --line: #d4ddd4;
+}
+body { color: #20372e; background: var(--cream); }
+.sidebar { background: #245d49; color: #f6faf6; }
+.sidebar .nav-item { color: #f6faf6; }
+.sidebar .nav-item.is-active { color: #173c30; }
+.sidebar-note { color: #eff7f0; border-color: #91b4a1; }
+.eyebrow, .page-heading .eyebrow { color: #4b6152; font-size: 12px; line-height: 1.5; letter-spacing: .06em; }
+.community-intro .eyebrow { color: var(--forest); font-size: 14px; letter-spacing: 0; }
+.hero .eyebrow, .auth-story .eyebrow { color: #fff; }
+.back-link, .footer > a { color: #345744; }
+.text-link, .text-button { color: #245d49; }
+.detail-action > .text-link { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 0; line-height: 1.4; }
+.event-card { border-color: #d4ddd4; }
+.event-card:focus-within { outline: 2px solid #9b6c20; outline-offset: 3px; }
+.event-meta, .event-meta small, .card-registration-details, .synthetic-disclosure { color: #4d6155; }
+.card-body .registration-window, .card-body .event-meta small { font-size: 14px; line-height: 1.5; }
+.pagination { gap: 10px; }
+.pagination input, .pagination select, .browse-controls select { font-size: 16px; min-height: 44px; }
+.pagination button, .pagination a { min-width: 44px; min-height: 44px; }
+.notice { font-size: 14px; line-height: 1.55; }
+input::placeholder, textarea::placeholder { color: #596d60; opacity: 1; }
+@media (max-width: 700px) {
+  .masthead { background: #245d49; }
+  .workspace { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
+  .mobile-menu, .toolbar-account > .button, .language-button { min-height: 44px; }
+  .search input { font-size: 16px; }
+  .mobile-nav { padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
+  .mobile-nav > a { flex: 1 1 0; min-width: 0; min-height: 60px; padding: 4px 2px; color: #4b6152; font-size: 12px; line-height: 1.2; text-align: center; }
+  .mobile-nav > a.is-active { color: #174b37; }
+  .mobile-nav > a span { overflow-wrap: anywhere; }
+  .footer > span:nth-child(2) { display: block; flex-basis: 100%; color: #4d6155; font-size: 13px; }
+  .footer > a { font-size: 14px; min-height: 44px; display: inline-flex; align-items: center; }
+  .browse-controls, .browse-controls label, .pagination, .pagination label { font-size: 14px; line-height: 1.5; }
+  .pagination { flex-wrap: wrap; }
+  .section-heading .eyebrow, .page-heading .eyebrow, .auth-panel > .eyebrow { font-size: 12px; }
+  .detail-action .quota-summary > div, .event-facts > div { font-size: 14px; line-height: 1.5; }
+  .notice .text-button { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto; }
+}
+
+/* UX2: readable navigation across role workspaces. */
+.sidebar-close { display: none; }
+.sidebar .nav-item { min-height: 44px; line-height: 1.35; }
+@media (min-width: 951px) {
+  .sidebar .nav-item > svg { display: block; width: 18px; height: 18px; }
+  .sidebar .nav-item { gap: 10px; padding-inline: 12px; }
+}
+@media (max-width: 700px) {
+  .sidebar { width: min(300px, 88vw); padding-top: 20px; }
+  .sidebar-mark { padding-right: 48px; }
+  .sidebar-close { display: inline-flex; position: absolute; top: 18px; right: 12px; min-width: 44px; min-height: 44px; color: #fff; background: transparent; }
+  .sidebar nav { gap: 4px; }
+  .sidebar .nav-item { padding-block: 10px; }
+}
+/* Help and profile: readable task guidance with a compact account summary. */
+.help-content { max-width: 72ch; padding-top: 0; }
+.help-content h2 { margin: 28px 0 8px; font-size: 20px; line-height: 1.35; }
+.help-content p { color: #40594b; font-size: 16px; line-height: 1.6; }
+.help-content .text-link { min-height: 44px; display: inline-flex; align-items: center; }
+.profile-panel { text-align: left; margin-inline: 0; padding: 24px; }
+.profile-panel h2 { font-size: 22px; line-height: 1.35; margin: 12px 0 4px; overflow-wrap: anywhere; }
+.profile-panel > p { font-size: 14px; line-height: 1.5; margin-bottom: 8px; }
+.profile-panel > .small { margin: 12px 0 0; }
+.profile-panel .button { margin: 8px 0 0; }
+.profile-panel .avatar-large { margin: 0 0 12px; }
+
+/* Shared shell: keep the established green and warm paper palette, while
+   making navigation and task surfaces easier to scan across roles. */
+.sidebar {
+  background: #194f3d;
+  box-shadow: 2px 0 16px #153b3010;
+}
+.sidebar-mark { margin-bottom: 32px; }
+.sidebar .nav-item {
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background-color .18s ease, color .18s ease;
+}
+.sidebar .nav-item:hover { background: #ffffff18; }
+.sidebar .nav-item.is-active,
+.sidebar .nav-item.is-active:hover {
+  background: #f0dfba;
+  color: #173c30;
+  box-shadow: inset 3px 0 #be9252;
+}
+.sidebar-note { border-color: #82aa97; }
+.masthead-title { font-weight: 650; letter-spacing: -.025em; }
+.toolbar-account { flex-wrap: wrap; justify-content: flex-end; }
+.language-button { background: #fff; }
+.language-button:hover { background: #eef5f0; }
+.language-popover {
+  border-radius: 14px;
+  box-shadow: 0 12px 36px #173c3024;
+}
+.language-options { border: 0; margin: 10px 0; }
+.language-options button { min-height: 40px; }
+.search:focus-within { border-color: #35765b; box-shadow: 0 0 0 3px #35765b22; }
+
+/* Discovery and task sections use the same restrained surface treatment. */
+.community-intro {
+  background: #e8f1e9;
+  border: 1px solid #d4e5d8;
+  border-radius: 18px;
+}
+.community-intro h1 { color: #173c30; }
+.section-heading h2, .page-heading h1 { color: #173c30; }
+.event-card {
+  background: #fff;
+  border: 1px solid #d8e2d8;
+  border-radius: 14px;
+  overflow: hidden;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.event-card:hover { border-color: #adc7b5; box-shadow: 0 8px 24px #173c3012; }
+.card-body h3 { color: #173c30; }
+.form-surface, .account-section, .account-recovery, .detail-action,
+.journey-section, .record-card {
+  border-color: #d8e2d8;
+  box-shadow: 0 3px 14px #173c3008;
+}
+.field input:not([type=checkbox]):not([type=radio]),
+.field select, .field textarea {
+  background: #fff;
+  border-color: #b9cbbd;
+}
+.field input:focus, .field select:focus, .field textarea:focus {
+  border-color: #35765b;
+}
+.journey-section > summary { color: #173c30; }
+
+@media (min-width: 701px) and (max-width: 950px) {
+  :root { --sidebar: 180px; }
+  .sidebar { padding-inline: 12px; }
+  .sidebar .brand { justify-content: flex-start; gap: 7px; }
+  .sidebar .brand > span { display: block; }
+  .sidebar .brand strong { font-size: 13px; }
+  .sidebar .nav-item { gap: 8px; padding-inline: 8px; }
+}
+@media (max-width: 700px) {
+  .masthead { background: #194f3d; }
+  .mobile-nav {
+    background: #fff;
+    border-top: 1px solid #d8e2d8;
+    box-shadow: 0 -4px 18px #173c300b;
+  }
+  .mobile-nav > a { border-radius: 9px; }
+  .mobile-nav > a.is-active { background: #e8f1e9; }
+  .community-intro { border-radius: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar .nav-item, .event-card { transition: none; }
+}
+/* Keep the menu anchored to the toolbar when the account buttons fill a phone. */
+@media (max-width:600px) {
+  .toolbar .language-control, .toolbar .toolbar-account { position: static; }
+  .toolbar .language-popover { top:56px; right:12px; width:min(280px,calc(100% - 24px)); }
+  .language-options button {min-height:44px;}
+}
+.workspace .footer, .workspace .footer > span { color: #496354; }
+
+.review-location {scroll-margin-top:72px}
+.review-result {padding:12px 16px; background:#ebf4ed; border-left:3px solid #266b53; border-radius:0 12px 12px 0; color:#193f31;}
+.review-reference p {overflow-wrap:anywhere;}
+.review-reference summary,.review-profile summary {min-height:42px;align-content:center}
+
+.footer .site-information {color:#315d4b;font-size:14px;max-width:55ch}
+.site-information summary {min-height:38px;align-content:center;cursor:pointer}
+.site-information p {line-height:1.55}
+
+.review-result dd::first-letter { text-transform: uppercase; }
+@media (min-width: 640px) { .review-profile dl.receipt { grid-template-columns: max-content minmax(0, 1fr); column-gap: 1.5rem; } }

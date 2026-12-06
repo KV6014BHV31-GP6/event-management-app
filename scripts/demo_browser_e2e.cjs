@@ -44,13 +44,23 @@ function draftIdentity(rows) {
   return rows.map(row=>({id:row.client_submission_id,event:row.event_public_id,application:row.application})).sort((a,b)=>a.id.localeCompare(b.id));
 }
 
+const en = require("../frontend/rose-pulse-react/src/i18n/en.json");
+
 async function exactOfflineDraftCard(page, record, eventId) {
   assert.equal(record.event_public_id,eventId,'Draft belongs to another event');
   assert.match(record.client_submission_id,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
-  const heading=page.getByRole('heading',{name:'Draft '+record.client_submission_id.slice(-8),exact:true});
-  const row=page.locator('.offline-queue article.registration-row').filter({has:heading});
+  const reference=en['Draft {{reference}}'].replace('{{reference}}',record.client_submission_id.slice(-8));
+  const row=page.locator('.offline-queue article.registration-row').filter({has:page.getByText(reference,{exact:true})});
   await row.waitFor({state:'visible'});
   assert.equal(await row.count(),1,'Draft reference suffix must identify exactly one visible card');
+  await row.getByRole('heading',{name:record.application.first_name+' '+record.application.last_name,exact:true}).waitFor();
+  const summary=row.getByText(en['View details'],{exact:true});
+  const ref=row.getByText(reference,{exact:true});
+  await ref.waitFor({state:'hidden'});
+  await summary.click();
+  await ref.waitFor({state:'visible'});
+  await summary.click();
+  await ref.waitFor({state:'hidden'});
   return row;
 }
 
@@ -96,7 +106,7 @@ async function main() {
     assert.equal(response.status(),expected,`Fixture ${method} ${route} status`);
     return response.json();
   }
-  const button=name=>page.getByRole('button',{name,exact:true});
+  const button=name=>page.getByRole('button',{name:en[name] ?? name,exact:true});
   // Wrapping select labels contain their option text in this existing markup.
   const select=label=>page.locator('label').filter({hasText:new RegExp('^'+label)}).locator('select');
   const demoTools=page.locator('details.demo-tools');
@@ -149,9 +159,9 @@ async function main() {
     phase='document-viewer';
     await button('Log out').click();await login('demo_organizer',process.env.SEED_PASSWORD);
     await page.goto(new URL(`?view=operations&event=${fixture.event_public_id}`,base).href,{waitUntil:'networkidle'});
-    await button('Read current event').click();
+    await button('Open event').click();
     await page.getByRole('heading',{name:'CI browser '+process.env.NU_SMOKE_USERNAME,exact:true}).waitFor();
-    await page.getByText('Registration review and booking',{exact:true}).click();
+    await page.getByText(en['Registration review and booking'],{exact:true}).click();
     await button('Choose a registration').click();
     await select('Participant').selectOption(fixture.registration_id);await button('Read registration').click();
     const thumbnail=page.getByRole('img',{name:'Document thumbnail: ci-private-synthetic.png',exact:true});
@@ -188,7 +198,7 @@ async function main() {
       for(const [label,value]of Object.entries({'First name':'CIOffline'+i,'Last name':'Synthetic','Phone':'000000000'+i,'National ID':process.env.NU_SMOKE_USERNAME+'-offline-'+i}))await page.getByLabel(label,{exact:true}).fill(value);
       await select('Gender').selectOption('female');
       await select('Age group').selectOption('18_29');
-      await page.getByLabel('I confirm every value is synthetic test data.',{exact:true}).check();
+      await page.getByLabel(en['I confirm every value is synthetic test data.'],{exact:true}).check();
       json(`local-save-intent-${i}.json`,{ordinal:i,event_public_id:fixture.event_public_id},privateDir);
       await button('Save draft on this device').click();
       await page.waitForFunction(expected=>
@@ -202,7 +212,7 @@ async function main() {
       assert.equal(matching[0].state,'draft','Newly saved draft must not already be queued');
       const draftCard=await exactOfflineDraftCard(page,matching[0],fixture.event_public_id);
       await draftCard.getByRole('button',{name:'Queue for manual sync',exact:true}).click();
-      await page.getByText('Draft added to the local pending queue. Nothing has been sent.',{exact:true}).waitFor();
+      await page.getByText(en['Draft added to the local pending queue. Nothing has been sent.'],{exact:true}).waitFor();
     }
     const before=await stored(page);assert.equal(before.drafts.length,3);assert(before.drafts.every(row=>row.state==='pending_sync'));
     json('offline-before-reload.json',before,privateDir);
@@ -210,7 +220,7 @@ async function main() {
     // A reload loses live auth. Unlock only the product's previously verified synthetic identity.
     const unlock=button('Unlock local synthetic drafts');
     if(await unlock.count()){
-      await page.getByLabel('I understand this unlocks unencrypted synthetic local data only.',{exact:true}).check();await unlock.click();
+      await page.getByLabel(en['I understand this unlocks unencrypted synthetic local data only.'],{exact:true}).check();await unlock.click();
     }
     for(const originalDraft of before.drafts)
       await exactOfflineDraftCard(page,originalDraft,fixture.event_public_id);
@@ -242,13 +252,13 @@ async function main() {
     await revealDemoControls();
     await button('Lose next sync acknowledgement').click();
     const sendStart=responses.length;await button('Manually sync selected event').click();
-    await page.getByText('Saved batch needs reconciliation',{exact:true}).waitFor();
+    await page.getByText(en['Saved batch needs reconciliation'],{exact:true}).waitFor();
     assert(sentEnvelope);const unknown=await stored(page);json('unknown-after-real-success.json',unknown,privateDir);
     assert.equal(unknown.batches.length,1);assert.equal(unknown.batches[0].batch_id,sentEnvelope.batch_id);assert.equal(unknown.batches[0].state,'needs_review');
     assert.deepEqual(sentEnvelope.items.map(i=>i.client_submission_id).sort(),before.drafts.map(d=>d.client_submission_id).sort());
     await page.screenshot({path:path.join(out,'lost-ack-needs-review.png')});
     await button('Reconcile saved batch').click();
-    await page.getByText('Saved batch needs reconciliation',{exact:true}).waitFor({state:'detached'});
+    await page.getByText(en['Saved batch needs reconciliation'],{exact:true}).waitFor({state:'detached'});
     const reconciled=await stored(page);json('reconciled.json',reconciled,privateDir);
     assert.equal(reconciled.batches[0].state,'synced');assert(reconciled.drafts.every(d=>d.state==='synced'&&d.batch_id===sentEnvelope.batch_id));
     const sync=responses.slice(sendStart);const posts=sync.filter(r=>r.path.endsWith('/offline-batches')&&r.method==='POST');

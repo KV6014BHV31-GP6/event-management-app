@@ -12,6 +12,58 @@ const document = label => ({
 const input = documents => ({ event_public_id: event.public_id, documents, syntheticConfirmed: true,
   application: { first_name: "Synthetic" }, retentionDays: 1 });
 
+it("bounds file uploads to the same 25 IDs sent in the batch", async () => {
+  const store = createOfflineStore({name:crypto.randomUUID()});
+  await store.saveEvent(actor,event,{verifiedOnline:true});
+  for (let n = 0; n < 26; n++) {
+    const draft = await store.saveDraft(actor,input([document("Synthetic" + n)]));
+    await store.queue(actor,draft.client_submission_id);
+  }
+  const uploads = [];
+  const api = {
+    offlineDocument: async (_, {draftId}) => { uploads.push(draftId); return {id:"0".repeat(26)}; },
+    submitOfflineBatch: async (_, request) => {
+      expect(request.items.map(row => row.client_submission_id)).toEqual(uploads);
+      return {items:request.items.map(({client_submission_id}) => ({client_submission_id,outcome:"accepted"}))};
+    },
+  };
+  await createManualSync({store,api,verifyIdentity:async()=>({actor})}).sync(actor,event.public_id);
+  expect(uploads).toHaveLength(25);
+  expect((await store.drafts(actor)).filter(row=>!row.batch_id)).toMatchObject([{documents:[{state:"local"}]}]);
+  await store.close();
+});
+
+it("preserves mixed deadlines and unreviewed bytes even for an older earliest-expiry batch", async () => {
+  const name = crypto.randomUUID();
+  let now = Date.now();
+  const store = createOfflineStore({name, now:()=>now});
+  await store.saveEvent(actor,event,{verifiedOnline:true});
+  const doc = document("Long");
+  const short = await store.saveDraft(actor,input([]));
+  const long = await store.saveDraft(actor,{...input([doc]),retentionDays:7});
+  for (const draft of [short,long]) await store.queue(actor,draft.client_submission_id);
+  await store.updateDocument(actor,long.client_submission_id,doc.operation_id,"uploaded",{id:"file"});
+  const batch = await store.prepareBatch(actor,event.public_id);
+  await store.applyReceipts(actor,batch.batch_id,[
+    {client_submission_id:short.client_submission_id,outcome:"accepted"},
+    {client_submission_id:long.client_submission_id,outcome:"duplicate"},
+  ]);
+  const raw = await openDB(name);
+  await raw.put("batches",{...await raw.get("batches",batch.key),expires_at:short.expires_at});
+  raw.close();
+  await store.close();
+  now = short.expires_at + 1;
+  expect(await store.purgeExpired(actor)).toBe(0);
+  expect(await store.deleteActor(actor,{confirmed:true})).toBe(0);
+  expect((await store.documentBytes(actor,long.client_submission_id,doc.operation_id)).byteLength).toBe(doc.file.size);
+  await store.reviewReceipt(actor,long.client_submission_id);
+  expect(await store.purgeExpired(actor)).toBe(0);
+  expect((await store.batch(actor,batch.batch_id)).request).toEqual(batch.request);
+  now = long.expires_at + 1;
+  expect(await store.purgeExpired(actor)).toBe(2);
+  await store.close();
+});
+
 it("preserves a v1 draft when an older tab blocks the file-store upgrade", async () => {
   const name = crypto.randomUUID();
   const legacy = await openDB(name, 1, { upgrade(db) {

@@ -3197,3 +3197,40 @@ summary:focus-visible { outline: 3px solid #bd8d3c; outline-offset: 4px; }
 .document-file-name { overflow-wrap: anywhere; min-width: 0; }
 .file-upload-actions { display: grid; gap: .375rem; align-content: start; }
 .document-pdf { display: block; max-width: 100%; min-height: min(30rem, 60vh); border: 0; }
+.participant-waitlist { border-left: 3px solid #287456; padding: 12px 16px; margin: 12px 0; background: #f2f7f1; overflow-wrap: anywhere; }
+.participant-waitlist p { margin: 8px 0; }
+.participant-waitlist label { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0; }
+.participant-waitlist input[type="checkbox"] { width: 20px; height: 20px; flex: none; }
+.participant-waitlist .form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.registration-row .record-secondary { display: none; }
+.registration-row .record-main { min-width: 0; }
+@media (max-width: 680px) {
+  .registration-row { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+  .registration-row .record-icon { display: none; }
+  .registration-row > .status { order: -1; margin: 0; align-self: flex-start; }
+  .registration-row .record-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+}
+@media (max-width: 600px) { .application-success .form-actions { display: grid; grid-template-columns: minmax(0,1fr); } .application-success .form-actions .button { width: 100%; overflow-wrap: normal; } }
+
+/* Registration list: readable controls and compact cards at every width. */
+.registration-filters {display:flex; gap:12px; align-items:end; flex-wrap:wrap;}
+.registration-status-filter {display:grid; gap:6px; min-width: min(100%, 200px); font-size:14px; font-weight:600; color:var(--forest);}
+.registration-status-filter select {min-height:44px; padding:8px 12px; border:1px solid #b9c9bd; border-radius:6px; background:#fff; color:#193e33; font:inherit;}
+.registration-filters > .refresh-records {min-height:44px; margin:0; padding:8px 14px; font-size:14px; color:#204f40;}
+.registration-row {align-items:flex-start; gap:16px; padding:20px;}
+.registration-row .record-main {flex:1 1 360px; min-width:0;}
+.registration-row .record-main h3 {font-size:18px; line-height:1.35; margin:0 0 8px;}
+.registration-row .record-main > .status {display:inline-flex; margin:0 0 8px; font-size:13px;}
+.registration-row .record-main p {font-size:14px; line-height:1.5; margin:4px 0;}
+.registration-row .record-main .record-reference {font-size:13px; color:#53695c; overflow-wrap:anywhere;}
+.registration-row .record-actions {align-items:center; margin:0; justify-content:flex-start;}
+.registration-row .record-actions .button {min-height:44px;}
+.registration-row .cancel-confirm {width:100%; flex-basis:100%;}
+.registration-row :focus-visible, .registration-filters :focus-visible {outline:3px solid #a67b25; outline-offset:3px;}
+.participant-waitlist strong {font-size:15px; line-height:1.4;}
+@media(max-width:680px) {
+  .registration-row {display:flex; flex-direction:column; align-items:stretch; gap:12px; padding:16px;}
+  .registration-row .record-main {flex:0 1 auto;}
+  .registration-row .record-actions {justify-content:flex-start;}
+  .registration-status-filter {flex:1 1 180px;}
+}

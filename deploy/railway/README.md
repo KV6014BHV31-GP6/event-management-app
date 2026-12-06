@@ -109,6 +109,27 @@ additive schema and fix forward rather than force NOT NULL or erase history.
 Uninstalling or leaving the trigger blank makes future startup refuse an
 incomplete schema, rather than installing a hidden default.
 
+## Self-reported income groups for synthetic staging, 2026-12-06
+
+Stage `NU_STAGING_INCOME_OPERATION=nu-staging-income-self-report-20261206-v1`
+on the existing `rose-pulse-web` service together with the exact source pins.
+The startup operation runs after database verification and requires the
+original registration-group migration receipt, the five exact existing age
+groups and the three original active income categories. It inserts the three
+active income codes and labels `B40`, `M40` and `T20` in one transaction and
+records a separate receipt. It refuses unexpected lookups or collisions and
+verifies the exact rows on repeat runs. It preserves prior lookups, receipts
+and registration data so historical records and saved offline applications
+keep their original classifications. Income stays optional and self-reported.
+The application uses no income thresholds or eligibility decisions here.
+
+Check `NU self-reported income staging: APPLIED` or `ALREADY_APPLIED` in
+startup logs and verify the three options in the public new-registration
+journey. If startup fails, inspect the scoped receipt and lookup state before
+retrying. For web recovery follow the exact source pin procedure and preserve
+the additive lookup rows and receipts, including any values already used in
+new registrations.
+
 ## Ben offline documents release, 2026-11-29
 
 This authorized release publishes the frozen Ben product plus an additive

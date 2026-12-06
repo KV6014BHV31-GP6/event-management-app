@@ -20,8 +20,26 @@ from src.phase2.offline_documents import document_operation
 from src.phase2.schemas import SyncBatch,BatchReceipt,ItemReceipt,OfflineDocumentReceipt
 from src.files.schemas import FileReference
 from src.phase2 import assets,sync
+from src.journey.models import JourneyState
+from src.journey.policy import fresh, assignment_active, workflow
 
 router=APIRouter(prefix='/api/v2',tags=['Phase2'])
+
+@router.get('/me/leader-events')
+async def leader_events(response:Response,user:UserModel=Depends(get_current_user),db:AsyncSession=Depends(get_async_db)):
+    response.headers['Cache-Control']='no-store'
+    actor=await fresh(db,user.id)
+    if actor.role.value!='leader':raise HTTPException(403,'Leader required.')
+    rows=(await db.execute(select(JourneyState,EventModel).join(EventModel,JourneyState.event_id==EventModel.id)
+        .where(JourneyState.kind=='leader').order_by(EventModel.start_time,EventModel.id))).all()
+    events=[]
+    for assignment,event in rows:
+        if assignment.data.get('leader_id')!=actor.id or not await assignment_active(db,assignment):continue
+        work=await workflow(db,event)
+        if not work:continue
+        events.append({'public_id':event.public_id,'title':event.title,'workflow':{'state':work.data['state']},
+                       'reserved_quota':assignment.data['reserved_quota']})
+    return {'events':events}
 
 @router.get('/me/events',response_model=PaginatedEventResponse)
 async def owned_events(page:int=Query(1,ge=1),page_size:int=Query(20,ge=1,le=100,alias='pageSize'),user:UserModel=Depends(get_current_user),db:AsyncSession=Depends(get_async_db)):

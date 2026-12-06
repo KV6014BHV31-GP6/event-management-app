@@ -71,6 +71,11 @@ class RegistrationResponse(BaseModel):
     event_timezone: str | None = None
     event_start_time: datetime | None = None
     event_end_time: datetime | None = None
+    offer: dict | None = None
+    offer_expired: bool = False
+    confirmation_method: str | None = None
+    arrived: bool = False
+    can_cancel: bool | None = None
     review_reason: str | None = None
     correction_reason: str | None = None
     created_at: datetime

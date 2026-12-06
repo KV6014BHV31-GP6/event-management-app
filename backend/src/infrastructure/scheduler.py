@@ -5,7 +5,8 @@ import os
 from contextlib import asynccontextmanager
 from sqlalchemy import select
 from src.core.database import AsyncSessionLocal
-from src.events.models import EventModel
+from src.events.models import EventModel, EventStatusEnum
+from src.registrations.models import RegistrationModel, RegistrationStatusEnum
 from src.journey import allocation, policy
 from src.journey.models import JourneyState
 from src.notifications.service import NotificationService
@@ -24,21 +25,25 @@ async def process_pending_notifications_job(session_factory=AsyncSessionLocal):
 
 
 async def reconcile_waitlist_job(session_factory=AsyncSessionLocal):
-    instant = policy.now()
+    # Eligibility, assignments and deadlines can change while a hold is live.
+    # Recheck each affected event under its own lock, including legacy events.
     async with session_factory() as db:
-        offers = (await db.execute(select(
-            JourneyState.event_id, JourneyState.data, EventModel.end_time
-        ).join(EventModel, EventModel.id == JourneyState.event_id).where(
+        holds = select(JourneyState.event_id).where(
             JourneyState.kind == 'offer', JourneyState.data['state'].as_string() == 'offered'
-        ))).all()
-        event_ids = {event_id for event_id, data, end_time in offers
-                     if min(policy.dt(data['expires_at']), policy.dt(end_time)) <= instant}
+        )
+        # Disabling a leader can free reserved quota without any existing hold.
+        # Acquire the event lock here, outside the account access transaction.
+        queues = select(RegistrationModel.event_id).join(
+            EventModel, EventModel.id == RegistrationModel.event_id
+        ).where(RegistrationModel.status == RegistrationStatusEnum.waiting,
+                EventModel.status == EventStatusEnum.active, EventModel.end_time > policy.now())
+        event_ids = (await db.scalars(holds.union(queues))).all()
     for event_id in sorted(event_ids):
         async with session_factory.begin() as db:
             event = await db.scalar(select(EventModel).where(EventModel.id == event_id)
                                     .with_for_update().execution_options(populate_existing=True))
             work = await policy.workflow(db, event) if event else None
-            if work and work.data['state'] == 'published' and await allocation.reconcile(db, event):
+            if event and (not work or work.data['state'] == 'published') and await allocation.reconcile(db, event):
                 await policy.bump(db, event)
 
 

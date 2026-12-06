@@ -1,0 +1,45 @@
+.application-primary .journey-form:has(.application-guide) > h3 {display:none}
+.application-primary .application-guide {display:flex; flex-wrap:wrap; gap:4px; margin-block:4px 16px; border-block:1px solid #c9d8d1; padding:4px 0}
+.application-guide button {background:transparent; color:#215948; border:0; font:inherit; font-weight:650; font-size:.93rem; min-height:44px; cursor:pointer; padding:.5rem .65rem; border-radius:6px}
+.application-guide-progress {display:flex; align-items:center; margin-inline-end:auto}
+.application-guide button:hover {background:#e7f0eb; text-decoration:underline}
+.application-guide-progress span {background:#e7f0eb; padding:3px 7px; margin-inline-start:4px; border-radius:5px; font-variant-numeric:tabular-nums}
+.application-guide button:focus-visible {outline:3px solid #956511; outline-offset:1px}
+.application-primary .application-entry {min-width:0}
+.application-primary .participant-fields .field label > .muted {display:inline; font-size:.8rem; font-weight:400}
+.application-primary .application-summary {align-self:start; margin:0; padding:1rem; background:#f3f7f2; border-radius:12px}
+.application-primary .application-summary > summary .small {display:block; font-weight:400; padding-top:3px}
+.application-primary .application-summary .receipt {display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:0; padding:0}
+.application-primary .application-summary .receipt > :is(dt,dd) {padding:7px 3px; margin:0; border-bottom:1px solid #d7e2db; align-content:center; min-width:0; overflow-wrap:anywhere}
+.application-primary .application-summary .receipt dd .text-button {min-height:32px; margin-inline-start:4px}
+.supporting-file-picker[data-pending="false"] .file-upload-actions {display:none}
+.supporting-file-picker[data-pending="true"] .file-upload-actions {padding:12px; background:#f3f7f2; border-inline-start:3px solid #356752}
+@media(min-width:1150px) {
+  .journey-section.application-primary .application-fields-group.application-columns {
+    display:grid; grid-template-columns:minmax(0,1.4fr) minmax(280px,1fr); gap:18px 28px; align-items:start
+  }
+  .application-columns .application-guide {grid-column:1/-1; margin:0}
+}
+@media(max-width:640px) {
+  .application-guide-progress {width:100%}
+  .application-guide-progress button {text-align:start}
+  .application-guide > button {flex:1}
+  .application-primary .application-summary {margin-top:14px; padding:12px}
+}
+
+.skip-link:not(:focus) { clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+.journey-workspace:has(.application-event-context) > .page-heading .eyebrow { display:none }
+.journey-workspace .application-event-context {border-inline-start:4px solid #336752; padding:12px 16px}
+.journey-workspace .application-event-context :is(h2,p,details) {margin-block:2px 4px}
+.journey-section.application-primary > p.notice {padding:0; border:none; background:none; margin:8px 0; line-height:1.48; color:#334f46; font-size:.875rem}
+.journey-section.application-primary > p.notice:first-of-type {color:#64531f}
+.journey-section.application-primary > p.small {line-height:1.45; margin:8px 0}
+.application-primary > summary {padding-block:4px}
+.journey-section.application-primary > form {padding:0}
+@media(max-width:640px) {
+  .journey-workspace:has(.application-event-context) > .page-heading {gap:6px; margin-bottom:8px}
+  .journey-workspace:has(.application-event-context) > .page-heading h1 {font-size:1.36rem; line-height:1.2; margin:0}
+  .journey-workspace:has(.application-event-context) > .page-heading button {background:none; text-decoration:underline; min-height:40px; padding:6px 0}
+  .journey-workspace .application-event-context p {font-size:.875rem; line-height:1.4}
+  .journey-workspace .application-event-context h2 {font-size:1.14rem; line-height:1.3}
+}

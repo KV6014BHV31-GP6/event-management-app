@@ -1,0 +1,45 @@
+/* Organizer operations: emphasize decisions and show each quota pool without changing the data. */
+.organizer-workbench .journey-task-actions { gap: 8px; margin: 16px 0 8px; }
+.organizer-workbench .journey-task-actions .button { min-height: 44px; }
+.organizer-workbench .organizer-overview { border-color: #bdd0c1; padding: 24px; }
+.organizer-overview-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; }
+.organizer-overview-heading h2 { margin: 0; }
+.organizer-kicker { margin: 0 0 6px; color: #456354; font-size: 12px; font-weight: 700; letter-spacing: .05em; }
+.organizer-overview-heading .text-button { min-height: 44px; text-align: left; }
+.organizer-counts { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 0; margin: 20px 0 24px; border-block: 1px solid #d4ddd4; }
+.organizer-counts > div { padding: 14px 12px; border-inline-start: 1px solid #d4ddd4; }
+.organizer-counts > div:first-child { border-inline-start: 0; padding-inline-start: 0; }
+.organizer-counts dt { color: #40594b; font-size: 14px; line-height: 1.35; }
+.organizer-counts dd { margin: 4px 0 0; color: #173c30; font-size: 28px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.organizer-pools h3 { margin: 0 0 10px; font-size: 16px; }
+.organizer-pools p { margin: 10px 0 0; color: #40594b; font-size: 13px; line-height: 1.5; }
+.organizer-table-scroll { max-width: 100%; overflow-x: auto; }
+.organizer-pools table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
+.organizer-pools th, .organizer-pools td { padding: 10px 12px; border-bottom: 1px solid #d4ddd4; vertical-align: top; font-variant-numeric: tabular-nums; }
+.organizer-pools th:first-child { padding-inline-start: 0; }
+.organizer-pools thead th { color: #40594b; font-weight: 600; line-height: 1.3; }
+.organizer-workbench .journey-section summary:focus-visible, .organizer-workbench .text-button:focus-visible { outline: 3px solid #9b6c20; outline-offset: 3px; }
+@media (max-width: 700px) {
+  .organizer-workbench .organizer-overview { padding: 18px 16px; }
+  .organizer-overview-heading { align-items: start; flex-direction: column; gap: 4px; }
+  .organizer-counts { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .organizer-counts > div:nth-child(3) { border-inline-start: 0; padding-inline-start: 0; }
+  .organizer-counts > div:nth-child(n+3) { border-top: 1px solid #d4ddd4; }
+  .organizer-pools table, .organizer-pools tbody, .organizer-pools tr { display: block; }
+  .organizer-pools thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .organizer-pools tr { border-top: 1px solid #d4ddd4; padding: 12px 0; }
+  .organizer-pools tbody th { display: block; padding: 0 0 8px; border: 0; text-transform: capitalize; }
+  .organizer-pools td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 4px 0; }
+  .organizer-pools td::before { content: attr(data-label); color: #40594b; }
+}
+
+.organizer-pending { margin: 0 0 24px; }
+.organizer-pending h3 { margin: 0 0 8px; font-size: 16px; }
+.organizer-pending p { color: #40594b; font-size: 13px; line-height: 1.5; margin: 8px 0; }
+.organizer-pending ul { list-style: none; padding: 0; margin: 0; }
+.organizer-pending li { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid #d4ddd4; }
+.organizer-pending .text-button { min-height: 44px; text-align: end; }
+
+.organizer-diagnostics { margin-block-start: 20px; padding: 16px; border: 1px solid #d4ddd4; border-radius: 8px; }
+.organizer-diagnostics summary { cursor: pointer; font-weight: 600; }
+.organizer-diagnostics summary:focus-visible { outline: 3px solid #9b6c20; outline-offset: 3px; }

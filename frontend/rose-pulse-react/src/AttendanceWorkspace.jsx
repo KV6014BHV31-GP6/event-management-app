@@ -9,6 +9,7 @@ const actionStatus = {
   accepted: 'Arrival confirmed by server',
   needs_review: 'Check server status',
   conflict: 'Check server status',
+  rejected: 'Rejected',
   discarded: 'Discarded',
 };
 
@@ -91,42 +92,14 @@ function ScopedAttendanceWorkspace({ runtime, client, actor, eventId, onError, o
     (filter === 'all' || isArrived(row) === (filter === 'arrived')));
   const reconciliationRequired = unresolved.filter(action => !isUnsentAttendance(action));
 
-  return <section className="journey-section attendance-workspace">
-    <h2>{tr('Check-in')}</h2>
-    <p>{tr('Find an approved participant and check them in.')}</p>
+  return <section className="attendance-workspace" aria-labelledby={id + '-title'}>
+    <h2 id={id + '-title'} className="sr-only">{tr('Check-in')}</h2>
+    {!snapshot && <p>{tr('Find an approved participant and check them in.')}</p>}
     <button className="button button-quiet" disabled={busy} onClick={preload}>{tr('Download approved roster')}</button>
     {message && <p role="status">{message}</p>}
     {snapshot && <>
       {snapshot.snapshot.event?.event?.title && <h3>{snapshot.snapshot.event.event.title}</h3>}
       <p>{tr('Roster saved on this device')} · {new Date(snapshot.saved_at).toLocaleString(locale())}</p>
-      <p>{tr('Totals use the downloaded roster and server confirmations.')}</p>
-    </>}
-
-    <dl className="attendance-totals">
-      <div><dt>{tr('Expected')}</dt><dd>{snapshot ? participants.length : '?'}</dd></div>
-      <div><dt>{tr('Server-confirmed arrivals')}</dt><dd>{snapshot ? arrivedCount : '?'}</dd></div>
-      <div><dt>{tr('Not arrived')}</dt><dd>{snapshot ? participants.length - arrivedCount : '?'}</dd></div>
-      <div><dt>{tr('Local actions awaiting confirmation')}</dt><dd>{unresolved.length}</dd></div>
-    </dl>
-
-    <div className="attendance-steps">
-      <div>
-        <h3>{tr('Save check-in on this device')}</h3>
-        <p>{tr('Search the approved roster and save a check-in for each arrival.')}</p>
-      </div>
-      <div>
-        <h3>{tr('Sync and confirm arrivals')}</h3>
-        <p>{tr('Sync when connected and check the saved action for server confirmation.')}</p>
-        <div className="form-actions">
-          <button className="button" disabled={busy || !unresolved.some(action => ['pending', 'needs_review'].includes(action.state))} onClick={send}>{tr('Sync pending attendance')}</button>
-          {!!reconciliationRequired.length && <button className="button button-quiet" disabled={busy} onClick={() => run(async () => {
-            for (const action of reconciliationRequired) await reconcileAttendanceAction({store, actor, eventId, action, client});
-          })}>{tr('Reconcile attendance')}</button>}
-        </div>
-      </div>
-    </div>
-
-    {snapshot && <>
       <div className="attendance-filters">
         <label>{tr('Search approved roster')}
           <input value={query} aria-describedby={id + '-search-help'} onChange={event => setQuery(event.target.value)} />
@@ -145,7 +118,7 @@ function ScopedAttendanceWorkspace({ runtime, client, actor, eventId, onError, o
         const arrived = isArrived(row);
         return <article className="journey-message" key={row.registration_id}>
           <strong>{[row.first_name, row.last_name].filter(Boolean).join(' ')}</strong>
-          <p>{row.phone_hint && <>{row.phone_hint} · </>}{tr(arrived ? 'Arrival confirmed by server' : action ? actionStatus[action.state] || action.state : 'Approved')}</p>
+          <p>{row.phone_hint && <>{row.phone_hint} · </>}{tr(arrived ? 'Arrival confirmed by server' : action ? actionStatus[action.state] || 'Check server status' : 'Approved')}</p>
           <button className="button button-quiet" disabled={busy || arrived || !!action} onClick={() => run(async () => {
             await store.capture(actor, eventId, row.registration_id);
             if (live.current) setMessage(tr('Attendance action saved locally. Arrival is not yet confirmed.'));
@@ -154,12 +127,35 @@ function ScopedAttendanceWorkspace({ runtime, client, actor, eventId, onError, o
       })}
     </>}
 
+    {snapshot && <>
+      <dl className="attendance-totals">
+        <div><dt>{tr('Expected')}</dt><dd>{participants.length}</dd></div>
+        <div><dt>{tr('Server-confirmed arrivals')}</dt><dd>{arrivedCount}</dd></div>
+        <div><dt>{tr('Not arrived')}</dt><dd>{participants.length - arrivedCount}</dd></div>
+        <div><dt>{tr('Local actions awaiting confirmation')}</dt><dd>{unresolved.length}</dd></div>
+      </dl>
+      <p>{tr('Totals use the downloaded roster and server confirmations.')}</p>
+    </>}
+
     <h3>{tr('Saved attendance actions')}</h3>
     {!actions.length && <p>{tr('No saved attendance actions.')}</p>}
+    {unresolved.length > 0 && <>
+      <p>{tr('Sync when connected and check the saved action for server confirmation.')}</p>
+      <div className="form-actions">
+        <button className="button" disabled={busy || !unresolved.some(action => ['pending', 'needs_review'].includes(action.state))} onClick={send}>{tr('Sync pending attendance')}</button>
+        {!!reconciliationRequired.length && <button className="button button-quiet" disabled={busy} onClick={() => run(async () => {
+          for (const action of reconciliationRequired) await reconcileAttendanceAction({store, actor, eventId, action, client});
+        })}>{tr('Reconcile attendance')}</button>}
+      </div>
+    </>}
     {actions.map(action => <article className="journey-message" key={action.attendance_operation_id}>
       <strong>{action.participant_name}</strong>
-      <p>{tr(actionStatus[action.state] || action.state)}{action.reason && <> · {tr(action.reason)}</>}</p>
-      <details><summary>{tr('Action reference')}</summary><p>{action.attendance_operation_id}</p></details>
+      <p>{tr(actionStatus[action.state] || 'Check server status')}</p>
+      <details>
+        <summary>{tr('Action reference')}</summary>
+        <p>{action.attendance_operation_id}</p>
+        {action.reason && <p>{tr(action.reason)}</p>}
+      </details>
       {discardId === action.attendance_operation_id ? <div>
         <p>{tr('Discard this saved check-in? You can save a fresh check-in from the roster.')}</p>
         <div className="form-actions">

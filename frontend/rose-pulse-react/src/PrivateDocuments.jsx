@@ -1,3 +1,4 @@
+import {createPortal} from 'react-dom';
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { tr } from './i18n/index.js';
 const noop = () => () => {};
@@ -39,10 +40,9 @@ function DocumentSession({ runtime, files, thumbnailOnly, contextLabel, initialI
      {tr('View submitted documents')}
    </button>}
  {cards}
- {selected && <DocumentViewer runtime={runtime} files={files} index={selected.index} contextLabel={contextLabel}
+ {selected && <DocumentViewer runtime={runtime} files={files} index={selected.index} contextLabel={contextLabel} trigger={selected.trigger}
    onNavigate={index => setSelected(current => ({ ...current, index }))} onClose={() => {
       setSelected(null);
-      selected.trigger?.focus();
     }} />}</section>;
 }
 function usePrivateBlob(runtime, file, enabled = true, attempt = 0) {
@@ -120,7 +120,7 @@ function DocumentCard({
      {label}
    </button>
  )}
- <span className="small muted">{file.mime_type}</span>
+ <span className="small muted">{file.mime_type?.split('/').at(-1).toUpperCase()}</span>
  <span role="status" className="small">{tr(state.loading ? 'Loading private document…' : state.error || failed ? 'Preview unavailable' : 'Private document')}</span>
  {state.error && <p role="alert">{tr(state.error)}</p>}
  {!thumbnailOnly && <div className="form-actions">
@@ -133,6 +133,7 @@ function DocumentCard({
 }
 function DocumentViewer({
   runtime,
+  trigger,
   files,
   index,
   contextLabel,
@@ -146,10 +147,14 @@ function DocumentViewer({
     panel.current?.querySelector('button')?.focus();
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const outside = Array.from(document.body.children).filter(element => !element.inert && !element.contains(panel.current));
+    outside.forEach(element => { element.inert = true; });
     return () => {
+      outside.forEach(element => { element.inert = false; });
       document.body.style.overflow = previous;
+      if (trigger?.isConnected) trigger.focus({preventScroll:true});
     };
-  }, []);
+  }, [trigger]);
   const keyboard = event => {
     if (['Escape','Tab'].includes(event.key)) event.stopPropagation();
     if (event.key === 'Escape') {
@@ -173,7 +178,7 @@ function DocumentViewer({
     onNavigate(next);
     title.current?.focus();
   };
-  return <div className="document-backdrop"><section ref={panel} className="document-viewer" role="dialog" aria-modal="true" aria-label={shownName(file)} onKeyDown={keyboard}>
+  return createPortal(<div className="document-backdrop"><section ref={panel} className="document-viewer" role="dialog" aria-modal="true" aria-label={shownName(file)} onKeyDown={keyboard}>
  <h2 ref={title} tabIndex={-1} className="document-file-name" title={file.name}>{shownName(file)}</h2>
  {contextLabel && <p className="small muted">{contextLabel}</p>}
  <p className="small" aria-live="polite">{tr('Document {{current}} of {{total}}', { current: index + 1, total: files.length })}</p>
@@ -185,7 +190,7 @@ function DocumentViewer({
    </>}
  </div>
  <DocumentPreview key={file.id} runtime={runtime} file={file} />
- </section></div>;
+ </section></div>, document.body);
 }
 
 function DocumentPreview({ runtime, file }) {
@@ -210,7 +215,8 @@ function DocumentPreview({ runtime, file }) {
  </div>
  {state.loading && <p role="status">{tr('Loading private document…')}</p>}{state.error && <p role="alert">{tr(state.error)}</p>}
  <div className="document-stage">{state.url && (image && !failed ? <img src={state.url} style={{
-          width: `${zoom * 100}%`
+          width: `${zoom * 100}%`, objectFit: 'contain', marginInline: 'auto',
+          maxHeight: `calc(max(35dvh, 90dvh - 20rem) * ${zoom})`
         }} alt={shownName(file)} onError={() => setFailed(true)} /> : pdf ? <>
           {navigator.pdfViewerEnabled && !failed &&
             <object className="document-pdf" data={state.url} type="application/pdf"

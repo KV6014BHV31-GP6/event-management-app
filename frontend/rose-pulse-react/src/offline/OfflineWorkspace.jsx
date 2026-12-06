@@ -9,6 +9,7 @@ import { LocalDocumentPreview, OfflineDocuments } from "./OfflineDocuments.jsx";
 import { documentFileAccept } from "../phase2-api.js";
 import { createAttendanceStore } from "./attendance.js";
 import { savedRegistrationOptions } from "./options.js";
+import "./ux.css";
 const messages = {
   offline_upgrade_blocked: "Close other ROSE tabs on this device, then open the local queue again to finish the storage upgrade.",
   offline_storage_full:
@@ -37,19 +38,27 @@ const stateLabels = {
   synced: "Application received — pending at submission",
   failed: "Failed",
   needs_review: "Needs review / reconcile",
+  reviewed: "Receipt reviewed",
+};
+const guidance = {
+  EVENT_CLOSED: "Registration has closed. Ask the organizer about other events.",
+  EVENT_FULL: "This event is full. Check availability with the organizer.",
+  INVALID_APPLICATION: "Check participant details and download the latest options before creating a new draft.",
+  ALREADY_REGISTERED: "Already registered. Verify the existing application with the organizer.",
+  IDENTITY_CONFLICT: "Identity conflict. Verify the participant with the organizer before trying again.",
+  FILE_NOT_OWNED: "File ownership could not be verified. Check the account and documents before creating a new draft.",
 };
 const shortId = (id) => id.slice(-8);
 const canEdit = (draft) => draft.state === "draft" && !draft.batch_id;
 const canDelete = (draft) => !draft.batch_id && ["draft", "pending_sync"].includes(draft.state) &&
   !draft.documents?.some(doc => doc.state === "unknown");
 const timeLabel = (value) => new Date(value).toLocaleString(locale());
-function DraftParticipant({ draft, actor }) {
+function participantName(draft, actor) {
   if (!actor || draft?.synthetic_only !== true || draft.actor_id !== actor.id || draft.actor_role !== actor.role)
     return null;
-  const name = [draft.application?.first_name, draft.application?.last_name]
+  return [draft.application?.first_name, draft.application?.last_name]
     .filter(value => typeof value === "string")
     .map(value => value.trim()).filter(Boolean).join(" ");
-  return name ? <p>{tr("Participant")}: <strong>{name}</strong></p> : null;
 }
 export default function OfflineWorkspace(props) {
   return <ActorWorkspace key={props.auth.offlineActor ? props.auth.offlineActor.id + ":" + props.auth.offlineActor.role : "locked"} {...props} />;
@@ -67,6 +76,7 @@ function ActorWorkspace({
   const [eventId, setEventId] = useState(initialEvent);
   const [downloadId, setDownloadId] = useState(initialEvent);
   const [onlineEvents,setOnlineEvents]=useState([]);
+  const [pages, setPages] = useState({current: 1, total: 0});
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -87,6 +97,7 @@ function ActorWorkspace({
   const [consent, setConsent] = useState(false);
   const [unlockConfirmed, setUnlockConfirmed] = useState(false);
   const form = useRef(null);
+  const dirty = useRef(false);
   const picker = useRef(null);
   const submission = useRef(crypto.randomUUID());
   const lock = useRef(false);
@@ -170,9 +181,27 @@ function ActorWorkspace({
     if (current.revision !== auth.revision || current.offlineActor?.id !== actor.id || current.offlineActor?.role !== actor.role)
       throw new Error("Your account changed. Verify your login again.");
   };
+  const allowSwitch = () => (!dirty.current && !picker.current?.selected().length) ||
+    window.confirm(tr("Discard unsaved details and files? Cancel to save this draft first."));
+  const changeForm = (id, draft = null) => {
+    dirty.current = false;
+    setConsent(false);
+    setEditing(draft);
+    setEventId(id);
+    submission.current = crypto.randomUUID();
+  };
+  const loadPage = number => operate(async () => {
+    await runtime.freshOfflineIdentity(actor);
+    checkWorkspaceActor();
+    const page = await runtime.api.getEvents({page: number, pageSize: 24});
+    checkWorkspaceActor();
+    setOnlineEvents(page.data);
+    setPages({current: number, total: page.total_pages});
+  });
   const download = () =>
     operate(async () => {
       if (!online) throw new Error("Reconnect before downloading an event.");
+      if (!allowSwitch()) return;
       const verified = await runtime.freshOfflineIdentity(actor);
       checkWorkspaceActor();
       const event = await runtime.api.getEvent(downloadId);
@@ -183,8 +212,9 @@ function ActorWorkspace({
         verifiedOnline: true,
         options,
       });
-      setEditing(null);
-      setEventId(event.public_id);
+      form.current?.reset();
+      picker.current?.clear();
+      changeForm(event.public_id);
       setMessage(
         "Event details and registration options are ready on this device.",
       );
@@ -217,7 +247,8 @@ function ActorWorkspace({
           }
         }
         const result = await runtime.manualSync.sync(actor, targetEventId);
-        setMessage("Server batch receipt verified. Applications received are pending at submission.");
+        const items = result.receipt.items;
+        setMessage({accepted: items.filter(row => row.outcome === "accepted").length, total: items.length});
         if (result?.documentFailure) setError(result.documentFailure);
       });
     } finally {
@@ -240,6 +271,7 @@ function ActorWorkspace({
         retentionDays,
       });
       setLastSaved(saved.client_submission_id);
+      dirty.current = false;
       setEditing(null);
       form.current?.reset();
       picker.current?.clear();
@@ -306,11 +338,21 @@ function ActorWorkspace({
   const options = savedRegistrationOptions(selectedRow?.registration_options);
   const selectedDrafts = drafts.filter(draft => draft.event_public_id === eventId);
   const queuedCount = selectedDrafts.filter(row => row.state === "pending_sync" && !row.batch_id).length;
-  const retentionDate = draft => batches.find(batch => batch.batch_id === draft.batch_id)?.expires_at ?? draft.expires_at;
+  const retentionDate = draft => draft.expires_at;
   const expiredRetained = drafts.filter(row => retentionDate(row) <= Date.now()).length;
   const lastSavedDraft = drafts.find(row => row.client_submission_id === lastSaved);
+  const needsReconciliation = batches.some(batch => batch.event_public_id === eventId && batch.state === "needs_review") ||
+    selectedDrafts.some(draft => draft.documents?.some(doc => doc.state === "unknown"));
+  const unqueuedCount = selectedDrafts.filter(canEdit).length;
+  const nextStep = needsReconciliation ? ["Check the saved result before sending again.", "Review recovery", "offline-queue"]
+    : unqueuedCount ? ["Review your saved drafts and queue them when ready.", "Review saved drafts", "offline-queue"]
+    : queuedCount ? ["Your queued drafts are ready for manual sync when connected.", "Go to sync", "offline-queue"]
+    : selected ? ["Event details are saved. You can capture an application on this device.", "Capture an application", "offline-capture"]
+    : ["Download event details while connected before capturing an application.", "Choose an event", "offline-download"];
   return (
     <section className="offline-workspace">
+      {document.documentElement.dataset.shellUnavailable === "true" &&
+        <p className="notice" role="status">{tr("The server was unavailable. This page opened from the device cache. Sync manually when service returns.")}</p>}
       <div className="page-heading">
         <div>
           <h1>{tr("Offline registration drafts")}</h1>
@@ -381,6 +423,10 @@ function ActorWorkspace({
         </div>
       ) : (
         <>
+          <nav className="offline-next-step" aria-label={tr("Next step")}>
+            <div><strong>{tr("Next step")}</strong><p>{tr(nextStep[0])}</p></div>
+            <a className="button button-quiet" href={'#' + nextStep[2]}>{tr(nextStep[1])}</a>
+          </nav>
           <details className="offline-privacy">
             <summary>
               {auth.user
@@ -396,7 +442,8 @@ function ActorWorkspace({
           </details>
           {message && (
             <div className="notice" role="status">
-              {tr(message)}
+              {typeof message === "string" ? tr(message) :
+                tr("Batch verified. {{accepted}} of {{total}} applications received.", message)}
             </div>
           )}
           {error && (
@@ -404,7 +451,7 @@ function ActorWorkspace({
               {tr(error)}
             </div>
           )}
-          <section className="form-surface offline-download">
+          <section className="form-surface offline-download" id="offline-download">
             <h2>{tr("1. Download public event details")}</h2>
             <p className="small muted">
               {tr(
@@ -412,14 +459,12 @@ function ActorWorkspace({
               )}
             </p>
             <div className="offline-download-controls">
-              <button className="button button-quiet" disabled={busy||!online} onClick={()=>operate(async()=>{
-                if(!online)throw new Error("Reconnect before downloading an event.");
-                await runtime.freshOfflineIdentity(actor);
-                checkWorkspaceActor();
-                const page=await runtime.api.getEvents({page:1,pageSize:24});
-                checkWorkspaceActor();
-                setOnlineEvents(page.data);
-              })}>{tr("Load available events")}</button>
+              <button className="button button-quiet" disabled={busy||!online} onClick={()=>loadPage(1)}>{tr("Load available events")}</button>
+              {pages.total > 1 && <div className="form-actions">
+                <button className="text-button" disabled={busy || !online || pages.current === 1} onClick={() => loadPage(pages.current - 1)}>{tr("Previous page")}</button>
+                <span role="status">{pages.current} / {pages.total}</span>
+                <button className="text-button" disabled={busy || !online || pages.current >= pages.total} onClick={() => loadPage(pages.current + 1)}>{tr("Next page")}</button>
+              </div>}
               <label className="field"><span>{tr("Online event")}</span><select value={downloadId} disabled={busy||!online} onChange={event=>setDownloadId(event.target.value)}><option value="">{tr("Choose an event")}</option>{downloadId&&!onlineEvents.some(event=>event.public_id===downloadId)&&<option value={downloadId}>{events.find(row=>row.event.public_id===downloadId)?.event.title||tr("Selected event")}</option>}{onlineEvents.map(event=><option key={event.public_id} value={event.public_id}>{event.title}</option>)}</select></label>
               <details><summary>{tr("Advanced event reference")}</summary>
               <label className="field">
@@ -441,14 +486,14 @@ function ActorWorkspace({
               </button>
             </div>
           </section>
-          <div className="offline-capture">
+          <div className="offline-capture" id="offline-capture">
             <section className="form-surface">
               <h2>{tr(editing ? "Edit local draft" : "2. Capture a synthetic draft")}</h2>
               <label className="field">
                 <span>{tr("Downloaded event")}</span>
                 <select
                   value={eventId}
-                  onChange={(event) => { setEventId(event.target.value); setEditing(null); }}
+                  onChange={(event) => { if (allowSwitch()) changeForm(event.target.value); }}
                   disabled={busy}
                 >
                   <option value="">{tr("Choose a downloaded event")}</option>
@@ -465,9 +510,8 @@ function ActorWorkspace({
               {selected && <p className="muted">
                 {selected.location} · {tr("Saved to this device at {{time}}", { time: timeLabel(selectedRow.downloaded_at) })}
               </p>}
-              {lastSavedDraft && lastSavedDraft.event_public_id === eventId && !editing && <div className="notice" role="status">
-                {tr("Draft {{reference}} saved on this device.", { reference: shortId(lastSaved) })}
-                <DraftParticipant draft={lastSavedDraft} actor={actor} />
+              {lastSavedDraft?.state === "draft" && lastSavedDraft.event_public_id === eventId && !editing && <div className="notice" role="status">
+                {tr("Saved on this device")} · <strong>{participantName(lastSavedDraft, actor) || tr("Draft")}</strong>
                 <button className="text-button" type="button" onClick={() => {
                   setLastSaved(null);
                   form.current?.elements.namedItem("first_name")?.focus();
@@ -477,6 +521,8 @@ function ActorWorkspace({
                 key={actor.id + ":" + eventId + ":" + (editing?.client_submission_id ?? "new")}
                 method="dialog"
                 ref={form}
+                onChange={() => { dirty.current = true; }}
+                onInput={() => { dirty.current = true; }}
                 onSubmit={save}
                 autoComplete="off"
               >
@@ -516,11 +562,10 @@ function ActorWorkspace({
                   </div>
                   {!editing && <OfflineDocuments ref={picker} />}
                   {editing && <p>{tr("Files already saved with this draft are retained.")}</p>}
-                  <label className="field">
+                  {editing ? <p>{tr("Retention date {{time}}", {time: timeLabel(editing.expires_at)})}</p> : <label className="field">
                     <span>{tr("Local retention")}</span>
                     <select
                       value={retentionDays}
-                      disabled={Boolean(editing)}
                       onChange={(event) =>
                         setRetentionDays(Number(event.target.value))
                       }
@@ -533,7 +578,7 @@ function ActorWorkspace({
                         "Unqueued drafts expire after the selected period. Queued work stays available for review.",
                       )}
                     </small>
-                  </label>
+                  </label>}
                   <label className="checkbox-label">
                     <input
                       type="checkbox"
@@ -553,8 +598,7 @@ function ActorWorkspace({
                     {tr(editing ? "Save local changes" : "Save draft on this device")}
                   </button>
                   {editing && <button type="button" className="text-button" onClick={() => {
-                    setEditing(null);
-                    setConsent(false);
+                    if (allowSwitch()) changeForm(eventId);
                   }}>{tr("Cancel edit")}</button>}
                 </fieldset>
               </form>
@@ -591,9 +635,10 @@ function ActorWorkspace({
                 </p>
               )}
               <p>{tr("Cleanup on open removed {{removed}} expired drafts. {{retained}} past their retention date remain for review.", { removed: expiredRemoved, retained: expiredRetained })}</p>
+              <p>{tr("Automatic cleanup keeps each batch until all drafts expire and all refused or duplicate receipts are reviewed.")}</p>
             </details>
           </div>
-          <section className="offline-queue">
+          <section className="offline-queue" id="offline-queue">
             <div className="section-heading">
               <h2>{tr("3. Local queue")}</h2>
               <button
@@ -628,33 +673,35 @@ function ActorWorkspace({
               </button>
             </div>}
             <div className="registration-list">
+              {lastLocalRead > 0 && selected && selectedDrafts.length === 0 && <p className="muted">{tr("No saved drafts for this event yet.")}</p>}
               {selectedDrafts.map((draft) => (
                 <article
                   className="registration-row"
                   key={draft.client_submission_id}
                 >
                   <div className="record-main">
-                    <h3>
-                      {tr("Draft {{reference}}", { reference: shortId(draft.client_submission_id) })}
-                    </h3>
-                    <DraftParticipant draft={draft} actor={actor} />
+                    <h3>{participantName(draft, actor) || tr("Draft")}</h3>
                     <p className="muted">
                       {tr("Retention date {{time}}", { time: timeLabel(retentionDate(draft)) })}
                       {retentionDate(draft) <= Date.now() ? " · " + tr("Past retention date; kept for review")
                         : retentionDate(draft) - Date.now() <= 86400000 ? " · " + tr("Due within 24 hours") : ""}
                     </p>
-                    {draft.receipt?.outcome === "accepted" && draft.receipt.registration_id && <p className="offline-receipt">
-                      {tr("Application reference")} <strong>{draft.receipt.registration_id}</strong>
-                    </p>}
+                    <details>
+                      <summary>{tr("View details")}</summary>
+                      <p>{tr("Draft {{reference}}", { reference: shortId(draft.client_submission_id) })}</p>
+                      {draft.receipt?.outcome === "accepted" && draft.receipt.registration_id && <p className="offline-receipt">
+                        {tr("Application reference")} <strong>{draft.receipt.registration_id}</strong>
+                      </p>}
+                    </details>
                     {serverRead?.id === draft.client_submission_id && <p role="status">
                       {tr("Server read at {{time}} · {{status}}", {
                         time: timeLabel(serverRead.at),
                         status: tr(serverRead.status[0].toUpperCase() + serverRead.status.slice(1)),
                       })}
                     </p>}
-                    {draft.reason_code && (
+                    {draft.reason_code && draft.receipt?.outcome !== "accepted" && (
                       <p className="small muted">
-                        {draft.receipt?.outcome === "duplicate" ? tr("The server reported a duplicate application.") :
+                        {guidance[draft.reason_code] ? tr(guidance[draft.reason_code]) :
                           draft.reason_code === "unknown_needs_reconcile"
                           ? tr(
                               "Unknown result after restart. Reconcile before another send.",
@@ -693,10 +740,15 @@ function ActorWorkspace({
                   </div>
                   <span className="status">{tr(stateLabels[draft.state])}</span>
                   <div className="record-actions">
+                    {["duplicate", "rejected"].includes(draft.receipt?.outcome) && !Number.isFinite(draft.reviewed_at) &&
+                      <button className="text-button" disabled={busy}
+                        onClick={() => operate(() => runtime.offline.reviewReceipt(actor, draft.client_submission_id))}>
+                        {tr("Mark receipt reviewed for cleanup")}
+                      </button>}
                     {canEdit(draft) && (
                       <button
                         className="button button-quiet button-small"
-                        disabled={busy}
+                        disabled={busy || editing?.client_submission_id === draft.client_submission_id}
                         onClick={() =>
                           operate(async () => {
                             await runtime.offline.queue(
@@ -712,9 +764,9 @@ function ActorWorkspace({
                         {tr("Queue for manual sync")}
                       </button>
                     )}
-                    {canEdit(draft) && <button className="text-button" disabled={busy} onClick={() => {
-                      setConsent(false);
-                      setEditing(draft);
+                    {canEdit(draft) && <button className="text-button" disabled={busy || editing?.client_submission_id === draft.client_submission_id} onClick={() => {
+                      if (!allowSwitch()) return;
+                      changeForm(eventId, draft);
                       requestAnimationFrame(() => form.current?.elements.namedItem("first_name")?.focus());
                     }}>{tr("Edit local draft")}</button>}
                     {draft.receipt?.outcome === "accepted" && draft.receipt.registration_id &&
@@ -729,8 +781,7 @@ function ActorWorkspace({
                       <button className="button button-quiet button-small" disabled={busy} onClick={() => operate(async () => {
                         await runtime.offline.deleteDraft(actor, draft.client_submission_id);
                         if (editing?.client_submission_id === draft.client_submission_id) {
-                          setEditing(null);
-                          setConsent(false);
+                          changeForm(eventId);
                         }
                         setDeleteId(null);
                       })}>{tr("Confirm delete this draft")}</button>
@@ -756,9 +807,9 @@ function ActorWorkspace({
                   <p>
                     {tr(
                       "No new IDs will be created. Read the server receipt before another send.",
-                    )}{" "}
-                    · {batch.batch_id.slice(-8)}
+                    )}
                   </p>
+                  <details><summary>{tr("View details")}</summary>{shortId(batch.batch_id)}</details>
                   <div className="form-actions">
                     <button
                       className="button button-quiet"

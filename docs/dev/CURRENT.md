@@ -1,3 +1,27 @@
+# ROSE PULSE staging candidate, 2026-12-06
+
+This change builds on the dev_demo release at 62dc6a3 and the verified
+4209d0a worktree. Only the existing synthetic staging environment is in
+scope. See deploy/railway/README.md for release identity and rollback.
+
+The archived public exercise images have licensed photo covers keyed by
+immutable file ID. New uploads keep their own URLs. Photo credits are
+accessible from the activity footer. The WhatsApp header explains the
+preview channel and distinguishes its booking actions from delivery.
+
+The public catalogue summarises times in the event zone, with the full zone
+preserved in shares. Booking review, assignment and check-in prioritise
+the current decision. Guest grants clear the active view on expiry.
+WhatsApp shows localised summaries and successful replies from owned
+offer receipts. Planned reminders are grouped separately from messages.
+The organiser retains the exact notification content for inspection.
+The two managed submission routes record the application in the same
+transaction as its first notification. No schema change is required.
+
+Check the actual CI, deployment and release evidence for publication status.
+The candidate does not enable real provider delivery or new eligibility rules.
+Earlier releases and their test records follow.
+
 # Current successor: Demo-first 150-item repair, 2026-12-01
 
 The Owner explicitly requested multiple native Codex 6.2 Astra and 6.2 Sol
@@ -407,3 +431,6 @@ Detailed [validation receipt](evidence/FE-LIVE-20261014/VALIDATION.json), [brows
 3. Proceed through reviewed `dev → uat → main` promotion only when separately authorized. Run the new Create Event five-step native demo before accepting that UI; the broader guest-booking/dashboard scope remains later work.
 
 The former static-shell and initial implementation stop points are historical. On 2026-10-14 the user explicitly authorized review and merge of PR #3 into `dev`. This does not approve production deployment or broaden the feature scope. The task records the source hashes, review checks and evidence limits; original cloud evidence remains unchanged.
+
+## Isolated candidate 2026-12-05
+Task [NUU05](tasks/NUU05.md) extends the demo branch locally. Team deployment, Figma and approval state remain unchanged.

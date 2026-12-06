@@ -1,5 +1,9 @@
 # ROSE · PULSE React — Phase 2
 
+## Public discovery candidate (2026-12-05)
+
+The catalogue reads the complete public list before filtering the displayed title, overview and venue in the current language, as well as original content. A failed or incomplete read remains an error. Search retains the selected collection. Guest login preserves the event and referral and warns that unsaved guest details will be lost. Share text and calendar exports identify this educational demo as fictional.
+
 ## Demo-first repair candidate (2026-12-01)
 
 The current candidate follows
@@ -260,3 +264,6 @@ choices. Existing saved drafts/batches are preserved byte-for-byte for reconcili
 legacy DOB requests without receipts need explicit review, never auto-conversion.
 Formal taxonomy activation, physical-device certification and full AC40 remain
 separate from local component/API/migration checks.
+
+## Local adaptive candidate
+Build against the matching backend with VITE_DEMO_PROFILE=synthetic, VITE_DEMO_PRESENTER=off and VITE_DEMO_BUILD_SHA set to the full commit. The independent ?view=whatsapp page and booking actions use verified member access. Preview does not send or attest delivery. See src/offline/README.md for local file recovery.
