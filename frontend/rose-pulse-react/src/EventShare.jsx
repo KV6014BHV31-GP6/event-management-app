@@ -108,7 +108,10 @@ function WhatsAppDemo({ text, url }) {
 
 export default function EventShare({ event, referralCode }) {
   const [message, setMessage] = useState("");
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const previewId = useId();
+  const menuId = useId();
   const demoLinkId = useId();
   const demoUrl = localDemoLink(event, referralCode);
   const { title, text, url, message: preview } = publicShare(event, undefined, referralCode);
@@ -120,88 +123,86 @@ export default function EventShare({ event, referralCode }) {
       typeof navigator.share === "function" &&
       (typeof navigator.canShare !== "function" || navigator.canShare(data)));
   } catch {
-    // Keep the selectable preview available when Web Share is blocked.
+    // The fallback below remains available.
   }
   const copy = async (value, success, fallback = "Copy is unavailable. Select and copy the message below.") => {
     try {
       await navigator.clipboard.writeText(value);
       setMessage(success);
     } catch {
+      setPreviewOpen(true);
       setMessage(fallback);
     }
   };
-  const messages = async () => {
-    if (!canShare) return;
+  const share = async () => {
+    setMessage("");
+    if (!canShare) {
+      setMenuOpen(open => !open);
+      return;
+    }
     try {
-      // The native call must run in the original click, before any await.
       await navigator.share(data);
-      setMessage("Handed off to the system share sheet.");
+      setMenuOpen(false);
     } catch (error) {
-      setMessage(error?.name === "AbortError"
-        ? "Sharing cancelled."
-        : "The system share sheet could not open. Copy the message below.");
+      // Dismissing the OS share sheet is normal, not an error.
+      if (error?.name !== "AbortError") setMenuOpen(true);
     }
   };
   return (
     <section className="event-share">
       <h3>{tr("Share this event")}</h3>
-      {canAddToCalendar(event) && <button type="button" className="button button-quiet button-small"
-        onClick={() => downloadEventCalendar(event, url)}>
-        {tr("Add to calendar")}
-      </button>}
-      {!url && <p className="small muted">
-        {tr(demoUrl
-          ? "This local demo link opens on this computer while the demo is running. Another phone cannot open it."
-          : "Sharing is available on the HTTPS event site. This preview has no shareable link.")}
-      </p>}
-      {demoUrl && <>
-        <label className="small" htmlFor={demoLinkId}>{tr("Local demo link")}</label>
-        <input id={demoLinkId} className="public-share-link" type="url" readOnly value={demoUrl}
-          onFocus={(event) => event.currentTarget.select()} />
-        <div className="form-actions">
-          <button type="button" className="button button-quiet button-small"
-            onClick={() => copy(demoUrl, "Local demo link copied.",
-              "Copy is unavailable. Select the local demo link and copy it manually.")}>
-            {tr("Copy demo link")}
-          </button>
-        </div>
-      </>}
-      <div className="form-actions">
-        {url ? (
-          <a
-            className="button button-quiet button-small"
-            href={`https://wa.me/?text=${encodeURIComponent(preview)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => setMessage("Opening WhatsApp. Choose a recipient there.")}
-          >
-            {tr("Share on WhatsApp")}
-          </a>
-        ) : demoUrl ? (
-          <WhatsAppDemo text={text} url={demoUrl} />
-        ) : null}
-        {canShare && <button type="button" className="button button-quiet button-small" onClick={messages}>
-          {tr("Share via device")}
-        </button>}
-        {url && <button type="button" className="button button-quiet button-small"
-          onClick={() => copy(url, "Public event link copied.")}>
-          {tr("Copy event link")}
+      <div className="form-actions share-primary">
+        {canAddToCalendar(event) && <button type="button" className="button button-quiet button-small"
+          onClick={() => downloadEventCalendar(event, url)}>
+          {tr("Add to calendar")}
         </button>}
         <button type="button" className="button button-quiet button-small"
-          onClick={() => copy(copyablePreview, "Event share message copied.")}>
-          {tr("Copy share message")}
+          aria-expanded={!canShare || menuOpen ? menuOpen : undefined} aria-controls={menuId} onClick={share}>
+          {tr("Share")}
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 15V3m-4 4 4-4 4 4M6 11H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1"/>
+          </svg>
         </button>
       </div>
-      {url && <p className="small muted">
-        {tr(canShare
-          ? "Choose Messages in the system share sheet. Your device chooses the delivery channel."
-          : "The system share sheet is unavailable here. Copy the message and paste it into Messages.")}
-      </p>}
-      {url && new URL(url).hostname.endsWith(".ts.net") &&
-        <p className="small muted">{tr("Recipients need access to this private event site.")}</p>}
-      <label className="small" htmlFor={previewId}>{tr("Event share message")}</label>
-      <textarea id={previewId} className="public-share-link" readOnly value={copyablePreview} rows={4} />
-      {message && <p className="notice" role="status">{tr(message)}</p>}
+      <div id={menuId} hidden={!menuOpen} className="share-fallback">
+        {menuOpen && <>
+          {!url && <p className="small muted">{tr(demoUrl
+            ? "This local demo link opens on this computer while the demo is running. Another phone cannot open it."
+            : "Sharing is available on the HTTPS event site. This preview has no shareable link.")}</p>}
+          {demoUrl && <>
+            <label className="small" htmlFor={demoLinkId}>{tr("Local demo link")}</label>
+            <input id={demoLinkId} className="public-share-link" type="url" readOnly value={demoUrl}
+              onFocus={(event) => event.currentTarget.select()} />
+            <button type="button" className="text-button" onClick={() => copy(demoUrl, "Local demo link copied.",
+              "Copy is unavailable. Select the local demo link and copy it manually.")}>{tr("Copy demo link")}</button>
+          </>}
+          <div className="form-actions">
+            {url ? <a className="button button-quiet button-small"
+              href={"https://wa.me/?text=" + encodeURIComponent(preview)} target="_blank" rel="noopener noreferrer">
+              {tr("Share on WhatsApp")}
+            </a> : demoUrl ? <WhatsAppDemo text={text} url={demoUrl} /> : null}
+            {url && <button type="button" className="button button-quiet button-small"
+              onClick={() => copy(url, "Public event link copied.")}>{tr("Copy event link")}</button>}
+            <button type="button" className="button button-quiet button-small"
+              onClick={() => copy(copyablePreview, "Event share message copied.")}>{tr("Copy share message")}</button>
+          </div>
+          {url && new URL(url).hostname.endsWith(".ts.net") &&
+            <p className="small muted">{tr("Recipients need access to this private event site.")}</p>}
+        </>}
+      </div>
+      <div className="share-preview-heading">
+        <span className="small">{tr("Event share message")}</span>
+        <button type="button" className="text-button share-preview-toggle" aria-expanded={previewOpen}
+          aria-controls={previewId} onClick={() => setPreviewOpen(open => !open)}>
+          {tr(previewOpen ? "Hide" : "Show")}
+        </button>
+      </div>
+      <div id={previewId} hidden={!previewOpen}>
+        {previewOpen && <textarea aria-label={tr("Event share message")} className="public-share-link"
+          readOnly value={copyablePreview} rows={4} />}
+      </div>
+      {message && <p className="small" role="status">{tr(message)}</p>}
     </section>
   );
 }

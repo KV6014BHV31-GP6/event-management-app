@@ -380,6 +380,7 @@ describe("React application workflows (controlled API fixtures)", () => {
       const copy = vi
         .spyOn(navigator.clipboard, "writeText")
         .mockResolvedValue();
+      await user.click(await screen.findByRole("button", { name: tr("Show"), exact: true }));
       const preview = (await screen.findByLabelText(tr("Event share message"))).value;
       expect(screen.queryByRole("link", { name: tr("Share on WhatsApp") })).toBeNull();
       expect(screen.queryByRole("button", { name: tr("Share via device") })).toBeNull();
@@ -394,6 +395,7 @@ describe("React application workflows (controlled API fixtures)", () => {
       );
       expect(registerGuestForEvent).not.toHaveBeenCalled();
       expect(registerForEvent).not.toHaveBeenCalled();
+      await user.click(screen.getByRole("button", { name: tr("Share"), exact: true }));
       await user.click(
         screen.getByRole("button", { name: tr("Copy share message") }),
       );
@@ -774,7 +776,7 @@ it('primary Apply opens the managed Guest form and hands the confirmed reference
   const {user} = await setup({view: 'event', params: '&event=' + event.public_id, methods: {getEvent: vi.fn(async () => managed)}});
   await user.click(await screen.findByRole('link', {name: 'Apply for this event'}));
   const form = await screen.findByRole('form', {name: 'Submit application'});
-  expect(screen.getByText("Guest application. No account created.")).toBeInTheDocument();
+  expect(screen.getByText("Already have an account?")).toBeInTheDocument();
   expect(screen.getByText(event.overview)).toBeInTheDocument();
   for (const [label, value] of [['First name', 'Siti'], ['Last name', 'Demo'], ['Phone', '00000001'], ['National ID', 'SIM-0001']])
     await user.type(within(form).getByLabelText(label), value);
@@ -1140,8 +1142,14 @@ it.each([undefined, "user"])("opens the legacy review summary before submission 
   if (!role) await user.click(await screen.findByRole("button", {name: /Continue as guest/}));
   const firstName = await screen.findByLabelText("First name");
   const summary = screen.getByText("Review your application").closest("details");
-  expect(summary).not.toHaveAttribute("open");
+  expect(summary).not.toBeVisible();
   await user.type(firstName, "Synthetic");
+  expect(summary).not.toBeVisible();
+  for (const [label, value] of [['Last name','Person'],['Phone','000012345678'],['National ID','SIM-REVIEW']])
+    await user.type(screen.getByLabelText(label),value);
+  fireEvent.change(screen.getByLabelText('Age group'),{target:{value:'18_29'}});
+  await user.click(screen.getByRole('radio',{name:'Female'}));
+  expect(summary).not.toHaveAttribute("hidden");
   await user.click(within(summary).getByText("Review your application"));
   expect(summary).toHaveAttribute("open");
   expect(within(summary).getByText("Synthetic")).toBeVisible();

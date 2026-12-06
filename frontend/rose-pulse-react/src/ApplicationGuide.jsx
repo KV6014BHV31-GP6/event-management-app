@@ -3,7 +3,7 @@ import {tr} from "./i18n/index.js";
 import "./application-layout.css";
 
 const names = ["first_name","last_name","phone","national_id","age_group_code","gender"];
-function incomplete(form) {
+export function incomplete(form) {
   return names.filter(key => {
     const field = form.elements.namedItem(key);
     return !field?.value?.trim() || field.validity?.valid === false;
@@ -33,7 +33,7 @@ export function ApplicationGuide({hasFiles}) {
     let field;
     if (target === 'files') field = form.querySelector('.supporting-file-picker input[type=file]:not([hidden])');
     if (target === 'details') field = form.querySelector('[name="'+(first || names[0])+'"]');
-    if (target === 'review') {
+    if (target === 'review' && !first) {
       const review = form.querySelector('.application-summary');
       if (review) {
         review.open = true;
@@ -50,6 +50,6 @@ export function ApplicationGuide({hasFiles}) {
         aria-valuenow={names.length - missing}>{names.length - missing} / {names.length}</span>
     </div>
     {hasFiles && <button type="button" onClick={() => go('files')}>{tr('Attachments')}</button>}
-    <button type="button" onClick={() => go('review')}>{tr('Check application')} ↓</button>
+    {missing === 0 && <button type="button" onClick={() => go('review')}>{tr('Check application')} ↓</button>}
   </div>;
 }

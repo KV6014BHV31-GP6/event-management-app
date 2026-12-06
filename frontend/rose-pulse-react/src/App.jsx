@@ -619,6 +619,8 @@ function Shell({ children }) {
           <details className="site-information">
             <summary>{tr("About these activities")}</summary>
             <p>{tr("Independent educational project. All activities are fictional. No medical appointments are booked.")}</p>
+            <p>{tr("Pending means the organizer has received your application for review. No place is reserved.")}</p>
+            <p>{tr("Pending means the organizer has received your application for review. No place is reserved.")}</p>
             <p>{tr("Practice classifications")}</p>
             <p>{tr("Photo note")} <a href="/images/events/credits.html">{tr("Photo credits")}</a></p>
           </details>
@@ -1246,9 +1248,9 @@ function EventDetail() {
                 {event.overview ||
                   tr("The organiser has not added an overview yet.")}
               </p>
-              <p className="timezone-note">
+              {(organizer || leader) && <p className="timezone-note">
                 {tr(Date.parse(event.end_time) <= Date.now() ? "Publication status" : "Event status")} · <Status value={eventDisplayState(event)} />
-              </p>
+              </p>}
               <RegistrationWindow event={event} />
             </div>
             <aside className="detail-action">
@@ -2226,7 +2228,7 @@ function Application({ event }) {
                       )}
                     </p>
                   )}
-                  <ApplicationSummary runtime={guest ? undefined : runtime} files={supportingFiles} />
+                  <ApplicationSummary requireComplete runtime={guest ? undefined : runtime} files={supportingFiles} />
                   <p className="form-disclaimer">
                     {tr(
                       "Submitting sends an application. A place is not confirmed.",
