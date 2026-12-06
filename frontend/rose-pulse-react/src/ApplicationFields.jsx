@@ -5,7 +5,7 @@ import { PRESENTER_TOOLS } from "./demo-transport.js";
 import { PrivateDocuments } from "./PrivateDocuments.jsx";
 import { RegistrationGroups } from "./RegistrationGroups.jsx";
 import { tr } from "./i18n/index.js";
-import { incomplete } from "./ApplicationGuide.jsx";
+import { incomplete, watchApplicationForm } from "./ApplicationGuide.jsx";
 
 const participantFields = [
   { name: "first_name", label: "First name", maxLength: 20, autoComplete: "given-name" },
@@ -20,10 +20,10 @@ export const applicationSources = [
   ["unknown", "Source unknown, for example the participant cannot recall"],
 ];
 
-export function ApplicationOptions({ label, name, choices, defaultValue }) {
+export function ApplicationOptions({ label, name, choices, defaultValue, showRequired = true }) {
   return (
     <fieldset className="application-options">
-      <legend>{tr(label)} <span className="muted">{tr("(required)")}</span></legend>
+      <legend>{tr(label)}{showRequired && <> <span className="muted">{tr("(required)")}</span></>}</legend>
       <div className="application-options-row">
         {choices.map(([value, text]) => (
           <label key={value}>
@@ -92,39 +92,36 @@ export function DemoFormTemplate({ preserveNationalId = false, account, disabled
 
 export function ParticipantFields({ preserveNationalId = false, account }) {
   const prefix = useId();
-  const [lengths, setLengths] = useState({});
   return (
     <>
       <DemoFormTemplate preserveNationalId={preserveNationalId} account={account} />
       <div className="form-grid participant-fields">
+        <p className="small muted application-participant-note">{tr("All participant fields are required except income group.")}</p>
         {participantFields.map(({ label, name, type = "text", maxLength, autoComplete }) => {
           const id = prefix + name;
+          const limitHint = tr("Use up to {{limit}} characters, with at least one non-space character.", { limit: maxLength });
           return (
             <div className="field" key={name}>
-              <label htmlFor={id}>{tr(label)} <span className="muted">{tr("(required)")}</span></label>
+              <label htmlFor={id}>{tr(label)}</label>
               <input
                 id={id}
                 name={name}
                 type={type}
                 aria-label={tr(label)}
                 autoComplete={autoComplete || "off"}
-                aria-describedby={maxLength ? id + "-limit" : undefined}
-                pattern={maxLength ? `(?=.*\\S).{1,${maxLength}}` : undefined}
-                onInput={(event) => {
-                  const length = [...event.currentTarget.value].length;
-                  setLengths(previous => ({ ...previous, [name]: length }));
-                }}
+                aria-describedby={id + "-limit"}
+                pattern={`(?=.*\\S).{1,${maxLength}}`}
                 required
               />
-              {maxLength && <small id={id + "-limit"}>
-                {tr("{{count}} of {{limit}} characters", { count: lengths[name] || 0, limit: maxLength })}
-                {type === "tel" && <> · {tr("Synthetic example: 000012345678")}</>}
-              </small>}
+              <small className="application-field-hint" id={id + "-limit"}>
+                {limitHint}
+                {type === "tel" && <> {tr("Synthetic example: 000012345678")}</>}
+              </small>
             </div>
           );
         })}
-        <RegistrationGroups />
-        <ApplicationOptions label="Gender" name="gender" choices={genderChoices} />
+        <RegistrationGroups showRequired={false} />
+        <ApplicationOptions label="Gender" name="gender" choices={genderChoices} showRequired={false} />
       </div>
     </>
   );
@@ -136,13 +133,26 @@ export function ApplicationSummary({ files = [], runtime, source, defaultOpen = 
   const [ready, setReady] = useState(!requireComplete);
   const { i18n } = useTranslation();
   const update = () => {
-    const form = section.current?.closest("form");
+    const details = section.current;
+    const form = details?.closest("form");
     if (requireComplete) {
-      const complete = !!form && incomplete(form).length === 0;
+      const missing = form ? incomplete(form) : [];
+      const complete = !!form && missing.length === 0;
+      if (!complete && details) {
+        if (form && details.contains(details.ownerDocument.activeElement)) {
+          const target = missing.map(name => form.querySelector(`[name="${name}"]:not(:disabled)`)).find(Boolean)
+            || form.querySelector(".application-guide button:not(:disabled)");
+          if (target) target.focus();
+          else {
+            if (!form.hasAttribute("tabindex")) form.tabIndex = -1;
+            form.focus();
+          }
+        }
+        details.open = false;
+      }
       setReady(complete);
-      if (!complete && section.current) section.current.open = false;
     }
-    if (!section.current?.open || !form) {
+    if (!details?.open || !form) {
       setReview(null);
       return;
     }
@@ -160,13 +170,7 @@ export function ApplicationSummary({ files = [], runtime, source, defaultOpen = 
   useEffect(() => {
     const form = section.current?.closest("form");
     if (!form) return;
-    form.addEventListener("input", update);
-    form.addEventListener("change", update);
-    update();
-    return () => {
-      form.removeEventListener("input", update);
-      form.removeEventListener("change", update);
-    };
+    return watchApplicationForm(form, update);
   }, [i18n.resolvedLanguage, requireComplete]);
   const gender = genderChoices.find(([value]) => value === review?.gender);
   const attribution = applicationSources.find(([value]) => value === review?.source_kind);
@@ -188,7 +192,7 @@ export function ApplicationSummary({ files = [], runtime, source, defaultOpen = 
     </button>
   );
   return (
-    <details ref={section} className="application-summary" hidden={requireComplete && !ready} open={defaultOpen || undefined} onToggle={update}>
+    <details ref={section} className="application-summary" hidden={requireComplete && !ready} open={(defaultOpen && !requireComplete) || undefined} onToggle={update}>
       <summary><strong>{tr("Review your application")}</strong></summary>
       {review && (
         <dl className="receipt">

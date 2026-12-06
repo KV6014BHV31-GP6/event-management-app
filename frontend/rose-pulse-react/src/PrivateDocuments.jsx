@@ -165,7 +165,7 @@ function DocumentViewer({
       const nodes = [...panel.current.querySelectorAll('button:not(:disabled),a[href]')];
       const first = nodes[0],
         last = nodes.at(-1);
-      if (event.shiftKey && document.activeElement === first) {
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === title.current)) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -176,7 +176,7 @@ function DocumentViewer({
   };
   const navigate = next => {
     onNavigate(next);
-    title.current?.focus();
+    requestAnimationFrame(() => title.current?.focus());
   };
   return createPortal(<div className="document-backdrop"><section ref={panel} className="document-viewer" role="dialog" aria-modal="true" aria-label={shownName(file)} onKeyDown={keyboard}>
  <h2 ref={title} tabIndex={-1} className="document-file-name" title={file.name}>{shownName(file)}</h2>

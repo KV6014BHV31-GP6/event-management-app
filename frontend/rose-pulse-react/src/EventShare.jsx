@@ -110,9 +110,13 @@ export default function EventShare({ event, referralCode }) {
   const [message, setMessage] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [publicLinkVisible, setPublicLinkVisible] = useState(false);
+  const localLink = useRef(null);
   const previewId = useId();
+  const previewLabelId = useId();
   const menuId = useId();
   const demoLinkId = useId();
+  const publicLinkId = useId();
   const demoUrl = localDemoLink(event, referralCode);
   const { title, text, url, message: preview } = publicShare(event, undefined, referralCode);
   const copyablePreview = [preview, demoUrl].filter(Boolean).join("\n");
@@ -125,19 +129,27 @@ export default function EventShare({ event, referralCode }) {
   } catch {
     // The fallback below remains available.
   }
-  const copy = async (value, success, fallback = "Copy is unavailable. Select and copy the message below.") => {
+  const copy = async (value, success, {
+    fallback = "Copy is unavailable. Select and copy the message below.",
+    onFailure = () => setPreviewOpen(true),
+  } = {}) => {
     try {
       await navigator.clipboard.writeText(value);
       setMessage(success);
     } catch {
-      setPreviewOpen(true);
+      onFailure();
       setMessage(fallback);
     }
   };
   const share = async () => {
     setMessage("");
+    if (menuOpen) {
+      setMenuOpen(false);
+      setPublicLinkVisible(false);
+      return;
+    }
     if (!canShare) {
-      setMenuOpen(open => !open);
+      setMenuOpen(true);
       return;
     }
     try {
@@ -172,10 +184,12 @@ export default function EventShare({ event, referralCode }) {
             : "Sharing is available on the HTTPS event site. This preview has no shareable link.")}</p>}
           {demoUrl && <>
             <label className="small" htmlFor={demoLinkId}>{tr("Local demo link")}</label>
-            <input id={demoLinkId} className="public-share-link" type="url" readOnly value={demoUrl}
+            <input ref={localLink} id={demoLinkId} className="public-share-link" type="url" readOnly value={demoUrl}
               onFocus={(event) => event.currentTarget.select()} />
-            <button type="button" className="text-button" onClick={() => copy(demoUrl, "Local demo link copied.",
-              "Copy is unavailable. Select the local demo link and copy it manually.")}>{tr("Copy demo link")}</button>
+            <button type="button" className="text-button" onClick={() => copy(demoUrl, "Local demo link copied.", {
+              fallback: "Copy is unavailable. Select the local demo link and copy it manually.",
+              onFailure: () => localLink.current?.focus(),
+            })}>{tr("Copy demo link")}</button>
           </>}
           <div className="form-actions">
             {url ? <a className="button button-quiet button-small"
@@ -183,26 +197,34 @@ export default function EventShare({ event, referralCode }) {
               {tr("Share on WhatsApp")}
             </a> : demoUrl ? <WhatsAppDemo text={text} url={demoUrl} /> : null}
             {url && <button type="button" className="button button-quiet button-small"
-              onClick={() => copy(url, "Public event link copied.")}>{tr("Copy event link")}</button>}
+              onClick={() => copy(url, "Public event link copied.", {
+                fallback: "Copy is unavailable. Select and copy the event link.",
+                onFailure: () => setPublicLinkVisible(true),
+              })}>{tr("Copy event link")}</button>}
             <button type="button" className="button button-quiet button-small"
               onClick={() => copy(copyablePreview, "Event share message copied.")}>{tr("Copy share message")}</button>
           </div>
+          {url && publicLinkVisible && <>
+            <label className="small" htmlFor={publicLinkId}>{tr("Public event link")}</label>
+            <input id={publicLinkId} className="public-share-link" type="url" readOnly value={url}
+              onFocus={(event) => event.currentTarget.select()} />
+          </>}
           {url && new URL(url).hostname.endsWith(".ts.net") &&
             <p className="small muted">{tr("Recipients need access to this private event site.")}</p>}
         </>}
       </div>
+      <div role="status">{message && <p className="small">{tr(message)}</p>}</div>
       <div className="share-preview-heading">
-        <span className="small">{tr("Event share message")}</span>
+        <span id={previewLabelId} className="small">{tr("Event share message")}</span>
         <button type="button" className="text-button share-preview-toggle" aria-expanded={previewOpen}
-          aria-controls={previewId} onClick={() => setPreviewOpen(open => !open)}>
+          aria-controls={previewId} aria-describedby={previewLabelId} onClick={() => setPreviewOpen(open => !open)}>
           {tr(previewOpen ? "Hide" : "Show")}
         </button>
       </div>
       <div id={previewId} hidden={!previewOpen}>
-        {previewOpen && <textarea aria-label={tr("Event share message")} className="public-share-link"
+        {previewOpen && <textarea aria-labelledby={previewLabelId} className="public-share-link"
           readOnly value={copyablePreview} rows={4} />}
       </div>
-      {message && <p className="small" role="status">{tr(message)}</p>}
     </section>
   );
 }

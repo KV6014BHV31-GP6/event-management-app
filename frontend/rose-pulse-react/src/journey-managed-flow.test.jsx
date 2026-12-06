@@ -285,8 +285,10 @@ it('reads the approved booking and shows both server pool snapshots after review
   const form = await screen.findByRole('form', {name: 'Review application'});
   await userEvent.selectOptions(form.elements.namedItem('decision'), 'approve');
   await userEvent.click(within(form).getByRole('button', {name: 'Review application'}));
-  const heading = await screen.findByRole('heading', {name: 'Places before and after refresh'});
-  const [online, offline] = heading.parentElement.querySelectorAll('p');
+  const summary = await screen.findByText('Places before and after refresh', {selector: 'summary'});
+  await userEvent.click(summary);
+  expect(summary.closest('details')).toHaveAttribute('open');
+  const [online, offline] = summary.closest('details').querySelectorAll('p');
   expect(online).toHaveTextContent(/Approved: 2 \u2192 4.*Offer holds: 1 \u2192 2.*Total places: 12 \u2192 14.*Available: 9 \u2192 8/i);
   expect(offline).toHaveTextContent(/Total places: 8 \u2192 7.*Available: 7 \u2192 6/i);
   expect(screen.getByText(/^Changes saved\./)).toHaveTextContent(/Approved.*Details updated/i);

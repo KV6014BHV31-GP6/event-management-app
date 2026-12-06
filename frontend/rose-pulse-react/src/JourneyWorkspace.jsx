@@ -793,10 +793,28 @@ function JourneySession({
       </div>
     );
   }
-  const outreachPanel = <details className="journey-section" ref={outreachDetails} open={owner ? undefined : true}><summary>{tr('Promotion and outreach')}</summary><button className="button button-quiet" disabled={busy} onClick={() => manualRefresh(() => run(async()=>{await read('promotion',root+'/promotion');if(auth.user?.role==='leader')await read('leaders',root+'/leaders');}))}>{tr('Read promotion')}</button><p>{locale().startsWith('ms') ? 'Teks promosi memerlukan kelulusan penganjur. Perkongsian WhatsApp dilakukan secara manual.' : 'Promotion text needs organizer approval. Sharing on WhatsApp is manual.'}</p>{promotion && <><p>{tr('Status')}: {tr(promotion.state)} · {tr(promotion.paused?'Promotion paused':'Promotion active')}</p><p>{(locale().startsWith('ms') ? 'Teks promosi yang disimpan' : 'Saved promotion text')}: {promotion.text || '—'}</p>{owner&&<button className="button button-quiet" disabled={busy} onClick={()=>mutate(root+'/promotion/pause',{paused:!promotion.paused},promotion.version)}>{tr(promotion.paused?'Resume promotion':'Pause promotion')}</button>}{owner && <button className="button" disabled={busy || promotion.state === 'approved'} onClick={() => { if (window.confirm((locale().startsWith('ms') ? 'Luluskan teks promosi yang disimpan ini?' : 'Approve this saved promotion text?') + '\n\n' + promotion.text)) mutate(root + '/promotion/approve', {}, promotion.version); }}>{tr('Approve exact promotion text')}</button>}{promotion.state === 'approved' && !promotion.paused && !!promotion.public_url && <article className="approved-flyer">{location.protocol !== 'https:' && <p>{tr('This local link works on this device only.')}</p>}<h2>{promotion.flyer_data?.title}</h2><p>{promotion.approved_text}</p><p>{promotion.flyer_data?.location} · {flyerSchedule(promotion.flyer_data)}</p><a href={promotion.public_url}>{tr('Public event link')}</a><p className="flyer-print-url">{promotion.public_url}</p><div className="form-actions"><button className="button" onClick={()=>run(async()=>downloadApprovedFlyer(promotion))}>{tr('Download flyer')}</button><button className="button button-quiet" onClick={() => window.print()}>{tr('Print flyer')}</button><a className="button flyer-share" target="_blank" rel="noopener noreferrer" href={`https://wa.me/?text=${encodeURIComponent(promotion.approved_text + '\n' + promotion.public_url)}`}>{tr('Share on WhatsApp')}</a><button className="text-button" onClick={() => run(async () => {
-              await navigator.clipboard.writeText(promotion.approved_text + '\n' + promotion.public_url);
-              setMessage(tr('Approved text copied.'));
-            })}>{tr('Copy approved text')}</button></div></article>}</>}<details><summary>{tr('Edit promotion draft')}</summary><ActionForm key={promotion?.version} title="Save promotion draft" busy={busy} fields={[field('text', 'Promotion text', 'textarea', {
+  const outreachPanel = <details className="journey-section" ref={outreachDetails} open={owner ? undefined : true}><summary>{tr('Promotion and outreach')}</summary><button className="button button-quiet" disabled={busy} onClick={() => manualRefresh(() => run(async()=>{await read('promotion',root+'/promotion');if(auth.user?.role==='leader')await read('leaders',root+'/leaders');}))}>{tr('Read promotion')}</button><p>{locale().startsWith('ms') ? 'Teks promosi memerlukan kelulusan penganjur. Perkongsian WhatsApp dilakukan secara manual.' : 'Promotion text needs organizer approval. Sharing on WhatsApp is manual.'}</p>{promotion && <><p>{tr('Status')}: {tr(promotion.state)} · {tr(promotion.paused?'Promotion paused':'Promotion active')}</p><p>{(locale().startsWith('ms') ? 'Teks promosi yang disimpan' : 'Saved promotion text')}: {promotion.text || '—'}</p>{owner&&<button className="button button-quiet" disabled={busy} onClick={()=>mutate(root+'/promotion/pause',{paused:!promotion.paused},promotion.version)}>{tr(promotion.paused?'Resume promotion':'Pause promotion')}</button>}{owner && <button className="button" disabled={busy || promotion.state === 'approved'} onClick={() => { if (window.confirm((locale().startsWith('ms') ? 'Luluskan teks promosi yang disimpan ini?' : 'Approve this saved promotion text?') + '\n\n' + promotion.text)) mutate(root + '/promotion/approve', {}, promotion.version); }}>{tr('Approve exact promotion text')}</button>}{promotion.state === 'approved' && !promotion.paused && !!promotion.public_url && (() => {
+    const disclosure = tr('Fictional educational activity. No medical appointment is booked.');
+    const shareText = [disclosure, promotion.approved_text, promotion.public_url].join('\n');
+    return <article className="approved-flyer">
+      {location.protocol !== 'https:' && <p>{tr('This local link works on this device only.')}</p>}
+      <h2>{promotion.flyer_data?.title}</h2>
+      <p>{disclosure}</p>
+      <p>{promotion.approved_text}</p>
+      <p>{promotion.flyer_data?.location} · {flyerSchedule(promotion.flyer_data)}</p>
+      <a href={promotion.public_url}>{tr('Public event link')}</a>
+      <p className="flyer-print-url">{promotion.public_url}</p>
+      <div className="form-actions">
+        <button className="button" onClick={() => run(async () => downloadApprovedFlyer(promotion))}>{tr('Download flyer')}</button>
+        <button className="button button-quiet" onClick={() => window.print()}>{tr('Print flyer')}</button>
+        <a className="button flyer-share" target="_blank" rel="noopener noreferrer" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}>{tr('Share on WhatsApp')}</a>
+        <button className="text-button" onClick={() => run(async () => {
+          await navigator.clipboard.writeText(shareText);
+          setMessage(tr('Approved text copied.'));
+        })}>{tr('Copy approved text')}</button>
+      </div>
+    </article>;
+  })()}</>}<details><summary>{tr('Edit promotion draft')}</summary><ActionForm key={promotion?.version} title="Save promotion draft" busy={busy} fields={[field('text', 'Promotion text', 'textarea', {
         value: promotion?.text || ''
       })]} submit={v => mutate(root + '/promotion', v, promotion?.version ?? 0)} /></details>{auth.user?.role === 'leader' && <ActionForm title="Report outreach" busy={busy} fields={[field('channel', 'Channel', 'text', {
         options: ['flyer', 'whatsapp_manual', 'community_visit']
@@ -860,36 +878,33 @@ function JourneySession({
       {pendingOperations}
     </div>;
   }
-  return <div className={"journey-workspace" + (owner && openEventWorkspace ? " organizer-workbench" : "")} onInputCapture={markDirty}><div className="page-heading"><div><p className="eyebrow">ROSE · PULSE</p><h1>{tr(owner?'Manage registrations':staff?'Leader event workspace':'Apply for this event')}</h1>{staff && <p>{tr(owner ? 'Review applications and see the places held for this event.' : 'Choose an assigned event to share approved materials and report outreach.')}</p>}</div><button className="button button-quiet" onClick={() => navigate('events')}>{tr('Browse events')}</button></div>
- {staff && <nav className="form-actions journey-task-actions" aria-label={tr('Applications & check-in')}>
-   {owner && <button className="button button-quiet" aria-controls={receiptId + '-review'} onClick={() => {
+  return <div className={"journey-workspace" + (staff ? " staff-workspace" : "") + (owner && openEventWorkspace ? " organizer-workbench" : "")} onInputCapture={markDirty}><div className="page-heading"><div><p className="eyebrow">ROSE · PULSE</p><h1>{tr(owner?'Manage registrations':staff?'Leader event workspace':'Apply for this event')}</h1>{staff && !owner && !eventId && <p>{tr('Choose an assigned event to share approved materials and report outreach.')}</p>}</div><button className="button button-quiet" onClick={() => navigate('events')}>{tr('Browse events')}</button></div>
+ {staff && <nav className="form-actions journey-task-actions" aria-label={tr('Staff tools')}>
+   {owner && <button type="button" className="button journey-primary-task" aria-controls={receiptId + '-review'} onClick={() => {
      const section = registrationDetails.current;
      if (!section) return;
      section.open = true;
      section.querySelector('summary')?.focus({preventScroll:true});
      section.scrollIntoView?.({block:'start'});
    }}>{tr('Review applications')}</button>}
-   {owner && current && <><button type="button" className="button button-quiet" onClick={() => {
+   {owner && current && <>{eventId && openEventWorkspace && <button type="button" className="button button-quiet" onClick={() => {
      const details = policySection.current?.querySelector('details');
      if (!details) return; details.open = true; details.querySelector('summary')?.focus({preventScroll:true}); details.scrollIntoView?.({block:'start'});
-   }}>{tr('Waitlist policy')}</button><button type="button" className="button button-quiet" onClick={() => {
+   }}>{tr('Waitlist policy')}</button>}<button type="button" className="button button-quiet" onClick={() => {
      if (!outreachDetails.current) return; outreachDetails.current.open = true; outreachDetails.current.querySelector('summary')?.focus({preventScroll:true}); outreachDetails.current.scrollIntoView?.({block:'start'});
    }}>{tr('Promotion')}</button><button type="button" className="button button-quiet" onClick={() => {
      if (!editSection.current) return; editSection.current.open = true; editSection.current.querySelector('summary')?.focus({preventScroll:true}); editSection.current.scrollIntoView?.({block:'start'});
    }}>{tr('Event changes')}</button></>}
-   {!owner && eventId && <button className="button" onClick={() => {
-     if (!outreachDetails.current) return;
-     outreachDetails.current.open = true;
-     outreachDetails.current.querySelector('summary')?.focus();
-   }}>{tr('Open outreach materials')}</button>}
-   {!owner && <button className="button button-quiet" onClick={() => navigate('offline', {event: eventId})}>{tr('Offline drafts')}</button>}
-   {current && <button className="button button-quiet" aria-controls={receiptId + '-attendance'} onClick={() => {
-     if (attendanceSection.current) attendanceSection.current.open = true;
-     attendanceSection.current?.focus({preventScroll:true});
-     attendanceSection.current?.scrollIntoView?.({block:'start'});
+   {!owner && <button type="button" className="button button-quiet" onClick={() => navigate('offline', {event: eventId})}>{tr('Offline drafts')}</button>}
+   {current && <button type="button" className="button button-quiet" aria-controls={receiptId + '-attendance'} onClick={() => {
+     const section = attendanceSection.current;
+     if (!section) return;
+     section.open = true;
+     section.querySelector('summary')?.focus({preventScroll:true});
+     section.scrollIntoView?.({block:'start'});
    }}>{tr('Check in')}</button>}
  </nav>}
- {loaded.lastRead && <p className="small muted">{tr('Last server read')} · {momentLabel(loaded.lastRead, zone)}</p>}
+ {!staff && loaded.lastRead && <p className="small muted">{tr('Last server read')} · {momentLabel(loaded.lastRead, zone)}</p>}
  <div aria-live="polite">
    {message && <p className="notice">{message}</p>}
    {loaded.applicationReceipt && <section className="notice" ref={receiptRef} tabIndex={-1}
@@ -920,7 +935,12 @@ function JourneySession({
    />
  )}
  {recordReceipt}{readAgain}{capacityChange && <CapacityChange {...capacityChange}/>} {pendingOperations}
- <section className="journey-section">{(staff || !loaded.publicEvent) && <h2>{tr('Selected event')}</h2>}{!staff && loaded.publicEvent && <PublicEventContext event={loaded.publicEvent}/>} {(staff||!eventId)&&<><button className="button button-quiet" disabled={busy} onClick={() => loadEventOptions()}>{tr('Choose an event')}</button><label>{tr('Event')}<select value={eventId} disabled={busy} onChange={e => {
+ <section className={"journey-section" + (staff ? " staff-event" : "")}>
+   {staff && current ? <><h2>{current.event.title}</h2>
+     <p>{current.event.location} · {momentLabel(current.event.start_time, current.workflow.timezone)}</p>
+     <p>{tr('Event status')}: {tr(current.workflow.state)}</p>
+   </> : (staff || !loaded.publicEvent) && <h2>{tr(staff && !eventId ? (owner ? 'Your events' : 'Assigned events') : 'Selected event')}</h2>}
+   {!staff && loaded.publicEvent && <PublicEventContext event={loaded.publicEvent}/>} {(staff||!eventId)&&<><button className="button button-quiet" disabled={busy} onClick={() => loadEventOptions()}>{tr(staff && loaded.eventOptions ? 'Refresh event list' : 'Choose an event')}</button><label>{tr('Event')}<select value={eventId} disabled={busy} onChange={e => {
           const selectedEvent = e.target.value;
           recordEpoch.current++;
           if (selectedEvent) {
@@ -942,32 +962,51 @@ function JourneySession({
           setGrant(null);
           setChallenge(null);
           setDemoCode('');
-        }}><option value="">{tr('Select event')}</option>{eventId && !loaded.eventOptions?.some(e => e.public_id === eventId) && <option value={eventId}>{current?.event.title || loaded.publicEvent?.title || tr('Selected event')}</option>}{loaded.eventOptions?.map(e => <option value={e.public_id} key={e.public_id}>{e.title}{loaded.eventOptions.some(other => other.public_id !== e.public_id && other.title === e.title) && e.start_time && ' · ' + momentLabel(e.start_time, e.workflow?.timezone)}</option>)}</select></label>{owner && loaded.eventOptionsPages > 1 && <div className="pagination"><button type="button" disabled={busy || loaded.eventOptionsPage <= 1} onClick={() => loadEventOptions(loaded.eventOptionsPage - 1)}>{tr('Previous page')}</button><span>{tr('Page')} {loaded.eventOptionsPage} {tr('of')} {loaded.eventOptionsPages}</span><button type="button" disabled={busy || loaded.eventOptionsPage >= loaded.eventOptionsPages} onClick={() => loadEventOptions(loaded.eventOptionsPage + 1)}>{tr('Next page')}</button></div>}</>}{staff && <button className="button" disabled={busy || !eventId} onClick={() => manualRefresh(openEventWorkspace ? openSelectedEvent : loadEvent)}>{tr('Read current event')}</button>}{current && <><h3>{current.event.title}</h3><p>{tr('Workflow')}: {tr(current.workflow.state)}</p><p>{current.event.location} · {momentLabel(current.event.start_time, current.workflow.timezone)}</p><button className="text-button" onClick={() => navigate('event', {
-          event: eventId
-        })}>{tr('View public event')}</button></>}</section>
- {!owner && staff && !eventId && <p>{tr('Choose an event assigned to you to open outreach and check-in.')}</p>}
+        }}><option value="">{tr('Select event')}</option>{eventId && !loaded.eventOptions?.some(e => e.public_id === eventId) && <option value={eventId}>{current?.event.title || loaded.publicEvent?.title || tr('Selected event')}</option>}{loaded.eventOptions?.map(e => <option value={e.public_id} key={e.public_id}>{e.title}{loaded.eventOptions.some(other => other.public_id !== e.public_id && other.title === e.title) && e.start_time && ' · ' + momentLabel(e.start_time, e.workflow?.timezone)}</option>)}</select></label>{owner && loaded.eventOptionsPages > 1 && <div className="pagination"><button type="button" disabled={busy || loaded.eventOptionsPage <= 1} onClick={() => loadEventOptions(loaded.eventOptionsPage - 1)}>{tr('Previous page')}</button><span>{tr('Page')} {loaded.eventOptionsPage} {tr('of')} {loaded.eventOptionsPages}</span><button type="button" disabled={busy || loaded.eventOptionsPage >= loaded.eventOptionsPages} onClick={() => loadEventOptions(loaded.eventOptionsPage + 1)}>{tr('Next page')}</button></div>}</>}{staff && eventId && <button className="button button-quiet" disabled={busy} onClick={() => manualRefresh(openEventWorkspace ? openSelectedEvent : loadEvent)}>{tr(current ? 'Refresh event' : 'Read current event')}</button>}
+   {current && <button className="text-button" onClick={() => navigate('event', {event: eventId})}>{tr('View public event')}</button>}
+ </section>
  {!owner && staff && !eventId && loaded.eventOptions?.length === 0 && <p>{tr('No events are currently assigned to you. Ask an Organizer about an assignment.')}</p>}
  {!owner && staff && current && <section className="journey-section"><h2>{tr('Your assignment')}</h2>
-   {ownAssignment && <p>{tr('Reserved quota')}: {ownAssignment.reserved_quota}</p>}
+   {ownAssignment && Number.isFinite(ownAssignment.reserved_quota) && <p>{tr('Reserved quota')}: {ownAssignment.reserved_quota}</p>}
    {loaded.stats?.quota?.offline && <p>{tr('Offline places available to you')}: {loaded.stats.quota.offline.allocatable_for_viewer} · {tr('Your remaining reservation')}: {loaded.stats.quota.offline.reserved_remaining_by_leader?.[staffActor.id] ?? 0}</p>}
+   {loaded.stats?.instruction?.text && <p><strong>{tr('Leader instruction')}</strong><br/>{loaded.stats.instruction.text}</p>}
    <p>{tr('Applications are subject to server review and current capacity.')}</p>
-   <div className="form-actions"><button className="button" onClick={() => { const section=applicationDetails.current; if(section){section.open=true;section.querySelector('summary')?.focus();section.scrollIntoView?.({block:'start'});} }}>{tr('Start an assisted application')}</button>
-   <button className="button button-quiet" onClick={() => navigate('offline', {event:eventId})}>{tr('Open offline applications and recovery')}</button></div>
+   <div className="form-actions"><button type="button" className="button" onClick={() => { const section=applicationDetails.current; if(section){section.open=true;section.querySelector('summary')?.focus();section.scrollIntoView?.({block:'start'});} }}>{tr('Start an assisted application')}</button></div>
  </section>}
  {!owner && staff && current && outreachPanel}
  {owner && eventId && openEventWorkspace && <>
    <section className="journey-section organizer-overview" aria-labelledby={receiptId + '-overview'}>
-     <div className="organizer-overview-heading"><div><p className="organizer-kicker">{tr('EVENT OVERVIEW')}</p><h2 id={receiptId + '-overview'}>{tr('Applications and places')}</h2></div>
-       <button type="button" className="text-button" onClick={() => {const section = registrationDetails.current; if (!section) return; section.open = true; section.querySelector('summary')?.focus({preventScroll:true}); section.scrollIntoView?.({block:'start'});}}>{tr('Review applications')} →</button></div>
-     {loaded.stats ? <><dl className="organizer-counts">
+     <h2 id={receiptId + '-overview'}>{tr('Applications and places')}</h2>
+     {loaded.registrationOptions && <section className="organizer-pending" aria-labelledby={receiptId + '-pending'}>
+       <h3 id={receiptId + '-pending'}>{tr('Pending review')}</h3>{(() => {
+         const rows = loaded.registrationOptions.filter(r => r.status === 'pending' && (r.event_public_id ? r.event_public_id === eventId : (current && r.event_id != null && current.event.id != null && r.event_id === current.event.id)));
+         return rows.length ? <><ul>{rows.slice(0,3).map(row => {
+           const name = [row.first_name, row.last_name].filter(Boolean).join(' ');
+           return <li key={row.id}><span>{name}</span>
+             <button type="button" className="text-button" aria-label={tr('Review application for {{name}}', {name})} onClick={() => {
+               const openReview = () => {
+                 const section = registrationDetails.current;
+                 if (!section) return;
+                 section.open = true;
+                 section.querySelector('summary')?.focus({preventScroll:true});
+                 section.scrollIntoView?.({block:'start'});
+               };
+               if (row.id === registrationId && selectedDetail) {
+                 openReview();
+                 return;
+               }
+               manualRefresh(() => {
+                 recordEpoch.current++; setError(''); setMessage(''); setCorrectionFiles(null); setCorrectionBlocked(false); setSelectedDetail(true); setRetryRead(null); setReceiptForRecord(false); setRegistrationId(row.id); setLoaded(old => ({...old, registration:null}));
+                 openReview();
+               });
+             }}>{tr('Review application')}</button>
+           </li>;
+         })}</ul>{rows.length > 3 && <p>{tr('More applications are available in the review list.')}</p>}</> : <p>{tr('No applications are awaiting review for this event.')}</p>;
+       })()}</section>}
+     {loaded.stats ? <details className="organizer-pools"><summary>{tr('Capacity and totals')}</summary>
+     <dl className="organizer-counts">
        {[['Pending', loaded.stats.counts.pending], ['Approved', loaded.stats.counts.approved], ['Waiting', loaded.stats.counts.waiting], ['Offer holds', loaded.stats.counts.offer_holds]].map(([label, count]) => <div key={label}><dt>{tr(label)}</dt><dd>{Number.isInteger(count) ? count : '—'}</dd></div>)}
-     </dl>{loaded.registrationOptions && <section className="organizer-pending" aria-label={tr('Pending review')}><h3>{tr('Pending review')}</h3>{(() => {
-       const rows = loaded.registrationOptions.filter(r => r.status === 'pending' && (r.event_public_id ? r.event_public_id === eventId : (current && r.event_id != null && current.event.id != null && r.event_id === current.event.id)));
-       return rows.length ? <><ul>{rows.slice(0,3).map(row => <li key={row.id}><span>{row.first_name} {row.last_name}</span><button type="button" className="text-button" onClick={() => manualRefresh(() => {
-         recordEpoch.current++; setError(''); setMessage(''); setCorrectionFiles(null); setCorrectionBlocked(false); setSelectedDetail(true); setRetryRead(null); setReceiptForRecord(false); setRegistrationId(row.id); setLoaded(old => ({...old, registration:null}));
-         const section=registrationDetails.current; if (section) {section.open=true; section.querySelector('summary')?.focus({preventScroll:true}); section.scrollIntoView?.({block:'start'});}
-       })}>{tr('Select for review')}</button></li>)}</ul>{rows.length > 3 && <p>{tr('More applications are available in the review list.')}</p>}<p>{tr('Select a person, then read the registration to review their details and supporting documents.')}</p></> : <p>{tr('No applications are awaiting review for this event.')}</p>;
-     })()}</section>}<div className="organizer-pools"><h3>{tr('Places by pool')}</h3><div className="organizer-table-scroll"><table><caption className="sr-only">{tr('Places by pool')}</caption><thead><tr><th scope="col">{tr('Pool')}</th><th scope="col">{tr('Approved')} / {tr('Total places')}</th><th scope="col">{tr('Offer holds')}</th><th scope="col">{tr('Available')}</th><th scope="col">{tr('Reserved places remaining')}</th><th scope="col">{tr('Assignable places')}</th></tr></thead><tbody>{['online','offline'].map(pool => { const q = loaded.stats.quota[pool]; const value = v => Number.isInteger(v) ? v : '—'; return <tr key={pool}><th scope="row">{tr(pool)}</th><td data-label={tr('Approved') + ' / ' + tr('Total places')}>{value(q.approved)} / {value(q.capacity)}</td><td data-label={tr('Offer holds')}>{value(q.offer_holds)}</td><td data-label={tr('Available')}>{value(q.remaining_total ?? q.available)}</td><td data-label={tr('Reserved places remaining')}>{value(q.reserved_remaining)}</td><td data-label={tr('Assignable places')}>{value(q.allocatable_for_viewer ?? q.allocatable)}</td></tr>; })}</tbody></table></div><p>{tr('Available places include unused reservations; assignable places exclude places reserved for others.')}</p></div></> : <p role="status">{tr(busy ? 'Reading event capacity…' : 'Current availability is unavailable.')}</p>}
+     </dl><div className="organizer-table-scroll"><table><caption className="sr-only">{tr('Places by pool')}</caption><thead><tr><th scope="col">{tr('Pool')}</th><th scope="col">{tr('Approved')} / {tr('Total places')}</th><th scope="col">{tr('Offer holds')}</th><th scope="col">{tr('Available')}</th><th scope="col">{tr('Reserved places remaining')}</th><th scope="col">{tr('Assignable places')}</th></tr></thead><tbody>{['online','offline'].map(pool => { const q = loaded.stats.quota[pool]; const value = v => Number.isInteger(v) ? v : '—'; return <tr key={pool}><th scope="row">{tr(pool)}</th><td data-label={tr('Approved') + ' / ' + tr('Total places')}>{value(q.approved)} / {value(q.capacity)}</td><td data-label={tr('Offer holds')}>{value(q.offer_holds)}</td><td data-label={tr('Available')}>{value(q.remaining_total ?? q.available)}</td><td data-label={tr('Reserved places remaining')}>{value(q.reserved_remaining)}</td><td data-label={tr('Assignable places')}>{value(q.allocatable_for_viewer ?? q.allocatable)}</td></tr>; })}</tbody></table></div><p>{tr('Available places include unused reservations; assignable places exclude places reserved for others.')}</p></details> : <p role="status">{tr(busy ? 'Reading event capacity…' : 'Current availability is unavailable.')}</p>}
    </section>
    {registrationReview}
    <div ref={policySection}><OrganizerWaitlistPolicy key={auth.user.id + eventId} runtime={runtime} user={auth.user} eventId={eventId} /></div>
@@ -1130,13 +1169,13 @@ function PoolPlaces({data}) {
   });
 }
 function CapacityChange({before, after}) {
-  return <section className="notice"><h3>{tr('Places before and after refresh')}</h3>{['online','offline'].map(pool => {
+  return <details className="organizer-diagnostics"><summary>{tr('Places before and after refresh')}</summary>{['online','offline'].map(pool => {
     const a = before.quota?.[pool], b = after.quota?.[pool];
     if (!a || !b) return null;
     return <p key={pool}>{tr(pool)} · {tr('Approved')}: {a.approved} → {b.approved} · {tr('Offer holds')}: {a.offer_holds} → {b.offer_holds}
       {' · '}{tr('Total places')}: {a.capacity} → {b.capacity}
       {' · '}{tr('Available')}: {a.remaining_total ?? a.available} → {b.remaining_total ?? b.available}</p>;
-  })}</section>;
+  })}</details>;
 }
 function Statistics({
   data, actor

@@ -9,7 +9,32 @@
 }
 .offline-next-step p { margin: .25rem 0 0; }
 .offline-next-step .button { flex: none; }
+.offline-workspace :where(fieldset, .record-main, .record-actions, .offline-download-controls) {
+  min-inline-size: 0;
+}
+.offline-workspace :where(.registration-row, .offline-document-row, .offline-document-preview) {
+  overflow-wrap: anywhere;
+}
+.offline-workspace :where(input, select, img, iframe) {
+  max-inline-size: 100%;
+}
+.offline-workspace :where(a, button, input, select, summary):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
 @media (max-width: 700px) {
+  .offline-queue .registration-row {
+    grid-template-columns: minmax(0, 1fr);
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .offline-queue .registration-row > .status {
+    align-self: flex-start;
+    justify-self: start;
+  }
+  .offline-workspace :where(.record-actions, .offline-download-controls) {
+    flex-wrap: wrap;
+  }
   .offline-next-step { align-items: stretch; flex-direction: column; }
   .offline-next-step .button { align-self: flex-start; }
 }

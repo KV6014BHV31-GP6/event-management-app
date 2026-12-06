@@ -19,6 +19,7 @@ body { color: #20372e; background: var(--cream); }
 .event-card { border-color: #d4ddd4; }
 .event-card:focus-within { outline: 2px solid #9b6c20; outline-offset: 3px; }
 .event-meta, .event-meta small, .card-registration-details, .synthetic-disclosure { color: #4d6155; }
+.event-meta, .event-facts dd, .detail-overview { overflow-wrap: anywhere; }
 .card-body .registration-window, .card-body .event-meta small { font-size: 14px; line-height: 1.5; }
 .pagination { gap: 10px; }
 .pagination input, .pagination select, .browse-controls select { font-size: 16px; min-height: 44px; }
@@ -27,8 +28,12 @@ body { color: #20372e; background: var(--cream); }
 input::placeholder, textarea::placeholder { color: #596d60; opacity: 1; }
 @media (max-width: 700px) {
   .masthead { background: #245d49; }
+  html { scroll-padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
   .workspace { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
-  .mobile-menu, .toolbar-account > .button, .language-button { min-height: 44px; }
+  .mobile-menu, .toolbar-account > .button, .language-button,
+  .toolbar-account .profile-link { min-height: 44px; }
+  .mobile-menu, .toolbar-account .profile-link { min-width: 44px; }
+  .toolbar-account .profile-link .avatar { flex: none; }
   .search input { font-size: 16px; }
   .mobile-nav { padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
   .mobile-nav > a { flex: 1 1 0; min-width: 0; min-height: 60px; padding: 4px 2px; color: #4b6152; font-size: 12px; line-height: 1.2; text-align: center; }
@@ -104,6 +109,7 @@ input::placeholder, textarea::placeholder { color: #596d60; opacity: 1; }
 .language-options { border: 0; margin: 10px 0; }
 .language-options button { min-height: 40px; }
 .search:focus-within { border-color: #35765b; box-shadow: 0 0 0 3px #35765b22; }
+.search:has(input:focus-visible) { outline: 3px solid #bd8d3c; outline-offset: 3px; }
 
 /* Discovery and task sections use the same restrained surface treatment. */
 .community-intro {
@@ -159,11 +165,18 @@ input::placeholder, textarea::placeholder { color: #596d60; opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   .sidebar .nav-item, .event-card { transition: none; }
 }
-/* Keep the menu anchored to the toolbar when the account buttons fill a phone. */
-@media (max-width:600px) {
+/* Anchor the language menu below the toolbar when its controls wrap. */
+@media (max-width: 700px) {
   .toolbar .language-control, .toolbar .toolbar-account { position: static; }
-  .toolbar .language-popover { top:56px; right:12px; width:min(280px,calc(100% - 24px)); }
-  .language-options button {min-height:44px;}
+  .toolbar .toolbar-account { min-width: 0; max-width: 100%; }
+  .toolbar .language-popover {
+    top: calc(100% + 4px);
+    right: 12px;
+    width: min(280px, calc(100% - 24px));
+    max-height: min(24rem, 50dvh);
+    overflow-y: auto;
+  }
+  .language-options button { min-height: 44px; }
 }
 .workspace .footer, .workspace .footer > span { color: #496354; }
 
@@ -173,7 +186,7 @@ input::placeholder, textarea::placeholder { color: #596d60; opacity: 1; }
 .review-reference summary,.review-profile summary {min-height:42px;align-content:center}
 
 .footer .site-information {color:#315d4b;font-size:14px;max-width:55ch}
-.site-information summary {min-height:38px;align-content:center;cursor:pointer}
+.site-information summary {min-height:44px;align-content:center;cursor:pointer}
 .site-information p {line-height:1.55}
 
 .review-result dd::first-letter { text-transform: uppercase; }

@@ -19,8 +19,18 @@ it('exports real event times in UTC with safely escaped text and UTF-8 folding',
   expect(unfolded.match(/\r\nEND:VEVENT/g)).toHaveLength(1);
 });
 
+it('keeps distinct UTC instants when a DST transition repeats a clock time', () => {
+  const calendar = eventCalendar({
+    ...event, start_time: '2026-11-01T01:30:00-04:00', end_time: '2026-11-01T01:30:00-05:00',
+    workflow: {state: 'published', timezone: 'America/New_York'},
+  });
+  expect(calendar).toContain('DTSTART:20261101T053000Z\r\nDTEND:20261101T063000Z');
+});
+
 it('does not export cancelled events, invalid schedule or invalid identity', () => {
   expect(eventCalendar({...event, workflow: {state:'cancelled'}})).toBeNull();
   expect(eventCalendar({...event, end_time: event.start_time})).toBeNull();
+  expect(eventCalendar({...event, end_time: '2027-03-15T09:00:00+08:00'})).toBeNull();
+  expect(eventCalendar({...event, end_time: 'invalid'})).toBeNull();
   expect(eventCalendar({...event, public_id: 'not-valid'})).toBeNull();
 });

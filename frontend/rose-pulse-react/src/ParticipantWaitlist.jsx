@@ -5,13 +5,13 @@ import {waitlistRequest} from './waitlist-api.js';
 import {createJourneyClient} from './journey-api.js';
 
 const labels = {
-  title:['Waiting list and place preference','Senarai menunggu dan pilihan tempat'],
+  title:['Waiting list','Senarai menunggu'],
   loading:['Checking your booking…','Menyemak tempahan anda…'],
   failure:['Could not read the latest waiting list status. Refresh to try again.','Status senarai menunggu tidak dapat dibaca. Muat semula untuk mencuba lagi.'],
   retry:['Refresh waiting list','Muat semula senarai menunggu'],
-  auto:['Automatically confirm my place if the organiser allows it','Sahkan tempat saya secara automatik jika dibenarkan penganjur'],
-  autoHelp:['Your position in the queue stays the same. If you do not choose automatic confirmation, you will need to accept an offer before it expires.','Kedudukan anda dalam giliran tidak berubah. Jika anda tidak memilih pengesahan automatik, anda perlu menerima tawaran sebelum tamat tempohnya.'],
-  consentHelp:['Save your choice to apply it to this application. You can change it while this preference is editable.','Simpan pilihan anda untuk permohonan ini. Anda boleh mengubahnya selagi pilihan ini boleh diedit.'],
+  auto:['Confirm my place automatically when allowed','Sahkan tempat saya secara automatik jika dibenarkan'],
+  autoHelp:['Your queue position stays the same. An automatically confirmed place needs no reply. If you receive an offer, accept it before the deadline.','Kedudukan anda dalam giliran kekal sama. Tempat yang disahkan secara automatik tidak memerlukan jawapan. Jika anda menerima tawaran, terima tawaran itu sebelum tamat tempohnya.'],
+  consentHelp:['Your choice applies to this application once saved.','Pilihan anda digunakan untuk permohonan ini selepas disimpan.'],
   declineHelp:['Declining this place cancels this application.','Menolak tempat ini akan membatalkan permohonan ini.'],
   policyOn:['The organiser allows automatic confirmation.','Penganjur membenarkan pengesahan automatik.'],
   policyOff:['The organiser currently uses offers.','Penganjur kini menggunakan tawaran.'],
@@ -104,7 +104,7 @@ export function ParticipantWaitlist({runtime, auth, registrationId, navigate, on
     try {expiryLabel = new Intl.DateTimeFormat(locale(), {year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short',timeZone:eventTimeZone}).format(new Date(expiry));}
     catch {expiryLabel = new Date(expiry).toISOString();}
   }
-  if (compact && !error && !value) return null;
+  if (compact && !error && !message && !value) return null;
   if (compact && value && !validOffer && !expiredOffer) return null;
   return <section className="participant-waitlist" aria-label={text('title')}>
     {!compact && <h3>{text('title')}</h3>}
@@ -112,15 +112,25 @@ export function ParticipantWaitlist({runtime, auth, registrationId, navigate, on
     {error && <p role="alert">{text(error)}</p>}{message && <p role="status">{text(message)}</p>}
     {(!value || error) && <button type="button" className="button button-quiet button-small" onClick={refresh}>{text('retry')}</button>}
     {value && <>
-      {validOffer && showOfferActions && <><strong>{text('offered')}</strong><p>{text('expires')} · <time dateTime={offer.expires_at}>{expiryLabel}</time> · {Math.ceil((expiry - now) / 60000)} {i18n.resolvedLanguage === 'ms' ? 'minit lagi' : 'minutes remaining'}</p>
+      {validOffer && showOfferActions && <>
+        <strong>{text('offered')}</strong>
+        <p>{text('expires')} · <time dateTime={offer.expires_at}>{expiryLabel}</time></p>
         {pendingOffer && <p role="alert">{text('uncertain')}</p>}
         <p className="participant-decline-help">{text('declineHelp')}</p>
-        {showOfferActions && <div className="form-actions"><button type="button" className="button button-small" disabled={busy || pendingOffer || !verified} onClick={() => decide('accept')}>{text('accept')}</button><button type="button" className="button button-quiet button-small" disabled={busy || pendingOffer || !verified} onClick={() => decide('decline')}>{text('decline')}</button></div>}
+        <div className="form-actions">
+          <button type="button" className="button button-small" disabled={busy || pendingOffer || !verified} onClick={() => decide('accept')}>{text('accept')}</button>
+          <button type="button" className="button button-quiet button-small" disabled={busy || pendingOffer || !verified} onClick={() => decide('decline')}>{text('decline')}</button>
+        </div>
       </>}
       {expiredOffer && <p role="status">{text('expired')}</p>}
       {!compact && value.confirmation_method === 'automatic' && <p>{text('automatic')}</p>}
       {!compact && value.confirmation_method === 'accepted' && <p>{text('offerConfirmed')}</p>}
-      {!compact && value.editable && <><p>{text(value.allow_auto_confirm ? 'policyOn' : 'policyOff')}</p><p>{text('autoHelp')}</p><label><input type="checkbox" checked={choice} disabled={busy} onChange={e => setChoice(e.target.checked)}/> {text('auto')}</label><p className="participant-consent-help">{text('consentHelp')}</p><div><button type="button" className="button button-small" disabled={busy || choice === value.auto_confirm} onClick={save}>{text('save')}</button></div></>}
+      {!compact && value.editable && <div className="participant-waitlist-preference">
+        <label><input type="checkbox" checked={choice} disabled={busy} onChange={e => setChoice(e.target.checked)}/> {text('auto')}</label>
+        <p className="participant-consent-help">{text(value.allow_auto_confirm ? 'policyOn' : 'policyOff')} {text('autoHelp')}</p>
+        <p className="participant-consent-help">{text('consentHelp')}</p>
+        <button type="button" className="button button-small" disabled={busy || choice === value.auto_confirm} onClick={save}>{text('save')}</button>
+      </div>}
       {!compact && navigate && <button type="button" className="button button-quiet button-small" onClick={() => navigate('whatsapp', {registration:registrationId})}>{text('whatsapp')}</button>}
     </>}
   </section>;

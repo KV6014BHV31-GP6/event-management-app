@@ -686,7 +686,7 @@ function outreachFixture(mode) {
     if(!match) throw new Error('Unexpected request');
     const [,id,suffix]=match;
     if(suffix==='') return response(event(id));
-    if(suffix==='/leaders') return response({leaders:[{active:true,leader_id:actor.id,public_url:referralUrl}]});
+    if(suffix==='/leaders') return response({leaders:[{active:true,leader_id:actor.id,public_url:referralUrl,reserved_quota:5}]});
     if(suffix==='/stats') return response({...attributionStats(),quota:{...attributionStats().quota,offline:{...attributionStats().quota.offline,allocatable_for_viewer:2,reserved_remaining_by_leader:{[actor.id]:1}}}});
     if(suffix==='/promotion') return response({
       state:mode==='draft'?'draft':'approved',approved_text:'Meet at the hall.',paused:false,
@@ -717,6 +717,8 @@ it('R4 includes the exact approved referral in the actual flyer print text', asy
   const {props}=outreachFixture('print');
   const view=render(<JourneyWorkspace {...props}/>);
   const link=await screen.findByRole('link',{name:'Public event link'});
+  expect(screen.getByText('Reserved places: 5')).toBeVisible();
+  expect(screen.getByText(/Reserved places left: 1/)).toBeVisible();
   expect(new URL(link.href).searchParams.get('event')).toBe(outreachEventId);
   expect(new URL(link.href).searchParams.get('ref')).toBe('approved-leader');
   expect(view.container.querySelector('.flyer-print-url')).toHaveTextContent(link.href);
@@ -978,7 +980,7 @@ it('shows pending applications for this event and selects one for review', async
   const queue=await screen.findByRole('region',{name:'Pending review'});
   expect(within(queue).getByText('Synthetic Applicant')).toBeInTheDocument();
   expect(within(queue).queryByText('Other Event')).not.toBeInTheDocument();
-  fireEvent.click(within(queue).getByRole('button',{name:'Select for review'}));
+  fireEvent.click(within(queue).getByRole('button',{name:'Review application for Synthetic Applicant'}));
   expect(screen.getByText('Booking details').closest('details')).toHaveAttribute('open');
   expect(screen.getByLabelText('Participant')).toHaveValue(applicationReference);
 });

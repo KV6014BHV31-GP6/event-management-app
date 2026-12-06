@@ -35,6 +35,13 @@ it('keeps cancelled reminders distinct and does not pretend they were delivered'
   expect(screen.getByText(/does not send messages to your phone/)).toBeVisible();
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
 });
+it.each([['en','failed'],['en','scheduled'],['ms','failed'],['ms','scheduled']])('shows the recorded %s %s state without an uncertain-delivery banner', async (lang,status) => {
+  await i18n.changeLanguage(lang);
+  vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[{...offer,id:'state',kind:status==='scheduled'?'scheduled_reminder':'confirmation',cta:null,delivery_status:status,scheduled_at:'2030-01-01T00:00:00Z'}]}));
+  show();
+  await screen.findByText(status==='failed'?(lang==='ms'?'Penghantaran gagal':'Delivery failed'):(lang==='ms'?'Peringatan dijadualkan':'Scheduled reminder'),{exact:false});
+  expect(screen.queryByText(/WhatsApp delivery is unconfirmed|Penghantaran WhatsApp belum disahkan/)).toBeNull();
+});
 it('reconciles after an uncertain write without retrying the POST', async () => {
   let reads=0, writes=0;
   vi.spyOn(demoTransport,'fetch').mockImplementation(async url => {
@@ -48,12 +55,14 @@ it('reconciles after an uncertain write without retrying the POST', async () => 
   expect(screen.queryByRole('button',{name:'Decline offer'})).toBeNull();
 });
 
-it('uses BM for controls and current status while preserving the exact backend payload', async () => {
+it('uses BM for the offer and disclosure while preserving the exact backend payload', async () => {
   await i18n.changeLanguage('ms');
   vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[offer]}));
   show();
-  expect(await screen.findByRole('button',{name:'Terima tempat'})).toBeTruthy();
-  expect(screen.getByText('Status tempahan terkini: Tempat sedang dipegang')).toBeTruthy();
+  expect(await screen.findByRole('button',{name:'Terima tempat'})).toBeVisible();
+  expect(screen.getByText(/Tawaran tamat/)).toBeVisible();
+  expect(screen.getByText('Kemas kini dalam aplikasi sahaja.')).toBeVisible();
+  expect(screen.queryByText(/Status tempahan terkini/)).toBeNull();
   expect(screen.getAllByText('Exact payload', {exact:false})).toHaveLength(1);
 });
 
@@ -86,6 +95,12 @@ it('merges persisted replies into the timeline without duplicating the immediate
   await screen.findByText('You accepted this offer.',{exact:false});
   expect(screen.getAllByText('You accepted this offer.',{exact:false})).toHaveLength(1);
   expect([...container.querySelector('.nu-wa-list').children].map(node => node.className)).toEqual(['nu-wa-item','nu-wa-reply-item','nu-wa-item']);
+  const replyItem = container.querySelector('.nu-wa-reply-item');
+  expect(replyItem.querySelector('.nu-wa-date')).toBeVisible();
+  expect(replyItem.querySelector('time')).toHaveAttribute('datetime', saved.at);
+  expect(screen.getAllByRole('button',{name:/Open booking/})).toHaveLength(1);
+  expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Decline offer'})).toBeNull();
   expect(container.textContent).not.toContain('offer1');
   await act(async()=>{await i18n.changeLanguage('ms');});
   expect(screen.getByText(/Anda telah menerima tawaran ini/)).toBeTruthy();

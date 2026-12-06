@@ -43,6 +43,34 @@ it("shows pending counts, pins the owned event across pages, and uses its suppor
   expect(navigate).toHaveBeenLastCalledWith("manage", { event: event.public_id });
 });
 
+it("opens the oldest pending application for a visible managed event", async () => {
+  const auth = { user: { id: event.organizer_id, role: "organizer" } };
+  const oldest = {
+    id: "01ARZ3NDEKTSV4RRFFQ69G5FAV", event_id: managed.id, status: "pending",
+    first_name: "Amina", last_name: "Tan", created_at: "2026-12-01T02:00:00Z",
+  };
+  const runtime = {
+    withVerifiedAccount: read => read("synthetic", auth.user),
+    api: {
+      getOrganizerEvents: vi.fn().mockResolvedValue({ data: [managed, event], total_pages: 1 }),
+      getOrganizerRegistrations: vi.fn().mockResolvedValue([
+        { ...oldest, id: "01ARZ3NDEKTSV4RRFFQ69G5FAW", first_name: "Hana", created_at: "2026-12-02T02:00:00Z" },
+        oldest,
+      ]),
+    },
+  };
+  const navigate = vi.fn();
+  render(<OrganizerEvents runtime={runtime} auth={auth} navigate={navigate} home />);
+
+  const shortcut = await screen.findByRole("button", { name: "Open pending application" });
+  expect(screen.getByText("Amina Tan")).toBeVisible();
+  expect(screen.queryByText("Hana Tan")).not.toBeInTheDocument();
+  expect(screen.getAllByText("Applications awaiting review: 2")).toHaveLength(1);
+  expect(screen.queryByText("Applications awaiting review: 0")).not.toBeInTheDocument();
+  fireEvent.click(shortcut);
+  expect(navigate).toHaveBeenCalledWith("operations", { event: managed.public_id, registration: oldest.id });
+});
+
 it("omits a pinned selection owned by another organizer", async () => {
   const auth = { user: { id: event.organizer_id, role: "organizer" } };
   const runtime = {

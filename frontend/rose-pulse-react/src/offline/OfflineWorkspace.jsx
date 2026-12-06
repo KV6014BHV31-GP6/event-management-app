@@ -33,7 +33,7 @@ const localMessage = (error) =>
   "The local operation could not be confirmed.";
 const stateLabels = {
   draft: "Draft",
-  pending_sync: "Pending sync",
+  pending_sync: "Queued to send",
   syncing: "Syncing",
   synced: "Application received — pending at submission",
   failed: "Failed",
@@ -420,6 +420,7 @@ function ActorWorkspace({
           <button className="button" onClick={() => navigate("login")}>
             {tr("Log in online")}
           </button>
+          {error && <p className="notice notice-error" role="alert">{tr(error)}</p>}
         </div>
       ) : (
         <>
@@ -428,16 +429,8 @@ function ActorWorkspace({
             <a className="button button-quiet" href={'#' + nextStep[2]}>{tr(nextStep[1])}</a>
           </nav>
           <details className="offline-privacy">
-            <summary>
-              {auth.user
-                ? tr("Account verified for this page")
-                : tr("Cached local identity only")}
-            </summary>
-            <p>
-              {tr(
-                "Local capture may use your last verified identity. Every sync and event download requires a fresh online account and role check. Logout locks retained drafts; it does not encrypt them.",
-              )}
-            </p>
+            <summary>{tr(auth.user ? "Draft privacy on this device" : "Offline access only")}</summary>
+            <p>{tr("Downloading events and sending drafts require an online account and role check. Signing out locks saved drafts in ROSE PULSE.")}</p>
             <p>{tr("Anyone with access to this browser can read saved data. Clearing site data or losing this device can erase drafts.")}</p>
           </details>
           {message && (
@@ -507,8 +500,9 @@ function ActorWorkspace({
                   ))}
                 </select>
               </label>
-              {selected && <p className="muted">
-                {selected.location} · {tr("Saved to this device at {{time}}", { time: timeLabel(selectedRow.downloaded_at) })}
+              {selected?.location && <p className="muted">{selected.location}</p>}
+              {selected && !options?.age_groups.length && <p className="notice" role="status">
+                {tr("Registration choices are missing. Download this event again when online to save or edit drafts.")}
               </p>}
               {lastSavedDraft?.state === "draft" && lastSavedDraft.event_public_id === eventId && !editing && <div className="notice" role="status">
                 {tr("Saved on this device")} · <strong>{participantName(lastSavedDraft, actor) || tr("Draft")}</strong>
@@ -649,9 +643,6 @@ function ActorWorkspace({
                 {tr("Read local drafts")}
               </button>
             </div>
-            {lastLocalRead > 0 && <p className="muted">
-              {tr("Last read from this device at {{time}}", { time: timeLabel(lastLocalRead) })}
-            </p>}
             {!online && <p className="notice">
               {tr(DEMO_PROFILE && simulation.mode === "offline"
                 ? "Open Demo tools and select Restore Connection before syncing."
@@ -659,15 +650,18 @@ function ActorWorkspace({
             </p>}
             {selected && <div className="offline-batch-summary">
               <h3>{selected.title}</h3>
-              <p>{tr("Received {{accepted}} · Duplicate {{duplicate}} · Refused {{rejected}} · Awaiting result {{unknown}} · Queued {{queued}}", {
-                accepted: selectedDrafts.filter(draft => draft.receipt?.outcome === "accepted").length,
-                duplicate: selectedDrafts.filter(draft => draft.receipt?.outcome === "duplicate").length,
-                rejected: selectedDrafts.filter(draft => draft.receipt?.outcome === "rejected").length,
-                unknown: selectedDrafts.filter(draft => (!draft.receipt && draft.batch_id) || draft.documents?.some(doc => doc.state === "unknown")).length,
-                queued: selectedDrafts.filter(draft => draft.state === "pending_sync" && !draft.batch_id &&
-                  !draft.documents?.some(doc => doc.state === "unknown")).length,
-              })}</p>
-              <p>{tr("This sends up to 25 queued drafts for this event per batch. Drafts waiting for files stay on this device.")}</p>
+              {selectedDrafts.length > 0 && <details>
+                <summary>{tr("Draft and receipt totals")}</summary>
+                <p>{tr("Received {{accepted}} · Duplicate {{duplicate}} · Refused {{rejected}} · Awaiting result {{unknown}} · Queued {{queued}}", {
+                  accepted: selectedDrafts.filter(draft => draft.receipt?.outcome === "accepted").length,
+                  duplicate: selectedDrafts.filter(draft => draft.receipt?.outcome === "duplicate").length,
+                  rejected: selectedDrafts.filter(draft => draft.receipt?.outcome === "rejected").length,
+                  unknown: selectedDrafts.filter(draft => (!draft.receipt && draft.batch_id) || draft.documents?.some(doc => doc.state === "unknown")).length,
+                  queued: selectedDrafts.filter(draft => draft.state === "pending_sync" && !draft.batch_id &&
+                    !draft.documents?.some(doc => doc.state === "unknown")).length,
+                })}</p>
+              </details>}
+              {queuedCount > 0 && <p>{tr("This sends up to 25 queued drafts for this event per batch. Drafts waiting for files stay on this device.")}</p>}
               <button className="button" disabled={busy || !online || !queuedCount} onClick={() => syncEvent(eventId)}>
                 {tr(syncing ? "Syncing queued drafts…" : "Manually sync selected event")}
               </button>
@@ -803,7 +797,7 @@ function ActorWorkspace({
               .filter((batch) => batch.event_public_id === eventId && batch.state === "needs_review")
               .map((batch) => (
                 <div className="notice" key={batch.batch_id}>
-                  <strong>{tr("Saved batch needs reconciliation")}</strong>
+                  <strong>{tr("Submission result unknown")}</strong>
                   <p>
                     {tr(
                       "No new IDs will be created. Read the server receipt before another send.",

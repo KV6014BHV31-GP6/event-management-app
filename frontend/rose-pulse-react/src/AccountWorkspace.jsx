@@ -273,11 +273,13 @@ function RecoverySession({ runtime, auth, navigate }) {
   const [pending, setPending] = useState(initial.value), [code, setCode] = useState('');
   const [password, setPassword] = useState(''), [confirmation, setConfirmation] = useState('');
   const [status, setStatus] = useState(initial.value ? 'unknown' : initial.error ? 'blocked' : 'ready');
-  const [message, setMessage] = useState(initial.error || (initial.value ? 'A reset result is unresolved. Re-enter the original recovery code and check its receipt first.' : ''));
+  const [message, setMessage] = useState(initial.error || (initial.value ? 'Password change unconfirmed.' : ''));
   const signedIn = auth.user || auth.hasToken || auth.checking || auth.identityBlocked;
+  const canRetryReset = Boolean(pending && status === 'missing');
+  const showPasswords = !pending || canRetryReset;
   const succeeded = () => {
     setCode(''); setPassword(''); setConfirmation(''); setPending(null); setStatus('success');
-    setMessage('Your password change is confirmed. Log in explicitly with your new password.');
+    setMessage('Password changed. Earlier sign-ins have ended.');
   };
   const failed = failure => {
     let marker;
@@ -285,7 +287,7 @@ function RecoverySession({ runtime, auth, navigate }) {
     setPending(marker);
     setStatus(marker ? failure.status === 404 ? 'missing' : 'unknown' : 'error');
     setMessage(failure.status === 404 && marker
-      ? 'No committed reset receipt was found. To retry deliberately, re-enter the original password. The original request reference will be kept.' : failure.message);
+      ? 'The password change is still unconfirmed. To retry, enter the same new password you used before.' : failure.message);
   };
   const reset = (event, retry = false) => {
     event.preventDefault();
@@ -300,11 +302,14 @@ function RecoverySession({ runtime, auth, navigate }) {
       } finally { if (active.current) { setPassword(''); setConfirmation(''); } }
     }, failed);
   };
-  const reconcile = () => run(async () => {
-    setStatus('checking'); setMessage('Checking the original reset receipt…');
-    await client.reconcileReset(code);
-    if (active.current) succeeded();
-  }, failed);
+  const reconcile = () => {
+    if (signedIn || status === 'blocked' || !pending || !code) return;
+    run(async () => {
+      setStatus('checking'); setMessage('Checking whether your password changed…');
+      await client.reconcileReset(code);
+      if (active.current) succeeded();
+    }, failed);
+  };
   const cancel = () => {
     setCode(''); setPassword(''); setConfirmation(''); client.cancelRequests();
     navigate('login');
@@ -312,35 +317,44 @@ function RecoverySession({ runtime, auth, navigate }) {
   return <section className="account-workspace account-recovery" aria-labelledby="recovery-title">
     <p className="eyebrow">ROSE · PULSE</p>
     <h1 id="recovery-title">{tr('Recover account access')}</h1>
-    <p>{tr('Ask a designated Demo administrator for a recovery code for your synthetic Participant account. No real message or identity verification is provided.')}</p>
+    {status !== 'success' && !pending && <p>{tr('Ask a designated Demo administrator for a recovery code for your synthetic Participant account. No real message or identity verification is provided.')}</p>}
     <Notice error={['blocked', 'error', 'unknown', 'missing'].includes(status)}>{message}</Notice>
-    {signedIn && <Notice error>{'Log out locally before using assisted recovery.'}</Notice>}
-    {signedIn && <button className="button button-quiet" onClick={() => runtime.logout()}>{tr('Log out locally')}</button>}
+    {signedIn && <Notice error>{'Sign out on this device to continue.'}</Notice>}
+    {signedIn && <button className="button button-quiet" onClick={() => runtime.logout()}>{tr('Sign out on this device')}</button>}
     {status === 'success' ? <button className="button" onClick={() => navigate('login')}>{tr('Log in with your new password')}</button> : <>
-      {pending && <p>{tr('The result is unresolved. Do not start a new reset or request a replacement code. Check the original receipt first. After a reload, enter the original code again.')}</p>}
       <form method="dialog" aria-label={tr('Recover account access')} onSubmit={reset}>
         <fieldset disabled={busy || !!signedIn || status === 'blocked'}>
           <legend className="sr-only">{tr('Recovery details')}</legend>
           <div className="field"><label htmlFor="account-recovery-code">{tr('Recovery code')}</label>
             <input id="account-recovery-code" type="password" required autoComplete="off" spellCheck={false} value={code}
-              onChange={event => { setCode(event.target.value); if (pending) setStatus('unknown'); }} aria-describedby="recovery-code-help" />
-            <small id="recovery-code-help">{tr('Enter the complete code exactly as supplied. It stays only in this page’s memory.')}</small>
+              onChange={event => {
+                setCode(event.target.value);
+                if (pending) {
+                  setPassword(''); setConfirmation('');
+                  setStatus('unknown'); setMessage('Password change unconfirmed.');
+                }
+              }} aria-describedby="recovery-code-help" />
+            <small id="recovery-code-help">{tr(pending && !canRetryReset
+              ? 'Use the original code to check the result before starting another reset or asking for a new code.'
+              : 'Enter the complete code exactly as supplied. It stays only in this page’s memory.')}</small>
           </div>
           {pending && <button className="button button-quiet" type="button" disabled={!code} onClick={reconcile}>{tr('Check reset result')}</button>}
-          <div className="field"><label htmlFor="account-new-password">{tr(pending ? 'Original new password' : 'New password')}</label>
-            <input id="account-new-password" type="password" required autoComplete="new-password" value={password}
-              onChange={event => setPassword(event.target.value)} aria-describedby="recovery-password-help" />
-            <small id="recovery-password-help">{tr(pending ? 'For a deliberate retry, enter the exact password from the original request. A different password is refused.' : 'Use 12–72 UTF-8 bytes. Some characters use more than one byte.')}</small>
+          <div hidden={!showPasswords}>
+            <div className="field"><label htmlFor="account-new-password">{tr(pending ? 'Original new password' : 'New password')}</label>
+              <input id="account-new-password" type="password" required={showPasswords} disabled={!showPasswords} autoComplete="new-password" value={password}
+                onChange={event => setPassword(event.target.value)} aria-describedby={pending ? undefined : 'recovery-password-help'} />
+              {!pending && <small id="recovery-password-help">{tr('Use 12–72 UTF-8 bytes. Some characters use more than one byte.')}</small>}
+            </div>
+            <div className="field"><label htmlFor="account-password-confirmation">{tr('Confirm new password')}</label>
+              <input id="account-password-confirmation" type="password" required={showPasswords} disabled={!showPasswords} autoComplete="new-password" value={confirmation}
+                onChange={event => setConfirmation(event.target.value)} />
+            </div>
+            {pending ? <button type="button" className="button" disabled={!canRetryReset} onClick={event => reset(event, true)}>{tr('Retry original reset')}</button>
+              : <button className="button" type="submit">{tr('Set new password')}</button>}
           </div>
-          <div className="field"><label htmlFor="account-password-confirmation">{tr('Confirm new password')}</label>
-            <input id="account-password-confirmation" type="password" required autoComplete="new-password" value={confirmation}
-              onChange={event => setConfirmation(event.target.value)} />
-          </div>
-          {pending ? <button type="button" className="button" disabled={status !== 'missing'} onClick={event => reset(event, true)}>{tr('Retry original reset')}</button>
-            : <button className="button" type="submit">{tr('Set new password')}</button>}
         </fieldset>
       </form>
-      <p className="small muted">{tr('A confirmed reset revokes earlier server sessions. Local logout only clears this device’s saved session. Recovery never logs you in automatically.')}</p>
+      {!signedIn && !pending && <p className="small muted">{tr('Changing your password signs out earlier sessions.')}</p>}
     </>}
     <button className="text-button" disabled={busy} onClick={cancel}>{tr('Cancel and return to Login')}</button>
   </section>;

@@ -91,6 +91,7 @@ function ScopedAttendanceWorkspace({ runtime, client, actor, eventId, onError, o
   const visible = participants.filter(row => matchesQuery(row, query) &&
     (filter === 'all' || isArrived(row) === (filter === 'arrived')));
   const reconciliationRequired = unresolved.filter(action => !isUnsentAttendance(action));
+  const canSend = unresolved.some(action => ['pending', 'needs_review'].includes(action.state));
 
   return <section className="attendance-workspace" aria-labelledby={id + '-title'}>
     <h2 id={id + '-title'} className="sr-only">{tr('Check-in')}</h2>
@@ -139,10 +140,12 @@ function ScopedAttendanceWorkspace({ runtime, client, actor, eventId, onError, o
 
     <h3>{tr('Saved attendance actions')}</h3>
     {!actions.length && <p>{tr('No saved attendance actions.')}</p>}
-    {unresolved.length > 0 && <>
-      <p>{tr('Sync when connected and check the saved action for server confirmation.')}</p>
+    {(canSend || reconciliationRequired.length > 0) && <>
+      <p>{tr(canSend
+        ? 'Sync when connected and check the saved action for server confirmation.'
+        : 'Check the original check-in status before trying again.')}</p>
       <div className="form-actions">
-        <button className="button" disabled={busy || !unresolved.some(action => ['pending', 'needs_review'].includes(action.state))} onClick={send}>{tr('Sync pending attendance')}</button>
+        {canSend && <button className="button" disabled={busy} onClick={send}>{tr('Sync pending attendance')}</button>}
         {!!reconciliationRequired.length && <button className="button button-quiet" disabled={busy} onClick={() => run(async () => {
           for (const action of reconciliationRequired) await reconcileAttendanceAction({store, actor, eventId, action, client});
         })}>{tr('Reconcile attendance')}</button>}

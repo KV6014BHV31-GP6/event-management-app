@@ -3,6 +3,7 @@ import OrganizerWaitlistPolicy from "./OrganizerWaitlistPolicy.jsx";
 import { tr, locale } from "./i18n/index.js";
 import { validatedQuota } from "../../live/api.mjs";
 import { formatEventTime } from "./shell-event-time.js";
+import "./organizer.css";
 
 const selectedEventKey = "rose.organizer.selected-event";
 function rememberedEvent() {
@@ -30,17 +31,13 @@ export function OrganizerEvents({ runtime, auth, navigate, home = false, selecte
     <>
       <div className="page-heading">
         <div>
-          <p className="eyebrow">{tr("ORGANIZER WORKSPACE")}</p>
+          {!home && <p className="eyebrow">{tr("ORGANIZER WORKSPACE")}</p>}
           <h1>{tr(home ? "Organizer home" : "Your events")}</h1>
-          <p className="muted">
-            {tr(
-              home
-                ? "Review pending applications and manage your events."
-                : "Only events owned by your current organizer account are returned by the server.",
-            )}
-          </p>
+          {!home && <p className="muted">
+            {tr("Only events owned by your current organizer account are returned by the server.")}
+          </p>}
         </div>
-        <button className="button" onClick={() => navigate("create")}>
+        <button className={home ? "button button-quiet" : "button"} onClick={() => navigate("create")}>
           {tr("Create event")}
         </button>
       </div>
@@ -160,22 +157,23 @@ function OwnedEventList({ runtime, auth, navigate, home, selectedEvent }) {
           </button>
         </div>
       )}
-      {home && <div className="notice">
+      {home && <div className="notice organizer-home-pending">
         <h2>{tr("Pending applications")}</h2>
         {pendingError ? <p role="status">{tr("Pending applications could not be read.")}{" "}
           <button className="text-button" type="button" onClick={() => setReload(value => value + 1)}>
             {tr("Try reading again")}
           </button>
-        </p> : pending ? <p>{tr("Applications awaiting review: {{count}}", { count: pending.length })}</p>
-          : <p role="status">{tr("Loading pending applications…")}</p>}
-        {reviewable && <div className="pending-shortcut">
-          <div><strong>{reviewable.event.title}</strong><br/>{reviewable.row.first_name} {reviewable.row.last_name}</div>
+        </p> : reviewable ? <div className="pending-shortcut">
+          <div><strong>{reviewable.row.first_name} {reviewable.row.last_name}</strong><br/>{reviewable.event.title}</div>
           <button className="button" onClick={() => openEvent("operations",reviewable.event,reviewable.row.id)}>
-            {tr("Open pending application")} →
+            {tr("Open pending application")}
           </button>
-        </div>}
+        </div> : pending ? <p>{pending.length
+          ? tr("Applications awaiting review: {{count}}", { count: pending.length })
+          : tr("No applications are awaiting review.")}</p>
+          : <p role="status">{tr("Loading pending applications…")}</p>}
       </div>}
-      <div className="registration-list">
+      <div className={home ? "registration-list organizer-home-events" : "registration-list"}>
         {ordered.map((event) => {
           const quota = validatedQuota(event.quota);
           return (
@@ -187,8 +185,8 @@ function OwnedEventList({ runtime, auth, navigate, home, selectedEvent }) {
                   {formatEventTime(event)}
                 </p>
                 {home && event.public_id === selected && <p className="small">{tr("Selected event")}</p>}
-                {home && pending && <p className="small">{tr("Applications awaiting review: {{count}}", {
-                  count: pendingByEvent.get(event.id) || 0,
+                {home && pendingByEvent.has(event.id) && <p className="small">{tr("Applications awaiting review: {{count}}", {
+                  count: pendingByEvent.get(event.id),
                 })}</p>}
                 <p className="small muted">
                   {tr("Status")}:{" "}

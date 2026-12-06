@@ -1,17 +1,27 @@
 .application-primary .journey-form:has(.application-guide) > h3 {display:none}
-.application-primary .application-guide {display:flex; flex-wrap:wrap; gap:4px; margin-block:4px 16px; border-block:1px solid #c9d8d1; padding:4px 0}
+.application-primary .application-guide {display:flex; flex-wrap:wrap; gap:4px; margin-block:4px 12px; border-block-end:1px solid #c9d8d1}
 .application-guide button {background:transparent; color:#215948; border:0; font:inherit; font-weight:650; font-size:.93rem; min-height:44px; cursor:pointer; padding:.5rem .65rem; border-radius:6px}
-.application-guide-progress {display:flex; align-items:center; margin-inline-end:auto}
 .application-guide button:hover {background:#e7f0eb; text-decoration:underline}
-.application-guide-progress span {background:#e7f0eb; padding:3px 7px; margin-inline-start:4px; border-radius:5px; font-variant-numeric:tabular-nums}
-.application-guide button:focus-visible {outline:3px solid #956511; outline-offset:1px}
+:is(.application-guide button, .application-summary summary, .application-summary button,
+    .participant-fields input, .participant-fields select, .application-success button,
+    .application-success textarea):focus-visible {outline:3px solid #956511; outline-offset:2px}
 .application-primary .application-entry {min-width:0}
-.application-primary .participant-fields .field label > .muted {display:inline; font-size:.8rem; font-weight:400}
+.application-participant-note {grid-column:1/-1; margin-block:0 4px}
+.field:not(:focus-within):not(:has(:user-invalid)) > .application-field-hint {display:none}
+.application-summary[hidden] {display:none}
 .application-primary .application-summary {align-self:start; margin:0; padding:1rem; background:#f3f7f2; border-radius:12px}
+.application-primary .application-summary > summary {min-height:44px; box-sizing:border-box; padding-block:10px; cursor:pointer}
 .application-primary .application-summary > summary .small {display:block; font-weight:400; padding-top:3px}
-.application-primary .application-summary .receipt {display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:0; padding:0}
-.application-primary .application-summary .receipt > :is(dt,dd) {padding:7px 3px; margin:0; border-bottom:1px solid #d7e2db; align-content:center; min-width:0; overflow-wrap:anywhere}
-.application-primary .application-summary .receipt dd .text-button {min-height:32px; margin-inline-start:4px}
+:is(.application-primary .application-summary, .application-success) .receipt {
+  display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:0; padding:0
+}
+:is(.application-primary .application-summary, .application-success) .receipt > :is(dt,dd) {
+  padding:7px 3px; margin:0; border-bottom:1px solid #d7e2db; align-content:center; min-width:0; overflow-wrap:anywhere
+}
+.application-primary .application-summary .text-button {min-height:44px}
+.application-primary .application-summary .receipt dd .text-button {margin-inline-start:4px}
+.application-success .application-receipt-note {margin-block:6px}
+.application-success textarea {box-sizing:border-box; width:100%}
 .supporting-file-picker[data-pending="false"] .file-upload-actions {display:none}
 .supporting-file-picker[data-pending="true"] .file-upload-actions {padding:12px; background:#f3f7f2; border-inline-start:3px solid #356752}
 @media(min-width:1150px) {
@@ -21,10 +31,13 @@
   .application-columns .application-guide {grid-column:1/-1; margin:0}
 }
 @media(max-width:640px) {
-  .application-guide-progress {width:100%}
-  .application-guide-progress button {text-align:start}
-  .application-guide > button {flex:1}
-  .application-primary .application-summary {margin-top:14px; padding:12px}
+  .application-primary .application-summary {margin-top:12px; padding:12px}
+  .document-viewer.application-success {
+    box-sizing:border-box; max-inline-size:calc(100% - 24px); max-block-size:calc(100% - 24px); overflow:auto
+  }
+  .application-success .form-actions {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px}
+  .application-success .form-actions > button {min-height:44px; min-width:0; white-space:normal}
+  .application-success .form-actions > button:first-child {grid-column:1/-1}
 }
 
 .skip-link:not(:focus) { clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
