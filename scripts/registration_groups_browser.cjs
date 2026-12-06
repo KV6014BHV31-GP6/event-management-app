@@ -6,6 +6,11 @@ const crypto = require('node:crypto');
 const {execFileSync} = require('node:child_process');
 const {chromium} = require(path.join(process.env.NU_BROWSER_TOOLS, 'node_modules/playwright'));
 
+const visibleOptions = select => select.locator('option').evaluateAll(nodes =>
+  nodes.slice(1).map(node => ({code:node.value,name:node.textContent})));
+const previousIncomeCodes = ['Band A','SYNTHETIC','SYNTH_TEST_ONLY'];
+const selfReportedIncomeCodes = ['B40','M40','T20'];
+
 async function main() {
   const empty = process.argv.includes('--empty');
   const base = process.env.NU_BROWSER_URL;
@@ -25,6 +30,13 @@ async function main() {
         assert.equal(api.status(),200);
         const options = await api.json();
         assert.equal(options.age_groups.length === 0,empty);
+        if (!empty) {
+          assert.deepEqual(options.age_groups.find(row => row.code === '18_29'),{code:'18_29',name:'Synthetic 18–29'});
+          for (const code of previousIncomeCodes)
+            assert.deepEqual(options.income_bands.find(row => row.code === code),{code,name:'Synthetic income fixture'});
+          for (const code of selfReportedIncomeCodes)
+            assert.deepEqual(options.income_bands.find(row => row.code === code),{code,name:code});
+        }
         const events = await context.request.get(new URL('/api/v1/events',base).href);
         assert.equal(events.status(),200);
         const selected = (await events.json()).data.find(row=>row.status.toLowerCase()==='active');
@@ -56,16 +68,20 @@ async function main() {
             assert.equal(await age.locator('option').count(),1);
             await page.getByRole('button',{name:language==='en'?'Submit application':'Hantar permohonan',exact:true}).click();
           } else {
-            await age.locator('option').filter({hasText:options.age_groups[0].name}).waitFor({state:'attached'});
-            assert.deepEqual(await age.locator('option').evaluateAll(nodes=>nodes.slice(1).map(node=>({code:node.value,name:node.textContent}))),options.age_groups);
-            await age.selectOption(options.age_groups[0].code);
+            await age.locator('option:not([value=""])').first().waitFor({state:'attached'});
+            const expectedAges = options.age_groups.map(row =>
+              row.code === '18_29'
+                ? {...row,name:language === 'en' ? '18–29 years' : '18–29 tahun'} : row);
+            assert.deepEqual(await visibleOptions(age),expectedAges);
+            await age.selectOption('18_29');
             await income.selectOption('');
             assert.equal(await age.evaluate(node=>node.form.checkValidity()),true);
-            if(options.income_bands.length) {
-              await income.selectOption(options.income_bands[0].code);
-              assert.equal(await income.inputValue(),options.income_bands[0].code);
-              await income.selectOption('');
+            assert.deepEqual(await visibleOptions(income),selfReportedIncomeCodes.map(code => ({code,name:code})));
+            for (const code of selfReportedIncomeCodes) {
+              await income.selectOption(code);
+              assert.equal(await income.inputValue(),code);
             }
+            await income.selectOption('');
           }
           assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
           await page.screenshot({path:path.join(process.env.NU_CI_OUTPUT,`registration-groups-${empty?'empty':'configured'}-${language}-${width}.png`)});

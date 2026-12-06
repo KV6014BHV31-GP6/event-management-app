@@ -1,7 +1,7 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-06T07:07:36.778763+00:00",
+  "reviewed_at": "2026-12-06T07:12:17.614091+00:00",
   "reason": "Licensed event images, user-facing booking decisions and practice disclosures",
   "document_count": 553,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
@@ -12144,7 +12144,7 @@
     {
       "document_id": "PUB-GROUPS-20261117-12BCB910585D1830",
       "path": "backend/tests/group_fixtures.py",
-      "revision": 2,
+      "revision": 3,
       "owner": "NU Owner classification successor / sole Sol writer",
       "status": "working-baseline",
       "revision_history": [
@@ -12154,13 +12154,20 @@
           "size_bytes": 599,
           "superseded_at": "2026-11-17T08:11:31.183900+00:00",
           "reason": "保留真 Browser 空選項 PASS 及 CI RED，修正 isolated fixture module 呼叫並加 exact test DB guard"
+        },
+        {
+          "revision": 2,
+          "sha256": "93eb0f2258dd5e81283802cc4504d8235d11c39143ac0920d39c93505ec8ba54",
+          "size_bytes": 2026,
+          "superseded_at": "2026-12-06T07:12:17.614091+00:00",
+          "reason": "Licensed event images, user-facing booking decisions and practice disclosures"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "93eb0f2258dd5e81283802cc4504d8235d11c39143ac0920d39c93505ec8ba54",
-      "size_bytes": 2026
+      "sha256": "13cd7210251133dcb80bf4b02ac1542ac537dfb175d762bd711cca68fca76a76",
+      "size_bytes": 2263
     },
     {
       "document_id": "PUB-GROUPS-20261117-E5C15E0C58663F6F",
@@ -12310,15 +12317,23 @@
     {
       "document_id": "PUB-GROUPS-BROWSER-20261117",
       "path": "scripts/registration_groups_browser.cjs",
-      "revision": 1,
+      "revision": 2,
       "owner": "NU classification successor / sole Sol writer",
       "status": "working-baseline",
-      "revision_history": [],
+      "revision_history": [
+        {
+          "revision": 1,
+          "sha256": "0746518daffb6b90d924f8b8f5c1026d130b0baae139621ce69cdc8fbed6de91",
+          "size_bytes": 5393,
+          "superseded_at": "2026-12-06T07:12:17.614091+00:00",
+          "reason": "Licensed event images, user-facing booking decisions and practice disclosures"
+        }
+      ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "0746518daffb6b90d924f8b8f5c1026d130b0baae139621ce69cdc8fbed6de91",
-      "size_bytes": 5393
+      "sha256": "59d661659c3c4fa0918a3c1a5e537a977b22f10caa548f4537e8716b5b990503",
+      "size_bytes": 6284
     },
     {
       "document_id": "REG-GROUP-STAGING-01",
