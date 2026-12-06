@@ -1,8 +1,8 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-06T13:40:56.121267+00:00",
-  "reason": "Simplify product copy and progressive disclosure; preserve booking and security controls",
+  "reviewed_at": "2026-12-06T17:50:53.803743+00:00",
+  "reason": "2026-12-07 scoped application copy cleanup",
   "document_count": 553,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
   "documents": [
@@ -5546,7 +5546,7 @@
     {
       "document_id": "ROSE-V2-7bae697b5dd8",
       "path": "frontend/rose-pulse-react/src/App.jsx",
-      "revision": 23,
+      "revision": 24,
       "owner": "NU ROSE PULSE V2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -5703,13 +5703,20 @@
           "size_bytes": 104206,
           "superseded_at": "2026-12-06T13:40:56.121267+00:00",
           "reason": "Simplify product copy and progressive disclosure; preserve booking and security controls"
+        },
+        {
+          "revision": 23,
+          "sha256": "f338906ff414408a707025d16e384fc35e0b20b78437e0ff2f0d7204e7cbec4e",
+          "size_bytes": 103916,
+          "superseded_at": "2026-12-06T17:50:53.803743+00:00",
+          "reason": "2026-12-07 scoped application copy cleanup"
         }
       ],
       "dependencies": [
         "USER-ROSE-PULSE-V2-20261102"
       ],
-      "sha256": "f338906ff414408a707025d16e384fc35e0b20b78437e0ff2f0d7204e7cbec4e",
-      "size_bytes": 103916
+      "sha256": "bfad31f83bbc954a52b8b0690f69ce5e4ab4818cc06f49752e5dda326afee1c2",
+      "size_bytes": 103851
     },
     {
       "document_id": "ROSE-V2-9d5b331fb52d",
@@ -7451,7 +7458,7 @@
     {
       "document_id": "ROSE-P2-7132da30064e",
       "path": "frontend/rose-pulse-react/src/i18n/en.json",
-      "revision": 32,
+      "revision": 33,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7671,13 +7678,20 @@
           "size_bytes": 117800,
           "superseded_at": "2026-12-06T13:40:56.121267+00:00",
           "reason": "Simplify product copy and progressive disclosure; preserve booking and security controls"
+        },
+        {
+          "revision": 32,
+          "sha256": "9cb337d23433ddc297a72caef3be5f4b0b58719a141e9d5b89aec696859893a4",
+          "size_bytes": 116044,
+          "superseded_at": "2026-12-06T17:50:53.803743+00:00",
+          "reason": "2026-12-07 scoped application copy cleanup"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "9cb337d23433ddc297a72caef3be5f4b0b58719a141e9d5b89aec696859893a4",
-      "size_bytes": 116044
+      "sha256": "3da62332e0c88e1959a63ea89293bc933f6291ea9f3ef6798c4b0cc4fc35198c",
+      "size_bytes": 116128
     },
     {
       "document_id": "ROSE-P2-79c57f8a6fe4",
@@ -7745,7 +7759,7 @@
     {
       "document_id": "ROSE-P2-c434e275cd26",
       "path": "frontend/rose-pulse-react/src/i18n/ms.json",
-      "revision": 32,
+      "revision": 33,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7965,13 +7979,20 @@
           "size_bytes": 122705,
           "superseded_at": "2026-12-06T13:40:56.121267+00:00",
           "reason": "Simplify product copy and progressive disclosure; preserve booking and security controls"
+        },
+        {
+          "revision": 32,
+          "sha256": "313096ba9417ac630986649898ccd1e9345e08410f6a7a63de692ba281284caf",
+          "size_bytes": 121162,
+          "superseded_at": "2026-12-06T17:50:53.803743+00:00",
+          "reason": "2026-12-07 scoped application copy cleanup"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "313096ba9417ac630986649898ccd1e9345e08410f6a7a63de692ba281284caf",
-      "size_bytes": 121162
+      "sha256": "0e3e0f443480bf55ff0e831505eb7b389de3bb14e50f64b80c875b1cb5da484e",
+      "size_bytes": 121253
     },
     {
       "document_id": "ROSE-P2-cc4c1302c538",
@@ -9431,7 +9452,7 @@
     {
       "document_id": "DEMO-DOC-8E02567F21C1D730",
       "path": "frontend/rose-pulse-react/src/JourneyWorkspace.jsx",
-      "revision": 24,
+      "revision": 25,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -9595,18 +9616,25 @@
           "size_bytes": 98052,
           "superseded_at": "2026-12-06T13:40:56.121267+00:00",
           "reason": "Simplify product copy and progressive disclosure; preserve booking and security controls"
+        },
+        {
+          "revision": 24,
+          "sha256": "d2508efa747d4b46ac493a63e4b7a3f87f3fc0186fa77185b0aca900409e5282",
+          "size_bytes": 98040,
+          "superseded_at": "2026-12-06T17:50:53.803743+00:00",
+          "reason": "2026-12-07 scoped application copy cleanup"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "d2508efa747d4b46ac493a63e4b7a3f87f3fc0186fa77185b0aca900409e5282",
-      "size_bytes": 98040
+      "sha256": "fd71aa1cc1a872678be4e66d9cf6c460d5029999af086174e68db25174c96670",
+      "size_bytes": 97800
     },
     {
       "document_id": "DEMO-DOC-8067F1FBADF70CC3",
       "path": "frontend/rose-pulse-react/src/JourneyWorkspace.test.jsx",
-      "revision": 21,
+      "revision": 22,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -9749,13 +9777,20 @@
           "size_bytes": 68487,
           "superseded_at": "2026-12-06T13:40:56.121267+00:00",
           "reason": "Simplify product copy and progressive disclosure; preserve booking and security controls"
+        },
+        {
+          "revision": 21,
+          "sha256": "69cfb1b4df889ba63ba41ce6da2b96ebeca3b5f0622fe581594ac877f82c7663",
+          "size_bytes": 68452,
+          "superseded_at": "2026-12-06T17:50:53.803743+00:00",
+          "reason": "2026-12-07 scoped application copy cleanup"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "69cfb1b4df889ba63ba41ce6da2b96ebeca3b5f0622fe581594ac877f82c7663",
-      "size_bytes": 68452
+      "sha256": "8b75c980db0de985a70a7c19c2ca9eb96f2de945e861a3d3556a49c365a82c0e",
+      "size_bytes": 68800
     },
     {
       "document_id": "DEMO-DOC-0BE31B8D84278C30",
