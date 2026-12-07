@@ -1,8 +1,8 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-06T19:50:24.424386+00:00",
-  "reason": "2026-12-07 source-bound UI/UX refinement and regression verification",
+  "reviewed_at": "2026-12-07T04:45:47.859238+00:00",
+  "reason": "Synchronize native browser E2E with reviewed UI controls and preserve failure diagnostics",
   "document_count": 553,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
   "documents": [
@@ -10801,7 +10801,7 @@
     {
       "document_id": "DEMO-DOC-580A20D516BCA136",
       "path": "scripts/demo_browser_e2e.cjs",
-      "revision": 8,
+      "revision": 9,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -10853,13 +10853,20 @@
           "size_bytes": 23312,
           "superseded_at": "2026-12-06T06:42:25.839711+00:00",
           "reason": "Licensed event images, user-facing booking decisions and practice disclosures"
+        },
+        {
+          "revision": 8,
+          "sha256": "58bfa3f770f072c1dab2fa26514ce6ba58ad79461c4a173baff06b06ab325d88",
+          "size_bytes": 23316,
+          "superseded_at": "2026-12-07T04:45:47.859238+00:00",
+          "reason": "Synchronize native browser E2E with reviewed UI controls and preserve failure diagnostics"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "58bfa3f770f072c1dab2fa26514ce6ba58ad79461c4a173baff06b06ab325d88",
-      "size_bytes": 23316
+      "sha256": "91c9e30f4f8a0739f1ec8d49014d29edfe82fed0e6be87c1003a1a2b43d94e9b",
+      "size_bytes": 23714
     },
     {
       "document_id": "DEMO-DOC-E37020DE44D2D004",
@@ -14156,7 +14163,7 @@
     },
     {
       "path": "docs/dev/tasks/NUU05.md",
-      "revision": 6,
+      "revision": 7,
       "owner": "NUU05 candidate",
       "status": "draft",
       "revision_history": [
@@ -14194,12 +14201,19 @@
           "size_bytes": 2299,
           "superseded_at": "2026-12-06T19:50:24.424386+00:00",
           "reason": "2026-12-07 source-bound UI/UX refinement and regression verification"
+        },
+        {
+          "revision": 6,
+          "sha256": "a7023e6682aed9ea5d65714717dfabab2f7f4f5ccca2faa4f182da4dbf72a9ab",
+          "size_bytes": 3679,
+          "superseded_at": "2026-12-07T04:45:47.859238+00:00",
+          "reason": "Synchronize native browser E2E with reviewed UI controls and preserve failure diagnostics"
         }
       ],
       "dependencies": [],
       "document_id": "NUU05-525",
-      "sha256": "a7023e6682aed9ea5d65714717dfabab2f7f4f5ccca2faa4f182da4dbf72a9ab",
-      "size_bytes": 3679
+      "sha256": "b89ed907860fc9e6485b956d7a87890642f62bac04a27dbc425c9489621917cd",
+      "size_bytes": 4558
     },
     {
       "path": "frontend/rose-pulse-react/src/OrganizerWaitlistPolicy.jsx",
