@@ -21,7 +21,10 @@ function format(value, zone, lang) {
 function displayPayload(message) {
   return String(message || '').split('\n').filter(line => !/^(?:(?:Sign in to your booking|Verify your booking):\s*https?:\/\/\S+|Booking reference:.*)\s*$/i.test(line.trim())).join('\n').trim();
 }
-function offerIsActive(m) { return m.cta?.kind === 'review_offer' && Number.isInteger(m.cta.offer_version) && Number.isFinite(Date.parse(m.cta.expires_at)) && Date.parse(m.cta.expires_at) > Date.now(); }
+function offerIsActive(m) {
+  return m.cta?.kind === 'review_offer' && typeof m.cta.offer_id === 'string' && !!m.cta.offer_id &&
+    Number.isInteger(m.cta.offer_version) && Date.parse(m.cta.expires_at) > Date.now();
+}
 function bookingParams(m) {
   try {
     const url = new URL(m.cta?.href, window.location.origin);
@@ -176,26 +179,34 @@ export default function WhatsAppConversation({runtime, auth, navigate, registrat
   // A planned or withdrawn reminder is a booking fact, not a sent message.
   const plans = new Map();
   const latest = new Map();
-  const history = [];
-  for (const item of timeline) {
-    const m = item.value;
-    if (item.type === 'message') {
-      if (m.kind === 'scheduled_reminder' && ['scheduled','pending','cancelled'].includes(m.delivery_status)) {
-        const list = plans.get(m.registration_id) || [];
-        list.push(m);
-        plans.set(m.registration_id,list);
-        continue;
-      }
-      latest.set(m.registration_id,m);
+  for (const {type, value:m} of timeline) {
+    if (type !== 'message') continue;
+    if (m.kind === 'scheduled_reminder' && ['scheduled','pending','cancelled'].includes(m.delivery_status)) {
+      const list = plans.get(m.registration_id) || [];
+      list.push(m);
+      plans.set(m.registration_id, list);
+    } else {
+      latest.set(m.registration_id, m);
     }
-    history.push(item);
   }
   for (const [key, list] of plans) {
-    if (!latest.has(key)) { latest.set(key,list[0]); history.push({type:'message', value:list[0]}); }
+    if (!latest.has(key)) latest.set(key, list[0]);
   }
+  const history = timeline.filter(({type, value}) => type === 'reply' ||
+    latest.get(value.registration_id) === value || !plans.get(value.registration_id)?.includes(value));
   const thread = useRef(null), following = useRef(true), lastSelection = useRef();
   const [away, setAway] = useState(false);
-  const held = shown.filter(m => fresh && offerIsActive(m) && bookingParams(m) && !blockedOffers.has(m.cta.offer_id));
+  const offerKey = (registration, offer) => JSON.stringify([registration, offer]);
+  const answered = new Set(replies.map(r => offerKey(r.registration_id, r.offer_id)));
+  if (replyAck) answered.add(offerKey(replyAck.registration_id, replyAck.offer_id));
+  const hasReply = m => answered.has(offerKey(m.registration_id, m.cta?.offer_id));
+  const canReply = m => fresh && offerIsActive(m) && !hasReply(m) &&
+    !blockedOffers.has(m.cta.offer_id) && !!bookingParams(m);
+  const held = shown.filter(canReply);
+  const bookingLinks = new Map();
+  for (const {type, value} of history) {
+    if (type === 'message' && bookingParams(value)) bookingLinks.set(value.registration_id, value);
+  }
   function jump(toHold = false) {
     const el = thread.current;
     if (!el) return;
@@ -235,25 +246,33 @@ export default function WhatsAppConversation({runtime, auth, navigate, registrat
     event_reminder_1_day: pick('Your event is tomorrow.','Acara anda esok.'),
     event_reminder: pick('A reminder about your upcoming event.','Peringatan untuk acara anda yang akan datang.')
   };
-  function renderMessage(m, previous) {
+  function dayOf(item) {
+    if (!item) return '';
+    const message = item.type === 'message' ? item.value : latest.get(item.value.registration_id);
+    return stamp(message, item.at, true);
+  }
+  function renderMessage(m, previous, day) {
     const params = bookingParams(m), cta = m.cta;
     const awaiting = blockedOffers.has(cta?.offer_id);
-    const active = fresh && !awaiting && offerIsActive(m) && !!params;
+    const active = canReply(m);
     const last = latest.get(m.registration_id) === m;
+    const openBooking = bookingLinks.get(m.registration_id) === m;
     const reminders = plans.get(m.registration_id) || [];
-    const day = stamp(m,m.created_at,true);
-    const newDay = day && day !== stamp(previous?.value,previous?.at,true);
-    const context = !previous || previous.value.registration_id !== m.registration_id || newDay || active || (last && previous.type === 'reply');
+    const isPlannedReminder = reminders.includes(m);
+    const sentAt = isPlannedReminder ? '' : stamp(m, m.created_at, false);
+    const statusInSummary = {registration_approved:'approved',waitlist_confirmed:'approved',registration_cancelled:'cancelled',
+      registration_waitlisted:'waiting',rejection:'rejected'}[m.template];
+    const context = !previous || previous.value.registration_id !== m.registration_id || !!day || active;
     const status = m.delivery_status === 'delivered' && m.external_delivery ? t.sent : m.delivery_status === 'accepted' ? pick('Delivery awaiting confirmation','Menunggu pengesahan penghantaran') : m.delivery_status === 'failed' ? pick('Delivery failed','Penghantaran gagal') : m.delivery_status === 'unknown' || (m.delivery_status === 'delivered' && !m.external_delivery) ? t.unknown : '';
     const archived = m.kind === 'waitlist_offer' && !active;
     const closed = pick('We offered you a place. This invitation is now closed.', 'Kami menawarkan tempat kepada anda. Tawaran ini telah ditutup.');
     const text = Object.hasOwn(summary,m.template) ? summary[m.template] : displayPayload(m.message);
     return <li key={m.id} className="nu-wa-item">
-      {newDay && <div className="nu-wa-date">{day}</div>}
+      {day && <div className="nu-wa-date">{day}</div>}
       <article className={'nu-wa-bubble' + (active ? ' nu-wa-active' : '')}>
         {context && <h2>{m.event_title}</h2>}
-        {archived ? <p className="nu-wa-message">{awaiting ? t.responsePending : fresh ? (cta?.kind === "view_booking" ? closed : t.offerUnavailable) : t.refreshNeeded}</p>
-          : !reminders.includes(m) && <p className="nu-wa-message">{text || label(m,t)}</p>}
+        {archived ? <p className="nu-wa-message">{hasReply(m) ? closed : awaiting ? t.responsePending : fresh ? (cta?.kind === "view_booking" ? closed : t.offerUnavailable) : t.refreshNeeded}</p>
+          : !isPlannedReminder && <p className="nu-wa-message">{text || label(m,t)}</p>}
         {(last || active) && m.event_start_at && <div className="nu-wa-facts">{format(m.event_start_at,m.event_timezone,lang)}<br/>{m.event_location}</div>}
         {last && reminders.length > 0 && <div className="nu-wa-reminders">
           {[false,true].map(cancelled => {
@@ -269,13 +288,14 @@ export default function WhatsAppConversation({runtime, auth, navigate, registrat
             </div>;
           })}
         </div>}
-        {active && <p className="nu-wa-deadline">{t.deadline}: {format(cta.expires_at, m.event_timezone, lang)}</p>}
-        {(last || active) && m.registration_status && <p className="nu-wa-small">{t.status}: {active ? t.offer : (bookingStatuses[lang][m.registration_status] || t.update)}</p>}
+        {active && <p className="nu-wa-deadline">{t.deadline} · <time dateTime={cta.expires_at}>{format(cta.expires_at, m.event_timezone, lang)}</time></p>}
+        {fresh && last && !active && m.registration_status && (archived || m.registration_status !== statusInSummary) &&
+          <p className="nu-wa-small">{t.status}: {bookingStatuses[lang][m.registration_status] || t.update}</p>}
         {active && <p className="nu-wa-small nu-wa-decline-effect">{t.declineEffect}</p>}
-        <div className="nu-wa-time">{status && <span>{status}</span>} <time dateTime={m.created_at || undefined}>{stamp(m,m.created_at,false)}</time></div>
-        {params && (last || active || awaiting) && <div className="nu-wa-actions">
+        {(status || sentAt) && <div className="nu-wa-time">{status && <span>{status}</span>}{sentAt && <time dateTime={m.created_at}>{sentAt}</time>}</div>}
+        {(active || openBooking) && <div className="nu-wa-actions">
           {active && <><button disabled={!!action} onClick={() => decide(m,'accept')}>{action === m.id ? t.working : t.accept}</button><button className="nu-wa-secondary" disabled={!!action} onClick={() => decide(m,'decline')}>{t.decline}</button></>}
-          <button className="nu-wa-link" onClick={() => navigate('operations',params)}>{t.details} →</button>
+          {openBooking && <button className="nu-wa-link" onClick={() => navigate('operations',params)}>{t.details} →</button>}
         </div>}
       </article>
     </li>;
@@ -290,15 +310,18 @@ export default function WhatsAppConversation({runtime, auth, navigate, registrat
       <button className="nu-wa-refresh" onClick={() => session.current?.read('manual')} disabled={loading || !!action}>{t.refresh}</button>
       <label className="nu-wa-language"><span className="nu-wa-sr">{t.language}</span><select value={lang} onChange={e => runtime.chooseAccountLanguage ? runtime.chooseAccountLanguage(e.target.value) : i18n.changeLanguage(e.target.value)}><option value="en">EN</option><option value="ms">BM</option></select></label>
     </header>
+    {messages.some(m => m.delivery_status === 'delivered' && m.external_delivery) ?
+      <p className="nu-wa-notice">{t.mixedNotice}</p> :
+      messages.some(m => ['unknown','accepted','processing'].includes(m.delivery_status) || (m.delivery_status === 'delivered' && !m.external_delivery)) ?
+      <p className="nu-wa-notice">{pick('WhatsApp delivery is unconfirmed.', 'Penghantaran WhatsApp belum disahkan.')}</p> :
+      messages.some(m => m.delivery_status === 'dry_run') &&
+      <p className="nu-wa-notice">{pick('In-app updates only.', 'Kemas kini dalam aplikasi sahaja.')}</p>}
     <div id="nu-wa-about" hidden={!about}>
-      <div className="nu-wa-notice">
-        {messages.some(m => m.delivery_status === 'delivered' && m.external_delivery) ? t.mixedNotice
-          : pick('Replies here update your booking. This chat does not send messages to your phone.',
-            'Balasan di sini mengemas kini tempahan anda. Perbualan ini tidak menghantar mesej ke telefon anda.')}
-      </div>
+      <p className="nu-wa-notice">{pick('Replies here update your booking. This chat does not send messages to your phone.',
+        'Balasan di sini mengemas kini tempahan anda. Perbualan ini tidak menghantar mesej ke telefon anda.')}</p>
     </div>
-    {!registrationId && (groups.length > 1 || (selected && !groups.some(m => m.registration_id === selected))) && <div className="nu-wa-filter"><label htmlFor="nu-wa-booking">{t.choose}</label><select id="nu-wa-booking" value={selected} onChange={e => setSelected(e.target.value)}><option value="">{t.all}</option>{selected && !groups.some(m => m.registration_id === selected) && <option value={selected}>{t.selectedMissing}</option>}{groups.map(m => <option key={m.registration_id} value={m.registration_id}>{m.event_title}{m.event_start_at ? ` · ${format(m.event_start_at, m.event_timezone, lang)}` : ''}{messages.some(n => n.registration_id === m.registration_id && fresh && !blockedOffers.has(n.cta?.offer_id) && offerIsActive(n) && !!bookingParams(n)) ? ` · ${t.urgent}` : ''}</option>)}</select>{selected && <p className="nu-wa-filter-selected"><span>{t.selectedLabel}: </span>{groups.find(m => m.registration_id === selected)?.event_title || t.selectedMissing}</p>}</div>}
-    <div className="nu-wa-thread" ref={thread} onScroll={({currentTarget:el}) => {
+    {!registrationId && (groups.length > 1 || (selected && !groups.some(m => m.registration_id === selected))) && <div className="nu-wa-filter"><label htmlFor="nu-wa-booking">{t.choose}</label><select id="nu-wa-booking" value={selected} onChange={e => setSelected(e.target.value)}><option value="">{t.all}</option>{selected && !groups.some(m => m.registration_id === selected) && <option value={selected}>{t.selectedMissing}</option>}{groups.map(m => <option key={m.registration_id} value={m.registration_id}>{m.event_title}{m.event_start_at ? ` · ${format(m.event_start_at, m.event_timezone, lang)}` : ''}{messages.some(n => n.registration_id === m.registration_id && canReply(n)) ? ` · ${t.urgent}` : ''}</option>)}</select>{selected && <p className="nu-wa-filter-selected"><span>{t.selectedLabel}: </span>{groups.find(m => m.registration_id === selected)?.event_title || t.selectedMissing}</p>}</div>}
+    <div className="nu-wa-thread" ref={thread} role="region" aria-label={t.preview} tabIndex={0} onScroll={({currentTarget:el}) => {
       following.current = el.scrollHeight - el.clientHeight - el.scrollTop < 40;
       setAway(!following.current);
     }} aria-live="polite" aria-busy={loading || !!action}>
@@ -309,10 +332,23 @@ export default function WhatsAppConversation({runtime, auth, navigate, registrat
         {error && <div className="nu-wa-state nu-wa-error" role="alert"><p>{t[error]}</p><button onClick={() => session.current?.read('manual')}>{t.retry}</button></div>}
         {!loading && !error && auth.user?.role === 'user' && messages.length === 0 && replies.length === 0 && <p className="nu-wa-state">{t.empty}</p>}
         {!loading && selected && shown.length === 0 && shownReplies.length === 0 && <p className="nu-wa-state">{t.empty}</p>}
-        <ol className="nu-wa-list">{history.map(({type,value}, index) => type === 'message' ? renderMessage(value,history[index-1]) :
-          <li className="nu-wa-reply-item" key={`reply-${value.registration_id}-${value.offer_id}-${value.action}-${index}`}>
-            <p className="nu-wa-response">{value.action === 'accept' ? t.acceptedDecision : t.declinedDecision}<span className="nu-wa-reply-time">{stamp(latest.get(value.registration_id),value.at,false)}</span></p>
-          </li>)}</ol>
+        <ol className="nu-wa-list">{history.map((item, index) => {
+          const {type, value, at} = item;
+          const previous = history[index - 1];
+          const day = dayOf(item);
+          const divider = day && day !== dayOf(previous) ? day : '';
+          if (type === 'message') return renderMessage(value, previous, divider);
+          const booking = latest.get(value.registration_id);
+          const name = !registrationId && !selected && previous?.value.registration_id !== value.registration_id ? booking?.event_title : '';
+          return <li className="nu-wa-reply-item" key={`reply-${value.registration_id}-${value.offer_id}-${value.action}-${index}`}>
+            {divider && <div className="nu-wa-date">{divider}</div>}
+            <p className="nu-wa-response">
+              {name && <strong>{name}</strong>}
+              {value.action === 'accept' ? t.acceptedDecision : t.declinedDecision}
+              <time className="nu-wa-reply-time" dateTime={at}>{stamp(booking, at, false)}</time>
+            </p>
+          </li>;
+        })}</ol>
         {result && <p className="nu-wa-response" role="status">{t[result]}</p>}
       </div>
     </div>

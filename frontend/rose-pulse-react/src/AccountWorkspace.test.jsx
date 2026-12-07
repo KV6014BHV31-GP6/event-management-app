@@ -228,6 +228,8 @@ it('after unknown ACK and remount, requires code re-entry before a manual receip
   const originalId = JSON.parse(localStorage.getItem(RECOVERY_MARKER_KEY)).operation_id;
   view.unmount(); render(<RecoveryWorkspace {...props} />);
   expect(screen.getByLabelText('Recovery code')).toHaveValue('');
+  expect(screen.getByLabelText('Original new password')).not.toBeVisible();
+  expect(screen.getByLabelText('Original new password')).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Check reset result' })).toBeDisabled();
   expect(fetch).toHaveBeenCalledTimes(1);
   change('Recovery code', code); fireEvent.click(screen.getByRole('button', { name: 'Check reset result' }));
@@ -251,9 +253,11 @@ it('requires re-entering the original password for deliberate same-ID retry afte
   render(<RecoveryWorkspace runtime={runtimeFor()} auth={anonymous} navigate={vi.fn()} />);
   fillReset(code, selectedPassword); fireEvent.submit(screen.getByRole('form', { name: 'Recover account access' }));
   await screen.findByLabelText('Original new password');
-  expect(screen.getByRole('button', { name: 'Retry original reset' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Retry original reset' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Check reset result' }));
-  await screen.findByText(/No committed reset receipt was found/);
+  await screen.findByText('The password change is still unconfirmed. To retry, enter the same new password you used before.');
+  expect(screen.getByLabelText('Original new password')).toBeVisible();
+  expect(screen.getByLabelText('Original new password')).toBeEnabled();
   change('Original new password', selectedPassword); change('Confirm new password', selectedPassword);
   fireEvent.click(screen.getByRole('button', { name: 'Retry original reset' }));
   await screen.findByRole('button', { name: 'Log in with your new password' });

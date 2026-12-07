@@ -159,13 +159,19 @@ async function main() {
     phase='document-viewer';
     await button('Log out').click();await login('demo_organizer',process.env.SEED_PASSWORD);
     await page.goto(new URL(`?view=operations&event=${fixture.event_public_id}`,base).href,{waitUntil:'networkidle'});
-    await button('Open event').click();
+    // The selected event is opened automatically; the loaded workspace exposes Refresh event.
+    // Wait for real server-backed content rather than the transient pre-load Open event label.
     await page.getByRole('heading',{name:'CI browser '+process.env.NU_SMOKE_USERNAME,exact:true}).waitFor();
+    checkpoint('document-viewer-event-loaded');
+    await button('Refresh event').click();
     await page.getByText(en['Registration review and booking'],{exact:true}).click();
     await button('Choose a registration').click();
+    checkpoint('document-viewer-registration-list-opened');
     await select('Participant').selectOption(fixture.registration_id);await button('Read registration').click();
+    checkpoint('document-viewer-registration-selected');
     const thumbnail=page.getByRole('img',{name:'Document thumbnail: ci-private-synthetic.png',exact:true});
     await thumbnail.waitFor();await page.waitForFunction(()=>{const img=document.querySelector('.document-card img');return img?.complete&&img.naturalWidth===16&&img.naturalHeight===16;});
+    checkpoint('document-viewer-thumbnail-decoded');
     await button('Preview ci-private-synthetic.png').click();
     const dialog=page.getByRole('dialog',{name:'ci-private-synthetic.png',exact:true});await dialog.waitFor();
     await page.waitForFunction(()=>{const img=document.querySelector('.document-stage img');return img?.complete&&img.naturalWidth===16&&img.naturalHeight===16;});
@@ -252,13 +258,13 @@ async function main() {
     await revealDemoControls();
     await button('Lose next sync acknowledgement').click();
     const sendStart=responses.length;await button('Manually sync selected event').click();
-    await page.getByText(en['Saved batch needs reconciliation'],{exact:true}).waitFor();
+    await page.getByText(en['Submission result unknown'],{exact:true}).waitFor();
     assert(sentEnvelope);const unknown=await stored(page);json('unknown-after-real-success.json',unknown,privateDir);
     assert.equal(unknown.batches.length,1);assert.equal(unknown.batches[0].batch_id,sentEnvelope.batch_id);assert.equal(unknown.batches[0].state,'needs_review');
     assert.deepEqual(sentEnvelope.items.map(i=>i.client_submission_id).sort(),before.drafts.map(d=>d.client_submission_id).sort());
     await page.screenshot({path:path.join(out,'lost-ack-needs-review.png')});
     await button('Reconcile saved batch').click();
-    await page.getByText(en['Saved batch needs reconciliation'],{exact:true}).waitFor({state:'detached'});
+    await page.getByText(en['Submission result unknown'],{exact:true}).waitFor({state:'detached'});
     const reconciled=await stored(page);json('reconciled.json',reconciled,privateDir);
     assert.equal(reconciled.batches[0].state,'synced');assert(reconciled.drafts.every(d=>d.state==='synced'&&d.batch_id===sentEnvelope.batch_id));
     const sync=responses.slice(sendStart);const posts=sync.filter(r=>r.path.endsWith('/offline-batches')&&r.method==='POST');

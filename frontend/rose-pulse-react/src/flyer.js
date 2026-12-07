@@ -3,7 +3,7 @@ import { formatEventSchedule } from './shell-event-time.js';
 const xml=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 function lines(text,width=54){return String(text||'').split(/\r?\n/).flatMap(paragraph=>{const result=[];let line='';for(const word of paragraph.split(/\s+/)){if(line.length+word.length+1>width&&line){result.push(line);line='';}for(let i=0;i<word.length;i+=width){const part=word.slice(i,i+width);if(i){result.push(line);line='';}line+=(line?' ':'')+part;}}result.push(line);return result;});}
 export function flyerSchedule(event) {
-  return formatEventSchedule(event);
+  return formatEventSchedule(event, { fullZone: true });
 }
 
 export function approvedFlyerSvg(promotion) {
@@ -15,6 +15,8 @@ export function approvedFlyerSvg(promotion) {
     ...lines(flyerSchedule(flyer)).map(text => ({text, size: 19})),
     ...lines(flyer.location).map(text => ({text, size: 19})),
     {text: '', size: 16},
+    ...lines(tr('Fictional educational activity. No medical appointment is booked.'))
+      .map(text => ({text, size: 19})),
     ...lines(promotion.approved_text).map(text => ({text, size: 22})),
   ];
   let y = 140;

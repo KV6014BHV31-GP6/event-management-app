@@ -1,3 +1,7 @@
+# ROSE PULSE UI/UX refinement candidate, 2026-12-07
+
+This scoped candidate continues from dev_demo 38c4d0465ec9cd1cca1fd9ac44325f2da8c2c798. The public, application, sharing, staff, booking conversation, account, offline and bilingual experiences have been reviewed and refined. Existing data, images, policies, database and backend contracts remain unchanged. The task and source-bound evidence are described in [NUU05](tasks/NUU05.md). Local React tests pass 686/686. Hosted CI, merge and the existing synthetic staging deployment must be verified separately; do not read this candidate note as a deployment or UAT receipt.
+
 # ROSE PULSE staging candidate, 2026-12-06
 
 This change builds on the dev_demo release at 62dc6a3 and the verified

@@ -457,10 +457,9 @@ function FilePickerSession({
           ? "Up to three event images. Remove an image before selecting a replacement."
           : "If the organizer asks for evidence, attach a synthetic example such as proof of address or income. Choose up to three PNG, JPEG, GIF, WebP or PDF files, up to 8 MiB each.")}
       </p>
-      {!image && !hasDemoUpload && !locked && <p className="small">{tr(pending
+      {!image && !hasDemoUpload && !locked && entries.length > 0 && <p className="small">{tr(pending
         ? "Files selected. Upload them before submitting."
-        : entries.length ? "Uploaded files are ready to attach when you submit."
-        : "Choose files, upload them, then submit your application.")}</p>}
+        : "Uploaded files are ready to attach when you submit.")}</p>}
       {hasDemoUpload && <p className="small">{tr("The demo PDF will be uploaded when you submit.")}</p>}
       <div className="file-previews">
         {entries.map((entry, index) => {
@@ -579,17 +578,18 @@ function FilePickerSession({
           {tr(checking ? "Checking upload result…" : "Check upload result")}
         </button>
         {missingReceipt && <div>
-          <p>{tr("No upload will be sent automatically. A retry uses the original upload reference.")}</p>
-          {!originalFile && uncertain.fingerprint && <label className="field">
-            <span>{tr("Choose the original file to retry this upload")}</span>
-            <input type="file" accept={image ? imageFileAccept : documentFileAccept}
-              disabled={disabled || checking || retrying || checkingFile} onChange={chooseOriginalFile} />
-          </label>}
-          {!originalFile && !uncertain.fingerprint && <p>{tr("This older upload record has no file fingerprint. Keep this reference and check again; do not upload a replacement.")}</p>}
-          <button className="button button-quiet button-small" type="button" onClick={retryOriginalUpload}
-            disabled={disabled || checking || retrying || checkingFile || !originalFile}>
-            {tr("Retry original upload (same reference)")}
-          </button>
+          {(originalFile || uncertain.fingerprint) ? <>
+            <p>{tr("No upload will be sent automatically. A retry uses the original upload reference.")}</p>
+            {!originalFile && <label className="field">
+              <span>{tr("Choose the original file to retry this upload")}</span>
+              <input type="file" accept={image ? imageFileAccept : documentFileAccept}
+                disabled={disabled || checking || retrying || checkingFile} onChange={chooseOriginalFile} />
+            </label>}
+            <button className="button button-quiet button-small" type="button" onClick={retryOriginalUpload}
+              disabled={disabled || checking || retrying || checkingFile || !originalFile}>
+              {tr("Retry original upload (same reference)")}
+            </button>
+          </> : <p>{tr("This older upload record has no file fingerprint. Keep this reference and check again; do not upload a replacement.")}</p>}
         </div>}
         {checkingFile && <p role="status">{tr("Comparing the selected file with the original upload…")}</p>}
         {retrying && <p role="status">{tr("Retrying the original upload…")}</p>}

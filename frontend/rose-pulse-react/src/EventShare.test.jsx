@@ -1,10 +1,15 @@
 import React from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import EventShare, { publicShare } from "./EventShare.jsx";
 
 vi.mock("./demo-transport.js", () => ({ PRESENTER_TOOLS: true }));
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 const origin = "https://demo.example.com";
 const event = {
@@ -12,7 +17,7 @@ const event = {
   title: "Aktiviti café & #1?",
   start_time: "2026-11-15T01:00:00Z",
   end_time: "2026-11-15T02:00:00Z",
-  workflow: { timezone: "Asia/Kuala_Lumpur" },
+  workflow: { timezone: "Asia/Kuala_Lumpur", state: "active" },
   location: "Dewan & Ruang",
   national_id: "must-not-share",
   token: "must-not-share",
@@ -40,16 +45,29 @@ describe("user-triggered public sharing", () => {
     expect(share.text).not.toContain("must-not-share");
   });
 
+  it("omits a reversed schedule and keeps the public link unavailable", () => {
+    const share = publicShare({ ...event, end_time: "2026-11-15T00:00:00Z" }, origin);
+    expect(share.url).toBe("");
+    expect(share.text).not.toContain("Asia/Kuala_Lumpur");
+    expect(share.text).toContain(event.title);
+    expect(share.text).toContain("Fictional educational activity. No medical appointment is booked.");
+  });
+
   it.each(["http://127.0.0.1:5205", "https://localhost", "https://127.0.0.2",
     "https://[::1]", "https://0.0.0.0", "https://demo.example.com:5173",
     "https://sub.localhost", "https://host.local"])(
     "keeps external sharing unavailable for %s",
     (unsafe) => {
       locationAt(unsafe);
+      vi.stubGlobal("isSecureContext", true);
+      const share = vi.fn();
+      vi.stubGlobal("navigator", { share });
       render(<EventShare event={event} />);
+      fireEvent.click(screen.getByRole("button", { name: "Share", exact: true }));
+      expect(screen.getByRole("button", { name: "Copy share message" })).toBeVisible();
       expect(screen.queryByRole("link", { name: "Share on WhatsApp" })).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Share via device" })).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Copy event link" })).not.toBeInTheDocument();
+      expect(share).not.toHaveBeenCalled();
     },
   );
 
@@ -80,6 +98,8 @@ describe("user-triggered public sharing", () => {
     await user.click(screen.getByRole("button", { name: "Copy local link" }));
     expect(screen.getByRole("status")).toHaveTextContent(/Select the local link and copy it manually/);
     expect(screen.getByLabelText("Local link")).toHaveAttribute("readonly");
+    expect(screen.getByLabelText("Local link")).toHaveFocus();
+    expect(screen.queryByLabelText("Event share message")).not.toBeInTheDocument();
   });
 
   it("opens a local WhatsApp simulation, copies only on demand and restores focus on Escape", async () => {
@@ -132,9 +152,18 @@ describe("user-triggered public sharing", () => {
     const user = userEvent.setup();
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
     render(<EventShare event={event} />);
+    expect(screen.getByRole("button", { name: "Add to Calendar" })).toBeVisible();
     expect(screen.queryByRole("link", { name: "Share on WhatsApp" })).toBeNull();
     expect(screen.queryByLabelText("Event share message")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Show", exact: true }));
+    const show = screen.getByRole("button", { name: "Show", exact: true });
+    const preview = document.getElementById(show.getAttribute("aria-controls"));
+    expect(preview).not.toBeVisible();
+    expect(show).toHaveAccessibleDescription("Event share message");
+    show.focus();
+    await user.keyboard("{Enter}");
+    expect(preview).toBeVisible();
+    expect(show).toHaveFocus();
+    expect(show).toHaveAttribute("aria-expanded", "true");
     await user.click(screen.getByRole("button", { name: "Share", exact: true }));
     const link = screen.getByRole("link", { name: "Share on WhatsApp" });
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
@@ -161,8 +190,34 @@ describe("user-triggered public sharing", () => {
       url,
     });
     await Promise.resolve();
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
     expect(screen.queryByRole("link", { name: "Share on WhatsApp" })).toBeNull();
+  });
+
+  it("shows a manual link after Clipboard failure and lets Share collapse a native fallback", async () => {
+    locationAt(origin);
+    vi.stubGlobal("isSecureContext", true);
+    const share = vi.fn().mockRejectedValue(new DOMException("denied", "NotAllowedError"));
+    const writeText = vi.fn().mockRejectedValue(new Error("denied"));
+    vi.stubGlobal("navigator", { share, clipboard: { writeText } });
+    render(<EventShare event={event} />);
+
+    const button = screen.getByRole("button", { name: "Share", exact: true });
+    const menu = document.getElementById(button.getAttribute("aria-controls"));
+    fireEvent.click(button);
+    expect(await screen.findByRole("link", { name: "Share on WhatsApp" })).toBeVisible();
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Copy event link" }));
+    const field = await screen.findByLabelText("Public event link");
+    expect(field).toHaveValue(url);
+    expect(field).toHaveAttribute("readonly");
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(url);
+    expect(screen.getByRole("status")).toHaveTextContent("Select and copy the event link.");
+    expect(screen.queryByLabelText("Event share message")).not.toBeInTheDocument();
+
+    fireEvent.click(button);
+    expect(menu).not.toBeVisible();
+    expect(share).toHaveBeenCalledTimes(1);
   });
 
   it("explains fallback when native sharing and Clipboard are unavailable", async () => {

@@ -66,6 +66,7 @@ export function OfflineDocuments({ ref }) {
     <label className="field">
       <span>{tr("Choose synthetic files to save with this draft")}</span>
       <input type="file" accept={documentFileAccept} multiple onChange={choose} />
+      <small>{tr("Up to 3 PNG, JPEG, GIF, WebP or PDF files, 8 MiB each.")}</small>
     </label>
     {documents.map(({ file, operation_id }) => <div key={operation_id} className="offline-document-row">
       <strong>{file.name}</strong>

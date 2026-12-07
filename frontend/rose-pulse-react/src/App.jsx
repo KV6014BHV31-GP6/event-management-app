@@ -501,10 +501,12 @@ function Shell({ children }) {
           <Link view="home" aria-label={tr("ROSE PULSE home")}>
             <Brand />
           </Link>
-          <p className="masthead-title">{route.view === "home" && role === "organizer" ? tr("Organizer workspace")
-            : route.view === "home" && role === "leader" ? tr("Leader workspace")
-            : route.view === "home" || route.view === "events" ? tr("Explore community events")
-            : tr(items.find(item => item.view === route.view)?.label || "ROSE · PULSE")}</p>
+          {(route.view === "home" ? role === "organizer" || role === "leader"
+            : !["events", "event", "login", "signup", "help"].includes(route.view)) && (
+            <p className="masthead-title">{route.view === "home"
+              ? tr(role === "organizer" ? "Organizer workspace" : "Leader workspace")
+              : tr(items.find(item => item.view === route.view)?.label || "ROSE · PULSE")}</p>
+          )}
         </header>
         <div className="toolbar">
           {!taskView && route.view !== "home" && <form className="search" role="search" onSubmit={submitSearch}>
@@ -619,7 +621,6 @@ function Shell({ children }) {
           <details className="site-information">
             <summary>{tr("About these activities")}</summary>
             <p>{tr("Independent educational project. All activities are fictional. No medical appointments are booked.")}</p>
-            <p>{tr("Pending means the organizer has received your application for review. No place is reserved.")}</p>
             <p>{tr("Pending means the organizer has received your application for review. No place is reserved.")}</p>
             <p>{tr("Practice classifications")}</p>
             <p>{tr("Photo note")} <a href="/images/events/credits.html">{tr("Photo credits")}</a></p>
@@ -895,7 +896,6 @@ function Events({ home = false }) {
     <div className={`browse-page ${home ? "home-page" : ""}`}>
       {home && <section className="community-intro" aria-labelledby="intro-title">
         <div className="community-intro-copy">
-          <p className="eyebrow">{tr("WOMEN’S HEALTH · ROSE PULSE")}</p>
           <h1 id="intro-title">{tr("Cervical screening, closer to home.")}</h1>
           <p>{tr("Free screening for women in B40 communities. Apply online or get help from a community leader.")}</p>
         </div>
@@ -918,74 +918,66 @@ function Events({ home = false }) {
           </div>
         </div>
       </section>}
-      {!home && (
-        <Heading title={tr("Explore events")} />
-      )}
-
       <section className="events-section" aria-labelledby="events-title">
         <div className="section-heading">
-          <div>
-            <h2 id="events-title">
-              {home
-                ? tr("Upcoming community events")
-                : keyword
-                  ? tr("Results for {{keyword}}", {keyword})
-                  : tr(group === "past" ? "Past events" : group === "community" ? "Community events" : group === "demo" ? "Practice activities" : "All events")}
-            </h2>
-          </div>
+          {home ? (
+            <h2 id="events-title">{tr("Upcoming community events")}</h2>
+          ) : (
+            <h1 id="events-title">
+              {keyword ? tr("Results for {{keyword}}", {keyword}) : tr("Explore events")}
+            </h1>
+          )}
           {home ? (
             <Link view="events" className="text-link">
               {tr("View all events")}
               <Icon name="arrow" size={17} />
             </Link>
-          ) : (
+          ) : state.status !== "error" && (
             <button
               className="button button-quiet button-small"
-              onClick={() => setReload(reload + 1)}
+              onClick={() => setReload(value => value + 1)}
             >
-              <Icon name="calendar" size={16} />
               {tr("Refresh")}
             </button>
           )}
         </div>
-        <p className="application-confirmation-note">{tr("A place is confirmed once your application is approved.")}</p>
         {!home && <nav className="discovery-tabs" aria-label={tr("Event collections")}>
-          {[["all", "All events"], ["community", "Community events"], ["past", "Past events"], ...(PRESENTER_TOOLS ? [["demo", "Practice activities"]] : [])].map(([value, label]) => <Link key={value} view="events" params={{group: value, keyword, page: 1, pageSize}} aria-current={group === value ? "page" : undefined}>{tr(label)}{state.data && <span>{discoveryView(matchingCatalogue, value).length}</span>}</Link>)}
+          {[["all", "All events"], ["community", "Community events"], ["past", "Past events"], ...(PRESENTER_TOOLS ? [["demo", "Practice activities"]] : [])].map(([value, label]) => <Link key={value} view="events" params={{group: value, keyword, page: 1, pageSize}} aria-current={group === value ? "page" : undefined}>{tr(label)}</Link>)}
         </nav>}
         {!home && (
           <div className="browse-controls">
             <p className="muted">
-              <span role="status" aria-live="polite">{state.data
-                ? tr(filteredEvents.length === 1 ? "{{count}} event" : "{{count}} events", { count: filteredEvents.length })
-                : tr("Events from the community")}</span>
-              {state.readAt && <> · {tr("Last read")} <time dateTime={state.readAt.toISOString()}>{state.readAt.toLocaleTimeString(locale())}</time></>}
-              {keyword && (
+              <span role="status" aria-live="polite">{state.status === "ready" &&
+                tr(filteredEvents.length === 1 ? "{{count}} event" : "{{count}} events", { count: filteredEvents.length })}</span>
+              {keyword && state.status === "ready" && (
                 <>
                   {" "}
                   · <Link view="events" params={{group, page: 1, pageSize}}>{tr("Clear search")}</Link>
                 </>
               )}
             </p>
-            <label>
-              {tr("Events per page")}{" "}
-              <select
-                value={pageSize}
-                onChange={(event) =>
-                  navigate("events", {
-                    page: 1,
-                    pageSize: event.target.value,
-                    keyword,
-                    group,
-                  })
-                }
-              >
-                {[3, 6, 12, 24].map((size) => (
-                  <option key={size} value={size}>
-                    {size}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {state.status === "ready" && filteredEvents.length > 3 && (
+              <label>
+                {tr("Events per page")}{" "}
+                <select
+                  value={pageSize}
+                  onChange={(event) =>
+                    navigate("events", {
+                      page: 1,
+                      pageSize: event.target.value,
+                      keyword,
+                      group,
+                    })
+                  }
+                >
+                  {[3, 6, 12, 24].map((size) => (
+                    <option key={size} value={size}>
+                      {size}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
         )}
         {state.status === "loading" && (
@@ -1115,7 +1107,7 @@ function useEvent(id) {
   useEffect(() => {
     const request = new AbortController();
     setState(previous => previous.event?.public_id === id
-      ? {...previous, error:""} : {status:"loading",event:null,error:""});
+      ? {...previous, status:"loading", error:""} : {status:"loading",event:null,error:""});
     runtime.api
       .getEvent(id, {
         signal: request.signal,
@@ -1193,18 +1185,18 @@ function EventDetail() {
           {tr("Loading event details\u2026")}
         </div>
       )}
-      {state.error && (
+      {state.status === "error" && (
         <Notice error>
-          {state.error}
+          {state.error || tr("Event details are unavailable.")}
           <button className="text-button" onClick={reload}>
-            {tr("Try reading again")}
+            {tr("Refresh")}
           </button>
         </Notice>
       )}
       {event && (
         <article className="event-detail">
           <header className="event-intro">
-            <span className="status">{tr(availability)}</span>
+            {state.status === "ready" && <span className="status">{tr(availability)}</span>}
             <h1 lang={event.contentLanguage}>{event.title}</h1>
             <div className="detail-schedule">
               <p><Icon name="calendar" size={18}/>{formatEventSchedule(event)}</p>
@@ -1251,7 +1243,7 @@ function EventDetail() {
               {(organizer || leader) && <p className="timezone-note">
                 {tr(Date.parse(event.end_time) <= Date.now() ? "Publication status" : "Event status")} · <Status value={eventDisplayState(event)} />
               </p>}
-              <RegistrationWindow event={event} />
+              {state.status === "ready" && <RegistrationWindow event={event} />}
             </div>
             <aside className="detail-action">
               {organizer || leader ? (
@@ -1260,13 +1252,12 @@ function EventDetail() {
                   : (event.workflow || organizer) && <Link view={event.workflow ? "operations" : "manage"} params={{event:event.public_id}} className="button">
                   {tr(organizer ? "Review applications" : "Leader workspace")}
                 </Link>
-              ) : availability === "Applications open" && !state.error ? (
+              ) : state.status === "ready" && availability === "Applications open" && (
                 <Link view="apply" params={{event:event.public_id}} className="button">{tr("Apply for this event")}<Icon name="arrow" size={17} /></Link>
-              ) : <Notice>{state.error ? tr("Refresh to check registration availability.") : tr(availability)}</Notice>}
-              <Quota event={event} />
-              {!auth.user && !auth.hasToken && !auth.identityBlocked && availability === "Applications open" &&
-                <Link view="login" params={{event:event.public_id}} className="text-link">{tr("Login")}</Link>}
-              {!organizer && !leader && <p className="muted small">{tr("An application does not confirm a place.")}</p>}
+              )}
+              {state.status === "ready" && <Quota event={event} />}
+              {state.status === "ready" && availability === "Applications open" && !event.workflow && !organizer && !leader &&
+                <p className="muted small">{tr("An application does not confirm a place.")}</p>}
               {!event.workflow && <p className="muted small">{tr("Legacy registration. Keep the reference and contact the organizer to check an uncertain submission.")}</p>}
               {!auth.user && event.workflow && <Link view="operations" params={{booking:"1",event:event.public_id}} className="text-link">{tr("Check my application")}</Link>}
               {auth.user?.role === "organizer" &&
@@ -1284,7 +1275,7 @@ function EventDetail() {
                 )}
             </aside>
           </div>
-          <p className="readback-time">{tr("Last read")} <time dateTime={state.readAt.toISOString()}>{state.readAt.toLocaleTimeString(locale())}</time> · <button className="text-button" onClick={reload}>{tr("Refresh")}</button></p>
+          <button className="text-button" type="button" onClick={reload}>{tr("Refresh")}</button>
           <EventShare event={event} referralCode={route.ref} />
         </article>
       )}
@@ -1339,27 +1330,13 @@ function AuthForm({ signup = false }) {
   return (
     <div className="auth-layout">
       <div className="auth-story">
-        <Icon name="leaf" size={46} />
-        <p className="eyebrow">{tr("WELCOME TO YOUR COMMUNITY")}</p>
-        <h1>
-          {tr("A little connection.")}
-          <br />
-          {tr("A brighter day.")}
-        </h1>
-        <p>{tr("Come as you are. Find something that brings you together.")}</p>
         <DemoImage
           src="/images/community-lake.jpg"
           alt={tr("Peaceful lake and forest")}
         />
       </div>
       <section className="auth-panel">
-        <p className="eyebrow">ROSE · PULSE</p>
-        <h2>{signup ? tr("Create your account") : tr("Welcome back")}</h2>
-        <p className="muted">
-          {signup
-            ? tr("One account for your community events.")
-            : tr("Log in to see your registrations and get involved.")}
-        </p>
+        <h1>{signup ? tr("Create your account") : tr("Welcome back")}</h1>
         {route.event && (
           <Notice>{tr("Your selected event will be kept.")}</Notice>
         )}
@@ -1923,7 +1900,6 @@ function Apply() {
       <Back event={route.event} />
       <p className="small muted">{tr("Fictional event. Sample details only.")}</p>
       <Heading
-        eyebrow={tr("MAKE TIME FOR COMMUNITY")}
         title={tr("Join this event")}
       >
         {state.event
@@ -2124,7 +2100,7 @@ function Application({ event }) {
               {guest
                 ? tr("You are applying as a guest, without an account.")
                 : tr(
-                    "Applying with your verified participant account: {{username}}",
+                    "Applying as {{username}}",
                     {
                       username: auth.user?.username,
                     },
@@ -2296,9 +2272,7 @@ function Profile() {
   const { auth, runtime, navigate, route } = useApp();
   return (
     <>
-      <Heading eyebrow={tr("YOUR ACCOUNT")} title={tr("Profile")}>
-        {auth.user && tr("Your identity is verified with the server.")}
-      </Heading>
+      <Heading title={tr("Profile")} />
       {auth.user ? (
         <section className="profile-panel">
           <span className="avatar avatar-large">
@@ -2356,13 +2330,8 @@ function Profile() {
 function Help({ leader = false }) {
   return (
     <>
-      <Heading
-        eyebrow="ROSE · PULSE"
-        title={leader ? tr("Leader workspace") : tr("Help & information")}
-      >
-        {leader
-          ? tr("Your account is recognised as a community leader.")
-          : tr("A little help for your next community moment.")}
+      <Heading title={leader ? tr("Leader workspace") : tr("Help & information")}>
+        {leader && tr("Your account is recognised as a community leader.")}
       </Heading>
       <div className="help-content">
         {leader ? (

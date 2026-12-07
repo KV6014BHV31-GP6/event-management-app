@@ -383,7 +383,7 @@ it("retains a legacy UUID-only upload reference and explains why reselecting a r
   render(recoveryPicker(recoveryRuntime(uploadFile, getUploadReceipt)));
   await userEvent.click(screen.getByRole("button", { name: "Check upload result" }));
   expect(await screen.findByText(/older upload record has no file fingerprint/)).toBeVisible();
-  expect(screen.getByRole("button", { name: "Retry original upload (same reference)" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Retry original upload (same reference)" })).not.toBeInTheDocument();
   expect(screen.queryByLabelText("Choose the original file to retry this upload")).not.toBeInTheDocument();
   expect(localStorage.getItem(recoveryKey)).toBe(operationId);
   expect(uploadFile).not.toHaveBeenCalled();

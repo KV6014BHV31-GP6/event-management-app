@@ -76,3 +76,38 @@
  .home-page .community-intro-copy p:not(.eyebrow) {font-size:.9rem;line-height:1.45}
 }
 .pending-shortcut {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;border-top:1px solid #adbfaf;margin-top:14px;padding-top:14px;line-height:1.55;overflow-wrap:anywhere}
+
+.auth-panel h1 {
+  margin-block: 0 16px;
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  line-height: 1.15;
+}
+.browse-page .section-heading h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.home-page .home-next a:focus-visible,
+.event-detail .detail-action a:focus-visible,
+.auth-panel a:focus-visible {
+  outline: 3px solid #99661d;
+  outline-offset: 3px;
+}
+@media (max-width: 700px) {
+  .auth-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .auth-layout .auth-story {
+    display: none;
+  }
+  .auth-layout .auth-panel {
+    min-width: 0;
+  }
+  .browse-page .section-heading,
+  .browse-page .discovery-tabs,
+  .browse-page .browse-controls {
+    flex-wrap: wrap;
+  }
+  .home-search-row .button {
+    white-space: normal;
+  }
+}

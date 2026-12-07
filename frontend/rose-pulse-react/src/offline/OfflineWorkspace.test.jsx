@@ -84,10 +84,26 @@ async function setup({ failReadback = false, managed = false, restored = false }
     />,
   );
   await waitFor(() =>
-    expect(screen.getAllByText("Pending sync")).toHaveLength(3),
+    expect(screen.getAllByText("Queued to send")).toHaveLength(3),
   );
   return { store, api, runtime, readDrafts, user: userEvent.setup(), verifyIdentity };
 }
+it("shows the sample-data warning and keeps drafts locked after an unlock error", async () => {
+  const error = "Your account changed. Verify your login again.";
+  const unlockSyntheticWorkspace = vi.fn(() => { throw new Error(error); });
+  render(<OfflineWorkspace runtime={{ unlockSyntheticWorkspace }}
+    auth={{ localDraftRecovery: true }} navigate={vi.fn()} />);
+  const warning = screen.getByText(/Use fictional participant details and documents only|Use sample details and files only/i);
+  expect(warning).toHaveTextContent(/unencrypted/i);
+  const user = userEvent.setup();
+  const unlock = screen.getByRole("button", { name: "Unlock saved drafts" });
+  expect(unlock).toBeDisabled();
+  await user.click(screen.getByRole("checkbox"));
+  await user.click(unlock);
+  expect(unlockSyntheticWorkspace).toHaveBeenCalledWith({ syntheticConfirmed: true });
+  expect(screen.getByRole("alert")).toHaveTextContent(error);
+  expect(screen.queryByLabelText("First name")).not.toBeInTheDocument();
+});
 it("shows the next sync step for queued drafts without sending them", async () => {
   const {store, api} = await setup();
   const next = screen.getByRole("navigation", {name:"Next step"});

@@ -138,6 +138,7 @@ function BookingStatus({record, Status}) {
     return () => window.clearTimeout(timer);
   }, [expiry, now]);
   const label = record.status === "waiting" && record.offer_expired ? tr("Offer expired")
+    : offer && !Number.isFinite(expiry) ? tr("Refresh to check the offer")
     : offer ? (expiry > now ? tr("Place on hold") : tr("Offer expired"))
     : record.status === "approved" && record.confirmation_method === "automatic" ? tr("Automatically confirmed")
     : record.status === "approved" && record.confirmation_method === "accepted" ? tr("Confirmed") : null;
@@ -308,7 +309,7 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [controller, busy, confirm, selected, state.status]);
-  const timestamp = lastRead && state.status === "ready" && <p className="small muted">{tr("Last read")} &middot; <time
+  const timestamp = organizer && lastRead && state.status === "ready" && <p className="small muted">{tr("Last read")} &middot; <time
     dateTime={lastRead.toISOString()}>{lastRead.toLocaleTimeString(locale())}</time></p>;
   const candidate = state.status === "ready" && state.records.find(row =>
     row.id === selected && (organizer || row.created_by_user_id === auth.user?.id));
@@ -395,16 +396,13 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
               .filter(Boolean)
               .join(" ") || tr("Name unavailable")}
           </dd>
-          <dt>{tr("Status")}</dt>
-          <dd>
-            <BookingStatus record={detail} Status={Status}/>
-          </dd>
+          {organizer && <><dt>{tr("Status")}</dt><dd><BookingStatus record={detail} Status={Status}/></dd></>}
           <dt>{tr("Income group (optional)")}</dt>
           <dd>{storedIncomeLabel(detail, groupOptions)}</dd>
           <dt>{tr("Channel")}</dt>
           <dd>{channelLabel(detail.channel, titleCase)}</dd>
           <dt>{tr("Submitted on")}</dt><dd>{recordDate(detail.created_at, detail.event_timezone)}</dd>
-          {detail.event_start_time && <><dt>{tr("Event date")}</dt><dd>{recordDate(detail.event_start_time, detail.event_timezone)}</dd></>}
+          {organizer && detail.event_start_time && <><dt>{tr("Event date")}</dt><dd>{recordDate(detail.event_start_time, detail.event_timezone)}</dd></>}
           {[
             ["Age group", detail.age_group_code && storedAgeLabel(detail, groupOptions)], ["Date of birth", detail.date_of_birth],
             ["Gender", detail.gender && titleCase(detail.gender)], ["Phone", detail.phone],

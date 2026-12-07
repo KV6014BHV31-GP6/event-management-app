@@ -12,3 +12,14 @@ Base: ac3df759308d1a69d452a0174869f9fc040e3e01. Owner requested old activity pho
 
 ### 2026-12-06: Product copy and progressive disclosure
 Based on dev_demo 39b89a237747b7caf2fc3c48f40789a4092957e1. Sol Medium API review applied to English, Malay and WhatsApp UI copy; reduced duplicated catalogue text and collapsed review summaries by default. Booking, permissions, transaction safety, event images and data unchanged. Local frontend run: 671/673 passed before correcting two outdated copy assertions; final affected two suites passed 41/41. Production build passed. CI and deployment tracked separately.
+
+### 2026-12-07: Full UI/UX refinement
+
+Base dev_demo: 38c4d0465ec9cd1cca1fd9ac44325f2da8c2c798. User authorized a scoped multi-agent API refinement, with a USD 30 budget. Eight separate hosted Sol sessions produced source-bound proposals, locally reviewed and integrated; a separate Astra review identified five additional corrections. No backend, database, event content, images, assets or dependency changes. The work reduces repetitive public copy, hides form review until fields pass validity, improves date/share/clipboard behavior, clarifies waitlist modes and truthful WhatsApp statuses, simplifies Organizer/Leader and offline recovery controls, and preserves both language packs. The actual independent-session spend reported by the API is USD 5.46 (USD 4.51 + USD 0.95), excluding any separately billed JEV service.
+
+Local full React verification: 686/686 across 45 files, including the previous flyer timezone regression; initial integration failures and subsequent review fixes remain in the external evidence directory. Browser evidence uses isolated local frontend builds with read-only public API retrieval and synthetic inputs; no production writes. Hosted CI, merged SHA and Railway deployment identity are separate release gates. Not a claim of team UAT, production security, real external WhatsApp delivery or complete resolution of every possible UX defect.
+
+
+### 2026-12-07: Hosted browser gate repair
+
+PR #80 run 47693935609 failed in document-viewer before any private attachment content read. The candidate's auto-loaded event view replaces the transient Open event action with Refresh event; the E2E still waited for Open event after navigation had settled. The offline result heading also changed to Submission result unknown while the E2E waited for its former wording. Synchronize the real browser test with the new user-visible controls, keep exact event/registration selection, authenticated private GET, no-store, PNG dimensions, download hash, zoom/fit/escape and offline reconciliation assertions intact. Add non-sensitive phase checkpoints for future diagnosis. No product, database, dependency or deployment configuration changes. New hosted CI is required; the original failure evidence is retained outside the checkout.

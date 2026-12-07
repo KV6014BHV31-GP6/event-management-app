@@ -801,6 +801,16 @@ it('primary Apply opens the managed Guest form and hands the confirmed reference
 });
 
 
+it('shows a retry instead of a spinner when event details fail without a message', async () => {
+  const getEvent = vi.fn().mockRejectedValueOnce(new Error('')).mockResolvedValue(event);
+  const {user} = await setup({view:'event', params:'&event='+event.public_id, methods:{getEvent}});
+  expect(await screen.findByText('Event details are unavailable.')).toBeVisible();
+  expect(screen.queryByText('Loading event details?')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button',{name:'Refresh'}));
+  expect(await screen.findByRole('heading',{name:event.title})).toBeVisible();
+  expect(getEvent).toHaveBeenCalledTimes(2);
+});
+
 it('keeps all six source events and an unknown listing, with correct public page counts', async () => {
   const ids = ['nu26_9e2df27817a19d6a','nu26_f8eddfff6a6f9f0c','nu26_a3be1706dde219c3','nu26_5f4182417579f5e0','nu26_d45df20b703e6a31','nu26_2e5bc6a07cdb4f66'];
   const source = ids.map((public_id,index) => ({...event,public_id,title:`Source activity ${index}`}));
@@ -824,11 +834,19 @@ it('keeps all six source events and an unknown listing, with correct public page
   expect(getEvents).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('heading',{name:'Exercise activity 1'})).not.toBeInTheDocument();
   expect(screen.getByRole('button',{name:'Next page'})).toBeDisabled();
-  await user.click(screen.getByRole('link',{name:'Community events 6'}));
+  await user.click(screen.getByRole('link',{name:'Community events'}));
   await screen.findByRole('heading',{name:'Source activity 5'});
   expect(getEvents).toHaveBeenCalledTimes(1);
   expect(screen.getByText('6 events')).toBeInTheDocument();
   expect(screen.queryByRole('button',{name:'Next page'})).not.toBeInTheDocument();
+  await user.selectOptions(screen.getByRole('combobox',{name:'Events per page'}),'3');
+  await user.click(screen.getByRole('button',{name:'Next page'}));
+  await screen.findByRole('heading',{name:'Source activity 5'});
+  await user.selectOptions(screen.getByRole('combobox',{name:'Events per page'}),'6');
+  expect(screen.getByRole('combobox',{name:'Events per page'})).toBeVisible();
+  await user.selectOptions(screen.getByRole('combobox',{name:'Events per page'}),'3');
+  expect(screen.getByRole('button',{name:'Next page'})).toBeEnabled();
+  await user.selectOptions(screen.getByRole('combobox',{name:'Events per page'}),'6');
   await user.click(screen.getByRole('button',{name:'Refresh'}));
   await waitFor(() => expect(getEvents).toHaveBeenCalledTimes(2));
   fireEvent.focus(window);

@@ -6,35 +6,58 @@ const names = ["first_name","last_name","phone","national_id","age_group_code","
 export function incomplete(form) {
   return names.filter(key => {
     const field = form.elements.namedItem(key);
-    return !field?.value?.trim() || field.validity?.valid === false;
+    if (!field?.value?.trim()) return true;
+    if (field instanceof RadioNodeList) {
+      return Array.from(field).some(input => input.willValidate && !input.validity.valid);
+    }
+    return field.validity?.valid === false;
   });
 }
 
-// Holds counts only. Identity fields stay in the existing form, never local storage.
+export function watchApplicationForm(form, update) {
+  const events = ["input", "change", "focusin", "invalid"];
+  events.forEach(type => form.addEventListener(type, update, true));
+  let resetTimer;
+  const afterReset = () => {
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(update, 0);
+  };
+  form.addEventListener("reset", afterReset);
+  const observer = new MutationObserver(records => {
+    if (records.some(({target}) => !target.closest?.(".application-summary"))) update();
+  });
+  observer.observe(form, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ["disabled", "required"],
+  });
+  update();
+  return () => {
+    clearTimeout(resetTimer);
+    observer.disconnect();
+    form.removeEventListener("reset", afterReset);
+    events.forEach(type => form.removeEventListener(type, update, true));
+  };
+}
+
 export function ApplicationGuide({hasFiles}) {
   const panel = useRef(null);
-  const [missing, setMissing] = useState(names.length);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     const form = panel.current.closest("form");
-    const check = () => setMissing(incomplete(form).length);
-    const events = ["input","change","focusin"];
-    events.forEach(type => form.addEventListener(type, check));
-    const observer = new MutationObserver(check);
-    observer.observe(form,{subtree:true,childList:true});
-    check();
-    return () => {
-      observer.disconnect();
-      events.forEach(type => form.removeEventListener(type, check));
-    };
+    return watchApplicationForm(form, () => setReady(incomplete(form).length === 0));
   }, []);
   const go = target => {
     const form = panel.current.closest("form");
     const first = incomplete(form)[0];
     let field;
-    if (target === 'files') field = form.querySelector('.supporting-file-picker input[type=file]:not([hidden])');
-    if (target === 'details') field = form.querySelector('[name="'+(first || names[0])+'"]');
-    if (target === 'review' && !first) {
-      const review = form.querySelector('.application-summary');
+    if (target === 'files') {
+      field = form.querySelector('.supporting-file-picker input[type=file]:not([hidden]):not(:disabled)');
+    } else if (first) {
+      field = form.querySelector('[name="'+first+'"]:not(:disabled)');
+    } else {
+      const review = form.querySelector('.application-summary:not([hidden])');
       if (review) {
         review.open = true;
         field = review.querySelector('summary');
@@ -44,12 +67,7 @@ export function ApplicationGuide({hasFiles}) {
     field?.scrollIntoView?.({block:'center'});
   };
   return <div className="application-guide" ref={panel} role="group" aria-label={tr('Participant information')}>
-    <div className="application-guide-progress">
-      <button type="button" onClick={() => go('details')}>{tr(missing ? 'Next required field' : 'Check details')}</button>
-      <span role="progressbar" aria-label={tr('Required')} aria-valuemin={0} aria-valuemax={names.length}
-        aria-valuenow={names.length - missing}>{names.length - missing} / {names.length}</span>
-    </div>
+    <button type="button" onClick={() => go('details')}>{tr(ready ? 'Check application' : 'Next required field')}</button>
     {hasFiles && <button type="button" onClick={() => go('files')}>{tr('Attachments')}</button>}
-    {missing === 0 && <button type="button" onClick={() => go('review')}>{tr('Check application')} ↓</button>}
   </div>;
 }

@@ -66,7 +66,7 @@ export async function loadRegistrationOptions({ signal, timeoutMs = 15000 } = {}
 }
 
 // undefined loads the online lookup. null means the downloaded event has no saved lookup.
-export function RegistrationGroups({ options: downloaded, defaultValues = {} } = {}) {
+export function RegistrationGroups({ options: downloaded, defaultValues = {}, showRequired = true } = {}) {
   const prefix = useId();
   const [liveOptions, setOptions] = useState(cachedOptions);
   const [failed, setFailed] = useState(false);
@@ -82,18 +82,22 @@ export function RegistrationGroups({ options: downloaded, defaultValues = {} } =
   }, [downloaded, attempt]);
   return <>
     {[['age_group_code', 'Age group', 'age_groups', true],
-      ['income_band_code', 'Income group (optional)', 'income_bands', false]].map(([name, label, key, required]) =>
-      <label className="field" key={name}>
-        <span>{tr(label)} {required && <small>{tr('Required')}</small>}</span>
-        <select name={name} required={required} defaultValue={defaultValues[name] ?? ""} aria-label={tr(label)} aria-describedby={prefix + name + '-status'}>
+      ['income_band_code', 'Income group (optional)', 'income_bands', false]].map(([name, label, key, required]) => {
+      const status = downloaded === null ? 'Reconnect and download this event again to save its options.' :
+        failed && !options ? 'Options could not be loaded.' :
+        !options ? 'Loading options…' : !options[key].length ? 'Options have not been configured.' : '';
+      const guidance = !required && options?.[key].some(row => row.code === 'B40' && row.name === 'B40') ? 'Income guidance' : '';
+      const description = status || guidance;
+      const descriptionId = prefix + name + '-status';
+      return <label className="field" key={name}>
+        <span>{tr(label)}{required && showRequired && <> <small>{tr('Required')}</small></>}</span>
+        <select name={name} required={required} defaultValue={defaultValues[name] ?? ""} aria-label={tr(label)} aria-describedby={description ? descriptionId : undefined}>
           <option value="">{tr(required ? 'Choose an option' : 'Not provided')}</option>
           {(options?.[key] || []).filter(row => required || !previousIncome(row) || defaultValues[name] === row.code).map(row => <option value={row.code} key={row.code}>{optionLabel(row)}</option>)}
         </select>
-        <small id={prefix + name + '-status'}>{tr(downloaded === null ? 'Reconnect and download this event again to save its options.' :
-          failed && !options ? 'Options could not be loaded.' :
-          !options ? 'Loading options…' : !options[key].length ? 'Options have not been configured.' :
-          required ? 'Select your age group.' : options[key].some(row => row.code === 'B40' && row.name === 'B40') ? 'Income guidance' : 'You may leave this blank.')}</small>
-      </label>)}
+        {description && <small className={status ? undefined : 'application-field-hint'} id={descriptionId}>{tr(description)}</small>}
+      </label>;
+    })}
     {downloaded === undefined && failed && <button type="button" className="text-button" onClick={() => setAttempt(value => value + 1)}>{tr('Retry options')}</button>}
   </>;
 }
