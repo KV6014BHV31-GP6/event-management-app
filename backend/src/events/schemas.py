@@ -85,6 +85,8 @@ class EventResponse(EventCreate):
 class QuotaDetailItem(BaseModel):
     approved: int
     capacity: int
+    offer_holds: int = Field(default=0, ge=0)
+    available: int = Field(default=0, ge=0)
 
 
 class EventQuotaAggregate(BaseModel):

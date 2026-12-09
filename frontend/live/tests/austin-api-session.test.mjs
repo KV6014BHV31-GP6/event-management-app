@@ -106,3 +106,22 @@ test('Session discards late read after logout',async()=>{
   const pending=deferred();const {session}=await sessionWith('user',{getMyRegistrations:()=>pending.promise});
   const action=session.getMyRegistrations();await new Promise(setImmediate);session.logout();pending.resolve([reg]);await assert.rejects(action,{kind:'aborted'});
 });
+
+test('quota keeps optional server holds and availability without adding them to legacy responses', () => {
+  const quota = {online:{approved:9,capacity:10,offer_holds:1,available:0},
+    offline:{approved:8,capacity:10,offer_holds:1,available:1},
+    total:{approved:17,capacity:20,offer_holds:2,available:1},waitingCount:4};
+  assert.deepEqual(validatedQuota(quota), quota);
+  for (const pool of ['online','offline','total']) {
+    for (const field of ['offer_holds','available']) {
+      for (const invalid of [-1, 0.5, null, '1', true, Infinity, Number.MAX_SAFE_INTEGER + 1])
+        assert.equal(validatedQuota({...quota, [pool]:{...quota[pool], [field]:invalid}}), null);
+    }
+  }
+  const legacy = {online:{approved:9,capacity:10},offline:{approved:8,capacity:10},
+    total:{approved:17,capacity:20},waitingCount:4};
+  const checked = validatedQuota(legacy);
+  assert.deepEqual(checked, legacy);
+  assert.equal(Object.hasOwn(checked.online, 'available'), false);
+  assert.equal(Object.hasOwn(checked.online, 'offer_holds'), false);
+});

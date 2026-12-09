@@ -1236,3 +1236,43 @@ it('returns the same event and referral after participant login', async () => {
   expect(new URLSearchParams(location.search).get('event')).toBe(event.public_id);
   expect(new URLSearchParams(location.search).get('ref')).toBe(ref);
 });
+
+const heldQuota = {
+  online:{approved:9,capacity:10,offer_holds:1,available:0},
+  offline:{approved:8,capacity:10,offer_holds:2,available:0},
+  total:{approved:17,capacity:20,offer_holds:3,available:0},waitingCount:4,
+};
+it.each(['en','ms'])('shows held places separately on the public event in %s', async language => {
+  await changeLanguage(language);
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-09T04:00:00Z'));
+  const fixture = {...event, online_quota:10, offline_quota:10, quota:heldQuota,
+    workflow:{state:'published', timezone:'Asia/Kuala_Lumpur',
+      registration_opens_at:'2026-12-01T00:00:00Z', registration_closes_at:'2027-03-14T00:00:00Z'}};
+  await setup({view:'event', params:'&event=' + event.public_id, methods:{getEvent:async () => fixture}});
+  const section = (await screen.findByRole('heading', {name:tr('Registration availability')})).parentElement;
+  expect(within(section).getByText(tr('{{count}} of {{total}} confirmed', {count:9,total:10}) +
+    ' · ' + tr('{{count}} awaiting reply', {count:1}))).toBeInTheDocument();
+  expect(within(section).getByText(tr('{{count}} of {{total}} confirmed', {count:8,total:10}) +
+    ' · ' + tr('{{count}} awaiting reply', {count:2}))).toBeInTheDocument();
+  expect(within(section).getByText(tr('Full online allocation'))).toBeInTheDocument();
+});
+
+it('shows public card holds and never counts a held place as allocatable', async () => {
+  const fixture = {...event, online_quota:10, offline_quota:10,
+    quota:{...heldQuota, online:{...heldQuota.online,allocatable:1}}};
+  await setup({view:'events', methods:{getEvents:async () => ({
+    data:[fixture],page:1,page_size:6,total_count:1,total_pages:1})}});
+  await screen.findByRole('heading', {name:event.title});
+  expect(screen.getByText(/Online places.*Approved: 9 of 10.*1 awaiting reply/)).toBeInTheDocument();
+  expect(screen.getByText(/Offline places.*Approved: 8 of 10.*2 awaiting reply/)).toBeInTheDocument();
+  expect(screen.queryByText(/Available to allocate/)).toBeNull();
+});
+
+it('keeps legacy confirmed counts without claiming unknown holds or free places', async () => {
+  const fixture = {...event, quota:{online:{approved:9,capacity:10},offline:{approved:8,capacity:10},
+    total:{approved:17,capacity:20},waitingCount:4}};
+  await setup({view:'event',params:'&event=' + event.public_id,methods:{getEvent:async () => fixture}});
+  await screen.findByText('9 of 10 confirmed');
+  expect(screen.queryByText(/awaiting reply/)).toBeNull();
+  expect(screen.queryByText(/Available to allocate/)).toBeNull();
+});
