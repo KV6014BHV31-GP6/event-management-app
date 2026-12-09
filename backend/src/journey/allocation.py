@@ -46,11 +46,18 @@ def permits_auto(event, setting):
 
 def has_consent(event, reg, person, preference):
     # No inherited permission from another booking, operator or prior date.
-    return bool(preference and preference.event_id == event.id and person and person.user_id and
-                preference.data.get('participant_id') == reg.participant_id and
-                preference.data.get('user_id') == person.user_id and
-                preference.data.get('event_start') == iso(dt(event.start_time)) and
-                preference.data.get('auto_confirm') is True)
+    if not (preference and preference.event_id == event.id and person and
+            preference.data.get('participant_id') == reg.participant_id and
+            preference.data.get('event_start') == iso(dt(event.start_time)) and
+            preference.data.get('auto_confirm') is True):
+        return False
+    if person.user_id:
+        return preference.data.get('user_id') == person.user_id
+    # A null account alone is not consent. Only the verified booking-grant path
+    # writes this explicit source and registration binding.
+    return (preference.data.get('user_id') is None and
+            preference.data.get('consent_source') == 'guest' and
+            preference.data.get('registration_id') == reg.id)
 
 
 async def invalidate_consents(db, event):
@@ -292,7 +299,8 @@ async def reconcile(db, event, *, released_pool=None):
         if instant >= cutoff:
             break
         if (permits_auto(event, setting) and has_consent(event, reg, person, preference)
-                and participant_account and participant_account.role.value == 'user'):
+                and (person.user_id is None or
+                     participant_account and participant_account.role.value == 'user')):
             m = await meta(db, reg)
             m.data = {**m.data, 'auto_policy_version': setting.version,
                       'auto_consent_version': preference.version}

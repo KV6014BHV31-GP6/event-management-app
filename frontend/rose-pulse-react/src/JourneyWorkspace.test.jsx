@@ -1122,3 +1122,38 @@ it('R09 finalizing refreshes the event header and disables terminal actions', as
   await user.click(screen.getByText('Workflow and event changes'));
   expect(within(screen.getByRole('form',{name:'Edit event'})).getByRole('button',{name:'Edit event'})).toBeDisabled();
 });
+
+it('lets a verified guest save automatic confirmation for an offline waiting application', async () => {
+  const ref = applicationReference;
+  let preference = {version:1, editable:true, auto_confirm:false, allow_auto_confirm:true};
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (path, request) => {
+    if (path.endsWith('/guest-access/challenges'))
+      return response({challenge_id:'preference-challenge', demo_access_token:'synthetic-challenge-token'});
+    if (path.endsWith('/guest-access/challenges/preference-challenge/verify'))
+      return response({registration_id:ref, grant_token:'scoped-preference-grant'});
+    if (path === '/api/v2/waitlist/registrations/' + ref) {
+      expect(request.headers['X-Guest-Grant']).toBe('scoped-preference-grant');
+      expect(request.headers.Authorization).toBeUndefined();
+      if (request.method === 'PUT') {
+        expect(JSON.parse(request.body)).toEqual({expected_version:1, auto_confirm:true});
+        preference = {...preference, version:2, auto_confirm:true};
+      }
+      return response(preference);
+    }
+    if (path.endsWith('/registrations/' + ref))
+      return response({...booking(ref, 'First'), booking_state:'waitlisted',
+        registration:{...booking(ref, 'First').registration, status:'waiting', channel:'offline'}});
+    throw new Error('Unexpected request: ' + path);
+  });
+  render(<JourneyWorkspace runtime={{}} auth={{user:null,revision:1}} initialEvent={publicEvent.public_id}
+    initialPublicEvent={publicEvent} initialGuestLookup navigate={vi.fn()}/>);
+  expect(screen.queryByRole('checkbox', {name:'Confirm my place automatically when allowed'})).toBeNull();
+  const user = userEvent.setup();
+  await readGuest(user, ref, 'First');
+  await user.click(await screen.findByRole('checkbox', {name:'Confirm my place automatically when allowed'}));
+  await user.click(screen.getByRole('button', {name:'Save preference'}));
+  await screen.findByText('Preference saved.');
+  expect(fetch.mock.calls.filter(([path, request]) =>
+    path.startsWith('/api/v2/waitlist/') && request.method === 'PUT')).toHaveLength(1);
+  expect(screen.getByRole('checkbox', {name:'Confirm my place automatically when allowed'})).toBeChecked();
+});

@@ -723,10 +723,11 @@ function ReportedPlaces({event}) {
   if (!quota || quota.online.approved > quota.online.capacity || quota.offline.approved > quota.offline.capacity) return null;
   return <div className="small muted">
     {["online", "offline"].map(pool => {
-      const {approved, capacity, allocatable} = quota[pool];
-      const reliable = Number.isSafeInteger(allocatable) && allocatable >= 0 && allocatable <= capacity - approved;
+      const {approved, capacity, allocatable, offer_holds} = quota[pool];
+      const reliable = Number.isSafeInteger(allocatable) && allocatable >= 0 && allocatable <= capacity - approved - (offer_holds ?? 0);
       return <p key={pool}>
         {tr(pool === "online" ? "Online places" : "Offline places")} · {tr("Approved: {{approved}} of {{capacity}}", {approved,capacity})}
+        {offer_holds > 0 && <> · {tr("{{count}} awaiting reply", {count:offer_holds})}</>}
         {reliable && <> · {tr("Available to allocate: {{places}}", {places:allocatable})}</>}
       </p>;
     })}
@@ -1153,7 +1154,7 @@ function Quota({ event }) {
             <span>{tr(pool === "online" ? "Online places" : "Offline places")}</span>
             <strong>{tr("{{count}} of {{total}} confirmed", {
               count:quota[pool].approved, total:quota[pool].capacity
-            })}</strong>
+            })}{quota[pool].offer_holds > 0 && <> · {tr("{{count}} awaiting reply", {count:quota[pool].offer_holds})}</>}</strong>
           </div>)}
           <div>
             <span>{tr("Waiting")}</span>
@@ -1163,7 +1164,7 @@ function Quota({ event }) {
       ) : (
         <p className="muted">{tr("Current availability is unavailable.")}</p>
       )}
-      {event.workflow && quota?.online.capacity > 0 && quota.online.capacity === quota.online.approved &&
+      {event.workflow && quota?.online.capacity > 0 && quota.online.approved + (quota.online.offer_holds ?? 0) >= quota.online.capacity &&
         applicationAvailability(event,Date.now()) === "Applications open" &&
         <p className="small">{tr("Full online allocation")}</p>}
     </div>

@@ -74,12 +74,42 @@ class EventService:
                       for c in event.__table__.columns}
         event_dict["status"] = event.status.value
         event_dict["quota"] = {
-            "online": {"approved": online_app, "capacity": event.online_quota},
-            "offline": {"approved": offline_app, "capacity": event.offline_quota},
-            "total": {"approved": total_approved, "capacity": total_capacity},
+            "online": {"approved": online_app, "capacity": event.online_quota,
+                       "offer_holds": 0, "available": max(0, event.online_quota - online_app)},
+            "offline": {"approved": offline_app, "capacity": event.offline_quota,
+                        "offer_holds": 0, "available": max(0, event.offline_quota - offline_app)},
+            "total": {"approved": total_approved, "capacity": total_capacity,
+                      "offer_holds": 0, "available": max(0, event.online_quota - online_app) + max(0, event.offline_quota - offline_app)},
             "waitingCount": waiting
         }
         return event_dict
+
+    async def _add_offer_holds(self, events):
+        """Expose active invitation holds without publishing private offer data."""
+        if not events:
+            return
+        from src.journey.models import JourneyState
+        from src.journey.allocation import active_offer
+        from src.journey.policy import now
+
+        by_id = {event['id']: event for event in events}
+        held = {event_id: {'online': 0, 'offline': 0} for event_id in by_id}
+        offers = (await self.db.scalars(select(JourneyState).where(
+            JourneyState.kind == 'offer', JourneyState.event_id.in_(by_id),
+            JourneyState.data['state'].as_string() == 'offered'))).all()
+        instant = now()
+        for offer in offers:
+            pool = offer.data.get('pool')
+            if pool in ('online', 'offline') and active_offer(offer, instant):
+                held[offer.event_id][pool] += 1
+        for event_id, event in by_id.items():
+            quota = event['quota']
+            for pool in ('online', 'offline'):
+                entry = quota[pool]
+                entry['offer_holds'] = held[event_id][pool]
+                entry['available'] = max(0, entry['capacity'] - entry['approved'] - entry['offer_holds'])
+            quota['total']['offer_holds'] = sum(held[event_id].values())
+            quota['total']['available'] = quota['online']['available'] + quota['offline']['available']
 
     async def create_event(self, event_in: EventCreate, organizer_id: str) -> dict:
         """
@@ -135,6 +165,7 @@ class EventService:
         work=await workflow(self.db,event)
         if work and work.data["state"]=="draft" and not include_drafts:return None
         result=self._format_event_quota_dict(event, online_app, offline_app, waiting)
+        await self._add_offer_holds([result])
         result['image_files']=await assets.images(self.db,event.id)
         result['workflow']={k:work.data.get(k) for k in ('state','timezone','registration_opens_at','registration_closes_at','change_notice')} if work else None
         result['registration_state']=registration_state(result, work)
@@ -238,6 +269,7 @@ class EventService:
             self._format_event_quota_dict(event, online, offline, waiting)
             for event, online, offline, waiting in rows
         ]
+        await self._add_offer_holds(formatted_events)
         from src.journey.policy import state
         for event in formatted_events:
             event['image_files']=await assets.images(self.db,event['id'])

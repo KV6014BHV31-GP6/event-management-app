@@ -1,5 +1,6 @@
 import { ApplicationGuide } from "./ApplicationGuide.jsx";
 import { ParticipantWaitlist } from './ParticipantWaitlist.jsx';
+import { GuestWaitlistPreference } from './GuestWaitlistPreference.jsx';
 import OrganizerWaitlistPolicy from './OrganizerWaitlistPolicy.jsx';
 import './organizer.css';
 import * as registrationGroups from './RegistrationGroups.jsx';
@@ -682,6 +683,9 @@ function JourneySession({
       {auth.user?.role === 'user' && typeof person.can_cancel === 'boolean' && <ParticipantWaitlist key={registrationId + ':' + registration.version}
         runtime={runtime} auth={auth} registrationId={registrationId} navigate={navigate}
         eventTimeZone={zone} onChanged={refreshRegistration} showOfferActions={false} />}
+      {guestReference && ['pending', 'waitlisted'].includes(registration.booking_state) &&
+        <GuestWaitlistPreference key={registrationId + ':' + registration.version} grant={grant}
+          registrationId={registrationId} disabled={busy} />}
       {eventTitle && <p>{tr('Event')}: {eventTitle}</p>}
       <dl className="receipt review-result">
         <dt>{tr('Booking')}</dt><dd><strong>{person.offer_expired && registration.booking_state === 'waitlisted' ? tr('Offer expired') : tr(registration.booking_state)}</strong></dd>
@@ -701,7 +705,7 @@ function JourneySession({
       {registration.review.state === 'correction_requested' && Array.isArray(registration.review.correction_fields) &&
         <p>{tr('Correction requested')}: {registration.review.correction_fields.filter(k => correctionLabels[k] && (auth.user || k !== 'supporting_documents'))
           .map(k => tr(correctionLabels[k])).join(' · ')}</p>}
-      {!person.offer_expired && registration.booking_state === 'waitlisted' && <p>{tr('Wait for a place to be offered. Check this booking for an update.')}</p>}
+      {!person.offer_expired && registration.booking_state === 'waitlisted' && <p>{tr('Check this booking for updates.')}</p>}
       {registration.allocation && <p>{tr('Places available for this application')}: {registration.allocation.allocatable} · {tr(registration.allocation.pool)}</p>}
 
       <button type="button" className="button button-quiet" onClick={() => setReceiptForRecord(true)}>{tr('Open application receipt')}</button>

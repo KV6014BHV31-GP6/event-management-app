@@ -93,15 +93,17 @@ async def preference(db, registration_id, user, request, change=None):
     person = await db.get(ParticipantModel, reg.participant_id, populate_existing=True)
     owner = bool(actor and person and person.user_id == actor.id)
     participant = owner and actor.role.value == 'user'
-    if change and not participant:
-        policy.fail('FORBIDDEN', 403)
+    guest_actor = None
     if not owner:
         if actor:
             await policy.authorize_staff(db, event, actor.id, owner=True)
         else:
-            await reg_access(db, event, reg, None, request, staff=False)
+            guest_actor = await reg_access(db, event, reg, None, request, staff=False)
+    # An existing booking grant represents this guest, never the staff operator.
+    if change and not (participant or guest_actor):
+        policy.fail('FORBIDDEN', 403)
     work = await policy.workflow(db, event)
-    can_edit = participant and editable(event, work) and reg.status in {Status.pending, Status.waiting}
+    can_edit = bool(participant or guest_actor) and editable(event, work) and reg.status in {Status.pending, Status.waiting}
     key = 'auto-consent:' + reg.id
     row = await policy.state(db, key)
     if change:
@@ -110,7 +112,11 @@ async def preference(db, registration_id, user, request, change=None):
         check_version(row, change)
         row = await policy.put(db, key, 'auto_consent',
                                {'auto_confirm': change.auto_confirm, 'participant_id': reg.participant_id,
-                                'user_id': actor.id, 'event_start': policy.iso(policy.dt(event.start_time)),
+                                'user_id': actor.id if participant else None,
+                                'registration_id': reg.id,
+                                'consent_source': 'account' if participant else 'guest',
+                                'recorded_by': actor.id if participant else guest_actor,
+                                'event_start': policy.iso(policy.dt(event.start_time)),
                                 'recorded_at': policy.iso()}, event.id)
     setting = await policy.state(db, 'auto-policy:' + event.public_id)
     metadata = await alloc.meta(db, reg, False)
@@ -133,7 +139,7 @@ async def read_preference(registration_id: str, request: Request, db=Depends(get
 
 @router.put('/registrations/{registration_id}')
 async def set_preference(registration_id: str, change: Preference, request: Request,
-                         db=Depends(get_async_db), user=Depends(get_current_user)):
+                         db=Depends(get_async_db), user=Depends(get_optional_current_user)):
     return await preference(db, registration_id, user, request, change)
 
 

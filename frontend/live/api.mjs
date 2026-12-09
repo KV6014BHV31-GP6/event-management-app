@@ -27,6 +27,9 @@ export function validatedQuota(value) {
   if (!value || !nonnegativeInteger(value.waitingCount)) return null;
   for (const key of ['online', 'offline', 'total']) {
     if (!value[key] || !nonnegativeInteger(value[key].approved) || !nonnegativeInteger(value[key].capacity)) return null;
+    for (const field of ['offer_holds', 'available']) {
+      if (field in value[key] && !nonnegativeInteger(value[key][field])) return null;
+    }
   }
   if (value.total.capacity !== value.online.capacity + value.offline.capacity
     || value.total.approved !== value.online.approved + value.offline.approved) return null;

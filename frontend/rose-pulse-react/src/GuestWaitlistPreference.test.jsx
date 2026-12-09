@@ -1,0 +1,121 @@
+import React from 'react';
+import {act, render, screen, waitFor} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {expect, it, vi} from 'vitest';
+import {GuestWaitlistPreference} from './GuestWaitlistPreference.jsx';
+import {guestWaitlistRequest} from './waitlist-api.js';
+import {changeLanguage} from './i18n/index.js';
+
+const id = '01K00000000000000000000001';
+const grant = {registration_id:id, grant_token:'synthetic-guest-grant'};
+const preference = {version:2, editable:true, auto_confirm:false, allow_auto_confirm:true};
+const response = data => ({ok:true, json:async () => data});
+const label = 'Confirm my place automatically when allowed';
+
+it('reads, saves and reads back a guest preference without a signed-in account', async () => {
+  let stored = {...preference};
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (path, options) => {
+    expect(path).toBe('/api/v2/waitlist/registrations/' + id);
+    expect(options.headers['X-Guest-Grant']).toBe(grant.grant_token);
+    expect(options.headers.Authorization).toBeUndefined();
+    if (options.method === 'PUT') {
+      const data = JSON.parse(options.body);
+      expect(data.expected_version).toBe(stored.version);
+      stored = {...stored, version:stored.version + 1, auto_confirm:data.auto_confirm};
+    }
+    return response({...stored});
+  });
+  const user = userEvent.setup();
+  const first = render(<GuestWaitlistPreference grant={grant} registrationId={id}/>);
+  expect(await screen.findByRole('checkbox', {name:label})).not.toBeChecked();
+  await user.click(screen.getByRole('checkbox', {name:label}));
+  await user.click(screen.getByRole('button', {name:'Save preference'}));
+  await screen.findByText('Preference saved.');
+  expect(screen.getByRole('checkbox', {name:label})).toBeChecked();
+  first.unmount();
+  render(<GuestWaitlistPreference grant={grant} registrationId={id}/>);
+  expect(await screen.findByRole('checkbox', {name:label})).toBeChecked();
+  await user.click(screen.getByRole('checkbox', {name:label}));
+  await user.click(screen.getByRole('button', {name:'Save preference'}));
+  await screen.findByText('Preference saved.');
+  expect(stored.auto_confirm).toBe(false);
+  expect(fetch.mock.calls.filter(([, options]) => options.method === 'PUT')).toHaveLength(2);
+});
+
+it.each([
+  [{...grant, registration_id:'another-booking'}, id],
+  [null, id],
+  [{...grant, expires_at:'2020-01-01T00:00:00Z'}, id],
+  [grant, '../another-booking'],
+])('does not send an invalid or differently scoped guest grant', async (access, ref) => {
+  const fetch = vi.spyOn(globalThis, 'fetch');
+  await expect(guestWaitlistRequest(access, ref)).rejects.toThrow('Verify this booking');
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it('requires a fresh read after a conflicting save and uses its version', async () => {
+  let reads = 0, writes = 0;
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_, options) => {
+    if (options.method === 'GET') return response({...preference, version:++reads + 1});
+    writes++;
+    if (writes === 1) return {ok:false, status:409};
+    expect(JSON.parse(options.body)).toEqual({expected_version:3, auto_confirm:true});
+    return response({...preference, version:4, auto_confirm:true});
+  });
+  const user = userEvent.setup();
+  render(<GuestWaitlistPreference grant={grant} registrationId={id}/>);
+  await user.click(await screen.findByRole('checkbox', {name:label}));
+  await user.click(screen.getByRole('button', {name:'Save preference'}));
+  await screen.findByRole('alert');
+  expect(screen.queryByRole('checkbox')).toBeNull();
+  expect(writes).toBe(1);
+  await user.click(screen.getByRole('button', {name:'Refresh preference'}));
+  await user.click(await screen.findByRole('checkbox', {name:label}));
+  await user.click(screen.getByRole('button', {name:'Save preference'}));
+  await screen.findByText('Preference saved.');
+  expect(fetch.mock.calls.map(([, options]) => options.method)).toEqual(['GET','PUT','GET','PUT']);
+});
+
+it('ignores an old guest save after a different booking is selected', async () => {
+  let finishSave;
+  const secondId = '01K00000000000000000000002';
+  const secondGrant = {registration_id:secondId, grant_token:'second-synthetic-grant'};
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (_, options) => {
+    if (options.method === 'PUT') return new Promise(resolve => {finishSave = resolve;});
+    return response(preference);
+  });
+  const user = userEvent.setup();
+  const view = render(<GuestWaitlistPreference grant={grant} registrationId={id}/>);
+  await user.click(await screen.findByRole('checkbox', {name:label}));
+  await user.click(screen.getByRole('button', {name:'Save preference'}));
+  await waitFor(() => expect(finishSave).toBeTypeOf('function'));
+  view.rerender(<GuestWaitlistPreference grant={secondGrant} registrationId={secondId}/>);
+  expect(await screen.findByRole('checkbox', {name:label})).not.toBeChecked();
+  await act(async () => finishSave(response({...preference, version:3, auto_confirm:true})));
+  expect(screen.getByRole('checkbox', {name:label})).not.toBeChecked();
+  expect(screen.queryByText('Preference saved.')).toBeNull();
+});
+
+it('does not offer changes when the server marks the preference read-only', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(response({...preference, editable:false}));
+  render(<GuestWaitlistPreference grant={grant} registrationId={id}/>);
+  await waitFor(() => expect(screen.queryByText('Checking your preference…')).toBeNull());
+  expect(screen.queryByRole('checkbox')).toBeNull();
+});
+
+it('keeps an existing offer separate from automatic confirmation consent', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(response({...preference, offer:{state:'offered'}}));
+  render(<GuestWaitlistPreference grant={grant} registrationId={id}/>);
+  await screen.findByRole('checkbox', {name:label});
+  expect(screen.getByText('Accept your current offer before its deadline.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', {name:'Accept place'})).toBeNull();
+});
+
+it('renders the guest preference in Malay and respects invitation-only policy', async () => {
+  await changeLanguage('ms');
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(response({...preference, allow_auto_confirm:false}));
+  render(<GuestWaitlistPreference grant={grant} registrationId={id}/>);
+  await screen.findByRole('checkbox', {name:'Sahkan tempat saya secara automatik jika dibenarkan'});
+  expect(screen.getByText('Acara ini kini menghantar jemputan.')).toBeInTheDocument();
+  expect(screen.getByRole('button', {name:'Simpan pilihan'})).toBeDisabled();
+});
