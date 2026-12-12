@@ -127,11 +127,14 @@ it('focuses a refused application result and retains entered values', async () =
   render(<JourneyWorkspace runtime={{}} auth={{user: null, revision: 1}} initialEvent="123456789012345678901" initialPublicEvent={publicEvent} navigate={() => {}} />);
   const form = screen.getByRole('form', {name: 'Submit application'});
   fillApplication(form);
+  const idField = within(form).getByLabelText('National ID');
+  expect(idField).toHaveAccessibleDescription(/Use up to 50 characters/);
+  expect(within(form).getByText('Up to 50 characters')).toBeVisible();
   const submit = within(form).getByRole('button', {name: 'Submit application'});
   await userEvent.click(submit);
   const error = await screen.findByRole('alert');
   expect(error).toHaveTextContent('The operation was refused. Read the current record.');
-  expect(error).toHaveFocus();
+  await waitFor(() => expect(error).toHaveFocus());
   expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({block: 'center'});
   expect(scrollIntoView.mock.contexts[0]).toBe(error);
   expect(within(form).getByLabelText('First name')).toHaveValue('Siti');

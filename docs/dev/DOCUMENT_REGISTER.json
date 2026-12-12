@@ -1,8 +1,8 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-12T14:29:45.097724+00:00",
-  "reason": "Keep reviewed fixture text outside event photo frames in all aspect ratios",
+  "reviewed_at": "2026-12-12T14:49:00.232047+00:00",
+  "reason": "Keep field guidance stable during input and verify focus after an application refusal",
   "document_count": 567,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
   "documents": [
@@ -10110,7 +10110,7 @@
     {
       "document_id": "DEMO-DOC-8067F1FBADF70CC3",
       "path": "frontend/rose-pulse-react/src/JourneyWorkspace.test.jsx",
-      "revision": 28,
+      "revision": 29,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -10302,13 +10302,20 @@
           "size_bytes": 74159,
           "superseded_at": "2026-12-12T11:19:32.265572+00:00",
           "reason": "Provide actionable bilingual recovery for guest lookup refusals and expired codes without revealing registration data"
+        },
+        {
+          "revision": 28,
+          "sha256": "4b962c1d32b29074e4a9efa16854e775802997f37775ead556c261d61ef37a17",
+          "size_bytes": 75836,
+          "superseded_at": "2026-12-12T14:49:00.232047+00:00",
+          "reason": "Keep field guidance stable during input and verify focus after an application refusal"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "4b962c1d32b29074e4a9efa16854e775802997f37775ead556c261d61ef37a17",
-      "size_bytes": 75836
+      "sha256": "6cac1e1d62220a8582a8c32fdc83b5663c4217f30425cef7c0c553b2318c9dc0",
+      "size_bytes": 76064
     },
     {
       "document_id": "DEMO-DOC-0BE31B8D84278C30",
@@ -11751,7 +11758,7 @@
     {
       "document_id": "FE-DEMO-V2-APPLICATION-FIELDS",
       "path": "frontend/rose-pulse-react/src/ApplicationFields.jsx",
-      "revision": 10,
+      "revision": 11,
       "owner": "Benjamin Developer",
       "status": "working-baseline",
       "revision_history": [
@@ -11817,13 +11824,20 @@
           "size_bytes": 9609,
           "superseded_at": "2026-12-12T11:14:11.380641+00:00",
           "reason": "U01 to U24 cross-page booking states, consent, update safety, file handling, responsive UI and bilingual regression coverage"
+        },
+        {
+          "revision": 10,
+          "sha256": "cb9396820c2abcd4f6efda5bb5eb4a3cafc9fb13214be6c9ee0487b72779389b",
+          "size_bytes": 9476,
+          "superseded_at": "2026-12-12T14:49:00.232047+00:00",
+          "reason": "Keep field guidance stable during input and verify focus after an application refusal"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "cb9396820c2abcd4f6efda5bb5eb4a3cafc9fb13214be6c9ee0487b72779389b",
-      "size_bytes": 9476
+      "sha256": "a310ea8274c83079a0ff44a673d164abbe70608885f703735c0ff1967ce075c0",
+      "size_bytes": 9748
     },
     {
       "document_id": "FE-DEMO-V2-APPLICATION-SUCCESS",
@@ -15348,7 +15362,7 @@
     },
     {
       "path": "frontend/rose-pulse-react/src/application-layout.css",
-      "revision": 3,
+      "revision": 4,
       "owner": "NUU05 candidate",
       "status": "draft",
       "revision_history": [
@@ -15365,12 +15379,19 @@
           "size_bytes": 3796,
           "superseded_at": "2026-12-06T19:50:24.424386+00:00",
           "reason": "2026-12-07 source-bound UI/UX refinement and regression verification"
+        },
+        {
+          "revision": 3,
+          "sha256": "5bf12e5272af4ba2f88fece4946f4e390a7e3f8de6b0cecff8ff07021332d0e5",
+          "size_bytes": 4504,
+          "superseded_at": "2026-12-12T14:49:00.232047+00:00",
+          "reason": "Keep field guidance stable during input and verify focus after an application refusal"
         }
       ],
       "dependencies": [],
       "document_id": "NUU05-537",
-      "sha256": "5bf12e5272af4ba2f88fece4946f4e390a7e3f8de6b0cecff8ff07021332d0e5",
-      "size_bytes": 4504
+      "sha256": "8643473e8e2c1fe4d4452df48efd13fd1a0ec056b9e728f94e22a7ac4d59a40e",
+      "size_bytes": 4677
     },
     {
       "path": "frontend/rose-pulse-react/src/guest.css",
