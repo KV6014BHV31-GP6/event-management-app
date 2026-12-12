@@ -165,7 +165,10 @@ async function main() {
     checkpoint('document-viewer-event-loaded');
     await button('Refresh event').click();
     await page.getByText(en['Registration review and booking'],{exact:true}).click();
-    await button('Choose a registration').click();
+    // An organizer's open event already loads its registration list.
+    // Exercise the real refresh and wait for the selected event to offer this record.
+    await button('Refresh registration list').click();
+    await select('Participant').locator('option[value="' + fixture.registration_id + '"]').waitFor({state:'attached'});
     checkpoint('document-viewer-registration-list-opened');
     await select('Participant').selectOption(fixture.registration_id);await button('Read registration').click();
     checkpoint('document-viewer-registration-selected');

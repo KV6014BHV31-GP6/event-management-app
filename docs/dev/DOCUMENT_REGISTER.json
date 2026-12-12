@@ -1,8 +1,8 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-12T11:25:17.308696+00:00",
-  "reason": "Keep the live offer action primary and limit document access instructions to attached files",
+  "reviewed_at": "2026-12-12T11:27:59.920096+00:00",
+  "reason": "Exercise the refreshed organizer registration picker and assert the exact fixture before document preview",
   "document_count": 567,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
   "documents": [
@@ -11207,7 +11207,7 @@
     {
       "document_id": "DEMO-DOC-580A20D516BCA136",
       "path": "scripts/demo_browser_e2e.cjs",
-      "revision": 9,
+      "revision": 10,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -11266,13 +11266,20 @@
           "size_bytes": 23316,
           "superseded_at": "2026-12-07T04:45:47.859238+00:00",
           "reason": "Synchronize native browser E2E with reviewed UI controls and preserve failure diagnostics"
+        },
+        {
+          "revision": 9,
+          "sha256": "91c9e30f4f8a0739f1ec8d49014d29edfe82fed0e6be87c1003a1a2b43d94e9b",
+          "size_bytes": 23714,
+          "superseded_at": "2026-12-12T11:27:59.920096+00:00",
+          "reason": "Exercise the refreshed organizer registration picker and assert the exact fixture before document preview"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "91c9e30f4f8a0739f1ec8d49014d29edfe82fed0e6be87c1003a1a2b43d94e9b",
-      "size_bytes": 23714
+      "sha256": "d6efef750a7dbf9d6b759cf253b1e41f65cd6d65530e9522e67a55c71281c572",
+      "size_bytes": 23995
     },
     {
       "document_id": "DEMO-DOC-E37020DE44D2D004",
