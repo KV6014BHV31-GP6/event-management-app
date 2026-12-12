@@ -1,8 +1,8 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-12T11:14:11.380641+00:00",
-  "reason": "U01 to U24 cross-page booking states, consent, update safety, file handling, responsive UI and bilingual regression coverage",
+  "reviewed_at": "2026-12-12T11:17:15.271319+00:00",
+  "reason": "Distinguish all four registration channels in organizer analytics and exercise the full response shape",
   "document_count": 567,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
   "documents": [
@@ -7606,7 +7606,7 @@
     {
       "document_id": "ROSE-P2-28e512608732",
       "path": "frontend/rose-pulse-react/src/OrganizerWorkspace.jsx",
-      "revision": 9,
+      "revision": 10,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7665,13 +7665,20 @@
           "size_bytes": 14785,
           "superseded_at": "2026-12-12T11:14:11.380641+00:00",
           "reason": "U01 to U24 cross-page booking states, consent, update safety, file handling, responsive UI and bilingual regression coverage"
+        },
+        {
+          "revision": 9,
+          "sha256": "35582bf55ea69c5c18f982187fbe5e7328faf329e941d60b7676abef5b271440",
+          "size_bytes": 14717,
+          "superseded_at": "2026-12-12T11:17:15.271319+00:00",
+          "reason": "Distinguish all four registration channels in organizer analytics and exercise the full response shape"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "35582bf55ea69c5c18f982187fbe5e7328faf329e941d60b7676abef5b271440",
-      "size_bytes": 14717
+      "sha256": "880e3c91284b58aa9835bbcd6031158446d3f1c8281733d281eedca8fb6bd018",
+      "size_bytes": 14848
     },
     {
       "document_id": "ROSE-P2-3f53d6ed49f4",
@@ -7689,7 +7696,7 @@
     {
       "document_id": "ROSE-P2-7132da30064e",
       "path": "frontend/rose-pulse-react/src/i18n/en.json",
-      "revision": 38,
+      "revision": 39,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7951,13 +7958,20 @@
           "size_bytes": 121266,
           "superseded_at": "2026-12-12T11:14:11.380641+00:00",
           "reason": "U01 to U24 cross-page booking states, consent, update safety, file handling, responsive UI and bilingual regression coverage"
+        },
+        {
+          "revision": 38,
+          "sha256": "76206c5ecafb06f82c9ae53751397bf8c0a9f05423b6c1ecf4e00f72d680b8dc",
+          "size_bytes": 131170,
+          "superseded_at": "2026-12-12T11:17:15.271319+00:00",
+          "reason": "Distinguish all four registration channels in organizer analytics and exercise the full response shape"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "76206c5ecafb06f82c9ae53751397bf8c0a9f05423b6c1ecf4e00f72d680b8dc",
-      "size_bytes": 131170
+      "sha256": "20cd12ec080410a88fec2636e5b5a455ea376c094b52160894adabec69203418",
+      "size_bytes": 131262
     },
     {
       "document_id": "ROSE-P2-79c57f8a6fe4",
@@ -8025,7 +8039,7 @@
     {
       "document_id": "ROSE-P2-c434e275cd26",
       "path": "frontend/rose-pulse-react/src/i18n/ms.json",
-      "revision": 38,
+      "revision": 39,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -8287,13 +8301,20 @@
           "size_bytes": 126862,
           "superseded_at": "2026-12-12T11:14:11.380641+00:00",
           "reason": "U01 to U24 cross-page booking states, consent, update safety, file handling, responsive UI and bilingual regression coverage"
+        },
+        {
+          "revision": 38,
+          "sha256": "cb68363ac275c6204b2e43e9ffbda60f007555739d0c8fad4015e670ef5e6877",
+          "size_bytes": 137316,
+          "superseded_at": "2026-12-12T11:17:15.271319+00:00",
+          "reason": "Distinguish all four registration channels in organizer analytics and exercise the full response shape"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "cb68363ac275c6204b2e43e9ffbda60f007555739d0c8fad4015e670ef5e6877",
-      "size_bytes": 137316
+      "sha256": "8758add1ce14a114120bc4eb467d0a727495b98931a97456cd7a46c44b99ab4c",
+      "size_bytes": 137410
     },
     {
       "document_id": "ROSE-P2-cc4c1302c538",
@@ -14056,14 +14077,14 @@
     {
       "document_id": "NU-DEMO-20261201-SHELL-ORGANIZER-TEST",
       "path": "frontend/rose-pulse-react/src/OrganizerWorkspace.test.jsx",
-      "revision": 5,
+      "revision": 6,
       "owner": "Benjamin Dev workflow",
       "status": "draft",
       "dependencies": [
         "USER-DEMO-REPAIR-20261201"
       ],
-      "sha256": "2e5eff93a277b8421b8561a7b5e017973308f28df006cc58844b41b9dfa71586",
-      "size_bytes": 8524,
+      "sha256": "c9ccfb024430116457cb8dd28aa4cf0ed27bec91ee5ad052e0de837c15d39204",
+      "size_bytes": 8657,
       "revision_history": [
         {
           "revision": 1,
@@ -14092,6 +14113,13 @@
           "size_bytes": 8331,
           "superseded_at": "2026-12-12T11:14:11.380641+00:00",
           "reason": "U01 to U24 cross-page booking states, consent, update safety, file handling, responsive UI and bilingual regression coverage"
+        },
+        {
+          "revision": 5,
+          "sha256": "2e5eff93a277b8421b8561a7b5e017973308f28df006cc58844b41b9dfa71586",
+          "size_bytes": 8524,
+          "superseded_at": "2026-12-12T11:17:15.271319+00:00",
+          "reason": "Distinguish all four registration channels in organizer analytics and exercise the full response shape"
         }
       ]
     },

@@ -1605,5 +1605,7 @@
   "Registration limits": "Registration limits",
   "Participants can be checked in once their booking is confirmed.": "Participants can be checked in once their booking is confirmed.",
   "These details are for this booking only.": "These details are for this booking only.",
-  "Last updated": "Last updated"
+  "Last updated": "Last updated",
+  "Walk-in registration": "Walk-in registration",
+  "OCR registration": "OCR registration"
 }

@@ -1605,5 +1605,7 @@
   "Registration limits": "Had pendaftaran",
   "Participants can be checked in once their booking is confirmed.": "Peserta boleh mendaftar masuk selepas tempahan disahkan.",
   "These details are for this booking only.": "Maklumat ini hanya untuk tempahan ini.",
-  "Last updated": "Kemas kini terakhir"
+  "Last updated": "Kemas kini terakhir",
+  "Walk-in registration": "Pendaftaran hadir terus",
+  "OCR registration": "Pendaftaran OCR"
 }

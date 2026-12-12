@@ -136,7 +136,7 @@ it('keeps the last statistics visible while refreshing and replaces them on succ
   const auth = {user: {id: event.organizer_id, role: 'organizer'}};
   const data = {
     as_of_utc: '2026-12-01T00:00:00Z', totals: {events: 1, registrations: 3},
-    by_status: {approved: 2, pending: 1}, by_channel: {online: 3},
+    by_status: {approved: 2, pending: 1}, by_channel: {online: 1, offline: 0, walkin: 1, ocr: 1},
     events: [{...event, registrations: 3}], source: 'test', definition: 'Recorded counts',
   };
   let finish;
@@ -149,7 +149,8 @@ it('keeps the last statistics visible while refreshing and replaces them on succ
   const title = await screen.findByText(event.title);
   expect(screen.getByText('Confirmed')).toBeVisible();
   expect(screen.getByText('Pending review')).toBeVisible();
-  expect(screen.getByText('Online registration')).toBeVisible();
+  for (const label of ['Online registration', 'Assisted registration', 'Walk-in registration', 'OCR registration'])
+    expect(screen.getByText(label)).toBeVisible();
   const refresh = screen.getByRole('button', {name: 'Refresh'});
   fireEvent.click(refresh);
   expect(title).toBeVisible();

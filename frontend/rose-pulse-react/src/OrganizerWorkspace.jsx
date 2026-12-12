@@ -360,7 +360,9 @@ function Analytics({ runtime }) {
                     <span>
                       {tr(key === "by_status" ? bookingLabel(name)
                         : name === "online" ? "Online registration"
-                        : name === "offline" ? "Assisted registration" : "Unavailable")}
+                        : name === "offline" ? "Assisted registration"
+                        : name === "walkin" ? "Walk-in registration"
+                        : name === "ocr" ? "OCR registration" : "Unavailable")}
                     </span>
                     <div>
                       <i
