@@ -192,7 +192,8 @@ it.each(["correction_requested", "offered"])("offers the owned %s record's exact
   const {session} = setup([complete, {...complete, id: second}], {
     selected: id, event: record.event_public_id, detailRead, getEvent,
   });
-  const link = await screen.findByRole("link", {name: "Continue saved application"});
+  const link = await screen.findByRole("link", {name: "Manage application"});
+  expect(link.classList.contains("button-quiet")).toBe(state === "offered");
   expect(link).toHaveAttribute("href", "?view=operations&event=" + record.event_public_id + "&registration=" + id);
   expect(getEvent).toHaveBeenCalledWith(record.event_public_id, {signal: expect.any(AbortSignal)});
   expect(detailRead.mock.calls).toEqual([[id, "synthetic-token"]]);
@@ -212,7 +213,7 @@ it.each([
   setup([record], {selected: id, event: record.event_public_id, detailRead, getEvent});
   await screen.findByText("synthetic phone");
   await act(async () => {});
-  expect(screen.queryByRole("link", {name: "Continue saved application"})).toBeNull();
+  expect(screen.queryByRole("link", {name: "Manage application"})).toBeNull();
   expect(detailRead.mock.calls).toEqual([[id, "synthetic-token"]]);
 });
 
@@ -221,7 +222,7 @@ it("does not use an unverified list-only record as a booking continuation", asyn
   setup([record], {selected: id, event: record.event_public_id, getEvent});
   await screen.findByText("synthetic phone");
   await act(async () => {});
-  expect(screen.queryByRole("link", {name: "Continue saved application"})).toBeNull();
+  expect(screen.queryByRole("link", {name: "Manage application"})).toBeNull();
 });
 
 it("resolves the managed event for a complete owned detail opened without an event parameter", async () => {
@@ -232,7 +233,7 @@ it("resolves the managed event for a complete owned detail opened without an eve
       workflow: {state: "published", registration_closes_at: "2020-01-01T00:00:00Z"}},
   ]}));
   setup([complete], {selected: id, detailRead, getEvents});
-  expect(await screen.findByRole("link", {name: "Continue saved application"}))
+  expect(await screen.findByRole("link", {name: "Manage application"}))
     .toHaveAttribute("href", "?view=operations&event=" + record.event_public_id + "&registration=" + id);
   expect(getEvents).toHaveBeenCalledTimes(1);
   expect(detailRead.mock.calls).toEqual([[id, "synthetic-token"]]);

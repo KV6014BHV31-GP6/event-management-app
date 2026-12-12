@@ -1,8 +1,8 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-12T11:19:32.265572+00:00",
-  "reason": "Provide actionable bilingual recovery for guest lookup refusals and expired codes without revealing registration data",
+  "reviewed_at": "2026-12-12T11:25:17.308696+00:00",
+  "reason": "Keep the live offer action primary and limit document access instructions to attached files",
   "document_count": 567,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
   "documents": [
@@ -5805,7 +5805,7 @@
     {
       "document_id": "ROSE-V2-9d5b331fb52d",
       "path": "frontend/rose-pulse-react/src/App.test.jsx",
-      "revision": 25,
+      "revision": 26,
       "owner": "NU ROSE PULSE V2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -5976,13 +5976,20 @@
           "size_bytes": 77995,
           "superseded_at": "2026-12-12T11:14:11.380641+00:00",
           "reason": "U01 to U24 cross-page booking states, consent, update safety, file handling, responsive UI and bilingual regression coverage"
+        },
+        {
+          "revision": 25,
+          "sha256": "679ed2b97d13f14d1337671d020b40c8cc3ecdee4c9a0d455394038424fd5faf",
+          "size_bytes": 79891,
+          "superseded_at": "2026-12-12T11:25:17.308696+00:00",
+          "reason": "Keep the live offer action primary and limit document access instructions to attached files"
         }
       ],
       "dependencies": [
         "USER-ROSE-PULSE-V2-20261102"
       ],
-      "sha256": "679ed2b97d13f14d1337671d020b40c8cc3ecdee4c9a0d455394038424fd5faf",
-      "size_bytes": 79891
+      "sha256": "52d8d2796fd98a45b90e78c4b1450a6238ceb174538a25546a6845b18e7c1ffd",
+      "size_bytes": 79883
     },
     {
       "document_id": "ROSE-V2-180cd65ab8ee",
@@ -7696,7 +7703,7 @@
     {
       "document_id": "ROSE-P2-7132da30064e",
       "path": "frontend/rose-pulse-react/src/i18n/en.json",
-      "revision": 40,
+      "revision": 41,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7972,13 +7979,20 @@
           "size_bytes": 131262,
           "superseded_at": "2026-12-12T11:19:32.265572+00:00",
           "reason": "Provide actionable bilingual recovery for guest lookup refusals and expired codes without revealing registration data"
+        },
+        {
+          "revision": 40,
+          "sha256": "5b17f09f12d01166332d8f9fb2beb564a603bfe58ec1b70462d7d45cdcb96194",
+          "size_bytes": 131754,
+          "superseded_at": "2026-12-12T11:25:17.308696+00:00",
+          "reason": "Keep the live offer action primary and limit document access instructions to attached files"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "5b17f09f12d01166332d8f9fb2beb564a603bfe58ec1b70462d7d45cdcb96194",
-      "size_bytes": 131754
+      "sha256": "168ce98f0b77de364f9a0d9ada08213101582bc893fe3e480b87c84d56c842da",
+      "size_bytes": 131874
     },
     {
       "document_id": "ROSE-P2-79c57f8a6fe4",
@@ -8046,7 +8060,7 @@
     {
       "document_id": "ROSE-P2-c434e275cd26",
       "path": "frontend/rose-pulse-react/src/i18n/ms.json",
-      "revision": 40,
+      "revision": 41,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -8322,13 +8336,20 @@
           "size_bytes": 137410,
           "superseded_at": "2026-12-12T11:19:32.265572+00:00",
           "reason": "Provide actionable bilingual recovery for guest lookup refusals and expired codes without revealing registration data"
+        },
+        {
+          "revision": 40,
+          "sha256": "7339f0ad6c7cd93ec494f5e844bca839a6265951dbb3f1b9b705fd6aed9753b8",
+          "size_bytes": 137923,
+          "superseded_at": "2026-12-12T11:25:17.308696+00:00",
+          "reason": "Keep the live offer action primary and limit document access instructions to attached files"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "7339f0ad6c7cd93ec494f5e844bca839a6265951dbb3f1b9b705fd6aed9753b8",
-      "size_bytes": 137923
+      "sha256": "646917fdce7db19d6a7e4bb76cf881d61a79eb8a82388365c46c8bd7eab6be0b",
+      "size_bytes": 138054
     },
     {
       "document_id": "ROSE-P2-cc4c1302c538",
@@ -10292,7 +10313,7 @@
     {
       "document_id": "DEMO-DOC-0BE31B8D84278C30",
       "path": "frontend/rose-pulse-react/src/PrivateDocuments.jsx",
-      "revision": 9,
+      "revision": 10,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -10351,18 +10372,25 @@
           "size_bytes": 10422,
           "superseded_at": "2026-12-12T09:36:01.686223+00:00",
           "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
+        },
+        {
+          "revision": 9,
+          "sha256": "79f75707745625e087eb7b0c2897875774e36666dbc3a3643f5ae53bf260da45",
+          "size_bytes": 10471,
+          "superseded_at": "2026-12-12T11:25:17.308696+00:00",
+          "reason": "Keep the live offer action primary and limit document access instructions to attached files"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "79f75707745625e087eb7b0c2897875774e36666dbc3a3643f5ae53bf260da45",
-      "size_bytes": 10471
+      "sha256": "774b49b017b59155ab1cad38a3d0e172745bbe95f576da943ff7fc23c1b0a98a",
+      "size_bytes": 10437
     },
     {
       "document_id": "DEMO-DOC-84C1EC662C97296B",
       "path": "frontend/rose-pulse-react/src/PrivateDocuments.test.jsx",
-      "revision": 4,
+      "revision": 5,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -10386,13 +10414,20 @@
           "size_bytes": 10283,
           "superseded_at": "2026-12-12T09:36:01.686223+00:00",
           "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
+        },
+        {
+          "revision": 4,
+          "sha256": "cb2ace93f3c6f20de80358629095797cb8eebdb4f6ed13195c72874904b0ebb0",
+          "size_bytes": 10377,
+          "superseded_at": "2026-12-12T11:25:17.308696+00:00",
+          "reason": "Keep the live offer action primary and limit document access instructions to attached files"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "cb2ace93f3c6f20de80358629095797cb8eebdb4f6ed13195c72874904b0ebb0",
-      "size_bytes": 10377
+      "sha256": "f3f2e24ccb1d809ef82dcb92797d4d54651d9f104435d293365d7d74d9361bf0",
+      "size_bytes": 10454
     },
     {
       "document_id": "DEMO-DOC-278A3947E34F49D9",
@@ -14154,14 +14189,14 @@
     {
       "document_id": "NU-DEMO-20261201-SHELL-REGISTRATION-LIST",
       "path": "frontend/rose-pulse-react/src/ShellRegistrationList.jsx",
-      "revision": 9,
+      "revision": 10,
       "owner": "Benjamin Dev workflow",
       "status": "draft",
       "dependencies": [
         "USER-DEMO-REPAIR-20261201"
       ],
-      "sha256": "f6ee3b6e97e6d20726fd1bc0bf629aa02c14cd80ab819283fa9f41765a80de3f",
-      "size_bytes": 35978,
+      "sha256": "fb19cc180b3ac1cef9cfd910e237b831d079d01da69c0dfb28b4ea3c9b4f4d9d",
+      "size_bytes": 36078,
       "revision_history": [
         {
           "revision": 1,
@@ -14218,20 +14253,27 @@
           "size_bytes": 36809,
           "superseded_at": "2026-12-12T11:14:11.380641+00:00",
           "reason": "U01 to U24 cross-page booking states, consent, update safety, file handling, responsive UI and bilingual regression coverage"
+        },
+        {
+          "revision": 9,
+          "sha256": "f6ee3b6e97e6d20726fd1bc0bf629aa02c14cd80ab819283fa9f41765a80de3f",
+          "size_bytes": 35978,
+          "superseded_at": "2026-12-12T11:25:17.308696+00:00",
+          "reason": "Keep the live offer action primary and limit document access instructions to attached files"
         }
       ]
     },
     {
       "document_id": "NU-DEMO-20261201-SHELL-REGISTRATION-LIST-TEST",
       "path": "frontend/rose-pulse-react/src/ShellRegistrationList.test.jsx",
-      "revision": 7,
+      "revision": 8,
       "owner": "Benjamin Dev workflow",
       "status": "draft",
       "dependencies": [
         "USER-DEMO-REPAIR-20261201"
       ],
-      "sha256": "c7042e5e5a84ad07c95082ba5ab120ee1d432227d4bd4981242d7fcbab362097",
-      "size_bytes": 23826,
+      "sha256": "e4aa8defed9c7add59317a010708baf56bfd8b2dc30d8b9142e3ecfb53a448c1",
+      "size_bytes": 23871,
       "revision_history": [
         {
           "revision": 1,
@@ -14274,6 +14316,13 @@
           "size_bytes": 22059,
           "superseded_at": "2026-12-12T11:14:11.380641+00:00",
           "reason": "U01 to U24 cross-page booking states, consent, update safety, file handling, responsive UI and bilingual regression coverage"
+        },
+        {
+          "revision": 7,
+          "sha256": "c7042e5e5a84ad07c95082ba5ab120ee1d432227d4bd4981242d7fcbab362097",
+          "size_bytes": 23826,
+          "superseded_at": "2026-12-12T11:25:17.308696+00:00",
+          "reason": "Keep the live offer action primary and limit document access instructions to attached files"
         }
       ]
     },

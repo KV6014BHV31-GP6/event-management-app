@@ -422,7 +422,9 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
         {detail.status === "waiting" && (organizer || !readMember) && detail.offer?.state === "offered" &&
           <OfferExpiry expiresAt={detail.offer.expires_at} zone={detail.event_timezone}/>}
         {memberBooking && <Link view="operations" params={{event: publicId, registration: detail.id}}
-          className="button button-small">{tr("Continue saved application")}</Link>}
+          className={detail.review_state === "correction_requested" ? "button button-small" : "button button-quiet button-small"}>
+          {tr("Manage application")}
+        </Link>}
         <ApplicationMetadata organizer={organizer}><dl className="receipt">
           <dt>{tr("Reference")}</dt>
           <dd>{detail.id}</dd>

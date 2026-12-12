@@ -1612,5 +1612,7 @@
   "Too many attempts. Try again later.": "Too many attempts. Try again later.",
   "Your lookup code expired. Get a new code.": "Your lookup code expired. Get a new code.",
   "This code was already used. Get a new code.": "This code was already used. Get a new code.",
-  "Check the registration reference and phone number, then try again.": "Check the registration reference and phone number, then try again."
+  "Check the registration reference and phone number, then try again.": "Check the registration reference and phone number, then try again.",
+  "Manage application": "Manage application",
+  "Connect to view these documents.": "Connect to view these documents."
 }

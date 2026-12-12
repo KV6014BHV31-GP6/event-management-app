@@ -1081,7 +1081,7 @@ it.each(["correction_requested", "offered"])("continues the member's exact %s bo
       getMyRegistrations: vi.fn(async () => [owned, {...owned, id: otherId, first_name: "Other synthetic"}]),
       getOwnedRegistrationDetail, getRegistration, getOrganizerRegistrations,
     }});
-  const link = await screen.findByRole("link", {name: "Continue saved application"});
+  const link = await screen.findByRole("link", {name: "Manage application"});
   expect(link).toHaveAttribute("href", "?view=operations&event=" + event.public_id + "&registration=" + ID);
   expect(fetch.mock.calls.map(([path, options]) => [path, options.method]))
     .toEqual([["/api/v2/operations/me/profile", "GET"]]);

@@ -6,6 +6,7 @@ import { PrivateDocuments } from './FilePicker.jsx';
 it('shows an explicit empty document state', () => {
   render(<PrivateDocuments runtime={{}} files={[]} />);
   expect(screen.getByText('No supporting documents.')).toBeInTheDocument();
+  expect(screen.queryByText('Connect to view these documents.')).toBeNull();
 });
 it('authenticated image opens a labelled viewer and Escape restores trigger focus', async () => {
   URL.createObjectURL = vi.fn(() => 'blob:synthetic');

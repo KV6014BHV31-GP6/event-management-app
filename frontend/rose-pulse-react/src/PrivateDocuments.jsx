@@ -33,7 +33,7 @@ function DocumentSession({ runtime, files, thumbnailOnly, contextLabel, initialI
   );
   if (thumbnailOnly) return cards;
   return <section className="private-documents"><h4>{tr('Supporting documents')} ({files.length})</h4>
- <p className="small muted">{tr('Private downloads verify your current account. No document is cached for offline access.')}</p>
+ {files.length > 0 && <p className="small muted">{tr('Connect to view these documents.')}</p>}
  {!files.length && <p>{tr('No supporting documents.')}</p>}
  {initialIndex !== undefined && files.length > 0 &&
    <button type="button" className="button button-quiet" onClick={event => setSelected({ index: start, trigger: event.currentTarget })}>
