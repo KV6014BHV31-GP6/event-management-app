@@ -976,6 +976,24 @@ function JourneySession({
       {loaded.outreach?.reports.length === 0 && <p>{tr('No outreach reports yet.')}</p>}{loaded.outreach?.reports.map(report => <article className="journey-message" key={report.id}><p>{tr(channelLabels[report.channel] || 'Unavailable')} · {report.quantity} · {momentLabel(report.reported_at, current?.workflow.timezone)}</p>{owner && <p>{tr('Leader')}: {report.leader_display_name || leaderName(report.leader_id) || tr('Leader name unavailable')}</p>}<p>{report.notes}</p></article>)}
     </details>
   </details>;
+  // Give the same recovery step for an unknown reference and a mismatched phone.
+  const runLookup = task => run(async () => {
+    const epoch = recordEpoch.current;
+    try {
+      return await task();
+    } catch (error) {
+      if (!active.current || epoch !== recordEpoch.current) return;
+      if (error.status !== 429 && (error.status !== 403 ||
+          !['FORBIDDEN', 'OTP_INVALID', 'OTP_EXPIRED', 'OTP_USED'].includes(error.code))) throw error;
+      if (error.code === 'OTP_INVALID') throw new Error('Check the lookup code and try again.');
+      setChallenge(null);
+      setDemoCode('');
+      if (error.status === 429) throw new Error('Too many attempts. Try again later.');
+      if (error.code === 'OTP_EXPIRED') throw new Error('Your lookup code expired. Get a new code.');
+      if (error.code === 'OTP_USED') throw new Error('This code was already used. Get a new code.');
+      throw new Error('Check the registration reference and phone number, then try again.');
+    }
+  });
   const guestLookup = <details className="journey-section guest-lookup" ref={guestAccess} open={initialGuestLookup || undefined}>
     <summary>{tr('Guest lookup')}</summary>
     <p className="small muted">{tr('The code appears here. No SMS is sent and phone ownership is not verified.')}</p>
@@ -994,7 +1012,7 @@ function JourneySession({
         setCorrectionBlocked(false);
         setLoaded(old => ({...old, registration: null}));
         setRegistrationId(v.registration_id);
-        return run(async () => {
+        return runLookup(async () => {
           const value = await client.publicPost('/guest-access/challenges', {...v, purpose: 'manage_booking'});
           if (!active.current || epoch !== recordEpoch.current) return;
           setChallenge({...value, reference: v.registration_id});
@@ -1006,7 +1024,7 @@ function JourneySession({
         <button type="button" className="button button-quiet" disabled={busy}
           aria-expanded={!!demoCode} onClick={() => {
             if (demoCode) { setDemoCode(''); return; }
-            run(async () => {
+            runLookup(async () => {
               const v = await client.publicGet('/guest-access/challenges/' + challenge.challenge_id + '/demo-message', {
                 headers: {'X-Demo-Challenge': challenge.demo_access_token},
               });
@@ -1015,7 +1033,7 @@ function JourneySession({
           }}>{tr(demoCode ? 'Hide code' : 'Show simulated message')}</button>
         {demoCode && <p role="status">{tr("Lookup code")}: <strong>{demoCode}</strong></p>}
       </div>
-      <ActionForm title="Open application" busy={busy} fields={[field('code', 'Lookup code')]} submit={(v, form) => run(async () => {
+      <ActionForm title="Open application" busy={busy} fields={[field('code', 'Lookup code')]} submit={(v, form) => runLookup(async () => {
           const epoch = recordEpoch.current;
           const value = await client.publicPost('/guest-access/challenges/' + challenge.challenge_id + '/verify', v, {
             'X-Demo-Challenge': challenge.demo_access_token

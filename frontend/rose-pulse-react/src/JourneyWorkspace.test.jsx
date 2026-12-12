@@ -1214,3 +1214,29 @@ it('explains guest access and hides the local code without sending another reque
   expect(screen.queryByText('123456')).toBeNull();
   expect(fetch).toHaveBeenCalledTimes(2);
 });
+
+it.each([
+  ['FORBIDDEN', 'Check the registration reference and phone number, then try again.'],
+  ['OTP_EXPIRED', 'Your lookup code expired. Get a new code.'],
+  ['OTP_USED', 'This code was already used. Get a new code.'],
+  ['OTP_INVALID', 'Check the lookup code and try again.'],
+  ['RATE_LIMITED', 'Too many attempts. Try again later.'],
+])('offers guest recovery for %s without exposing another application', async (code, message) => {
+  const denied = {ok:false, status:code === 'RATE_LIMITED' ? 429 : 403,
+    json: async () => ({detail:{code, message:'Forbidden'}})};
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async path =>
+    code !== 'FORBIDDEN' && path.endsWith('/guest-access/challenges')
+      ? response({challenge_id:'local',demo_access_token:'synthetic'}) : denied);
+  render(<JourneyWorkspace runtime={{}} auth={{user:null,revision:1}} initialGuestLookup navigate={vi.fn()}/>);
+  fireEvent.change(screen.getByLabelText('Registration reference'), {target:{value:applicationReference}});
+  fireEvent.change(screen.getByLabelText('Phone'), {target:{value:'0000000001'}});
+  fireEvent.click(screen.getByRole('button', {name:'Get lookup code'}));
+  if (code !== 'FORBIDDEN') {
+    fireEvent.change(await screen.findByLabelText('Lookup code'), {target:{value:'000000'}});
+    fireEvent.click(screen.getByRole('button', {name:'Open application'}));
+  }
+  expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  expect(!!screen.queryByLabelText('Lookup code')).toBe(code === 'OTP_INVALID');
+  expect(screen.queryByText('Forbidden')).toBeNull();
+  expect(screen.getByLabelText('Registration reference')).toHaveValue(applicationReference);
+});

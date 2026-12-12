@@ -1607,5 +1607,10 @@
   "These details are for this booking only.": "Maklumat ini hanya untuk tempahan ini.",
   "Last updated": "Kemas kini terakhir",
   "Walk-in registration": "Pendaftaran hadir terus",
-  "OCR registration": "Pendaftaran OCR"
+  "OCR registration": "Pendaftaran OCR",
+  "Check the lookup code and try again.": "Semak kod carian dan cuba lagi.",
+  "Too many attempts. Try again later.": "Terlalu banyak percubaan. Cuba lagi kemudian.",
+  "Your lookup code expired. Get a new code.": "Kod carian anda telah tamat tempoh. Dapatkan kod baharu.",
+  "This code was already used. Get a new code.": "Kod ini telah digunakan. Dapatkan kod baharu.",
+  "Check the registration reference and phone number, then try again.": "Semak rujukan pendaftaran dan nombor telefon, kemudian cuba lagi."
 }

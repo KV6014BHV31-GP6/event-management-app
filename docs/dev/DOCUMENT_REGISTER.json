@@ -1,8 +1,8 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-12T11:17:15.271319+00:00",
-  "reason": "Distinguish all four registration channels in organizer analytics and exercise the full response shape",
+  "reviewed_at": "2026-12-12T11:19:32.265572+00:00",
+  "reason": "Provide actionable bilingual recovery for guest lookup refusals and expired codes without revealing registration data",
   "document_count": 567,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
   "documents": [
@@ -7696,7 +7696,7 @@
     {
       "document_id": "ROSE-P2-7132da30064e",
       "path": "frontend/rose-pulse-react/src/i18n/en.json",
-      "revision": 39,
+      "revision": 40,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7965,13 +7965,20 @@
           "size_bytes": 131170,
           "superseded_at": "2026-12-12T11:17:15.271319+00:00",
           "reason": "Distinguish all four registration channels in organizer analytics and exercise the full response shape"
+        },
+        {
+          "revision": 39,
+          "sha256": "20cd12ec080410a88fec2636e5b5a455ea376c094b52160894adabec69203418",
+          "size_bytes": 131262,
+          "superseded_at": "2026-12-12T11:19:32.265572+00:00",
+          "reason": "Provide actionable bilingual recovery for guest lookup refusals and expired codes without revealing registration data"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "20cd12ec080410a88fec2636e5b5a455ea376c094b52160894adabec69203418",
-      "size_bytes": 131262
+      "sha256": "5b17f09f12d01166332d8f9fb2beb564a603bfe58ec1b70462d7d45cdcb96194",
+      "size_bytes": 131754
     },
     {
       "document_id": "ROSE-P2-79c57f8a6fe4",
@@ -8039,7 +8046,7 @@
     {
       "document_id": "ROSE-P2-c434e275cd26",
       "path": "frontend/rose-pulse-react/src/i18n/ms.json",
-      "revision": 39,
+      "revision": 40,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -8308,13 +8315,20 @@
           "size_bytes": 137316,
           "superseded_at": "2026-12-12T11:17:15.271319+00:00",
           "reason": "Distinguish all four registration channels in organizer analytics and exercise the full response shape"
+        },
+        {
+          "revision": 39,
+          "sha256": "8758add1ce14a114120bc4eb467d0a727495b98931a97456cd7a46c44b99ab4c",
+          "size_bytes": 137410,
+          "superseded_at": "2026-12-12T11:19:32.265572+00:00",
+          "reason": "Provide actionable bilingual recovery for guest lookup refusals and expired codes without revealing registration data"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "8758add1ce14a114120bc4eb467d0a727495b98931a97456cd7a46c44b99ab4c",
-      "size_bytes": 137410
+      "sha256": "7339f0ad6c7cd93ec494f5e844bca839a6265951dbb3f1b9b705fd6aed9753b8",
+      "size_bytes": 137923
     },
     {
       "document_id": "ROSE-P2-cc4c1302c538",
@@ -9851,7 +9865,7 @@
     {
       "document_id": "DEMO-DOC-8E02567F21C1D730",
       "path": "frontend/rose-pulse-react/src/JourneyWorkspace.jsx",
-      "revision": 30,
+      "revision": 31,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -10057,18 +10071,25 @@
           "size_bytes": 100717,
           "superseded_at": "2026-12-12T11:14:11.380641+00:00",
           "reason": "U01 to U24 cross-page booking states, consent, update safety, file handling, responsive UI and bilingual regression coverage"
+        },
+        {
+          "revision": 30,
+          "sha256": "91756fe24a4c1527e6fb83fc14e5b8d22d6d4c028fc78b73a96dd88c24a22a84",
+          "size_bytes": 105727,
+          "superseded_at": "2026-12-12T11:19:32.265572+00:00",
+          "reason": "Provide actionable bilingual recovery for guest lookup refusals and expired codes without revealing registration data"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "91756fe24a4c1527e6fb83fc14e5b8d22d6d4c028fc78b73a96dd88c24a22a84",
-      "size_bytes": 105727
+      "sha256": "8d1b0e0021ecf3da8513fcef27c629694df1d26255efcda6cd5770963d1a3e16",
+      "size_bytes": 106743
     },
     {
       "document_id": "DEMO-DOC-8067F1FBADF70CC3",
       "path": "frontend/rose-pulse-react/src/JourneyWorkspace.test.jsx",
-      "revision": 27,
+      "revision": 28,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -10253,13 +10274,20 @@
           "size_bytes": 74242,
           "superseded_at": "2026-12-12T11:14:11.380641+00:00",
           "reason": "U01 to U24 cross-page booking states, consent, update safety, file handling, responsive UI and bilingual regression coverage"
+        },
+        {
+          "revision": 27,
+          "sha256": "814242a4e24083933943bf9b6bfe8c9af860f1625f9b761ce566ef5bf63ebd69",
+          "size_bytes": 74159,
+          "superseded_at": "2026-12-12T11:19:32.265572+00:00",
+          "reason": "Provide actionable bilingual recovery for guest lookup refusals and expired codes without revealing registration data"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "814242a4e24083933943bf9b6bfe8c9af860f1625f9b761ce566ef5bf63ebd69",
-      "size_bytes": 74159
+      "sha256": "4b962c1d32b29074e4a9efa16854e775802997f37775ead556c261d61ef37a17",
+      "size_bytes": 75836
     },
     {
       "document_id": "DEMO-DOC-0BE31B8D84278C30",

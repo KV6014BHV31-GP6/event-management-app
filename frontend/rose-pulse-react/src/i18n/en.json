@@ -1607,5 +1607,10 @@
   "These details are for this booking only.": "These details are for this booking only.",
   "Last updated": "Last updated",
   "Walk-in registration": "Walk-in registration",
-  "OCR registration": "OCR registration"
+  "OCR registration": "OCR registration",
+  "Check the lookup code and try again.": "Check the lookup code and try again.",
+  "Too many attempts. Try again later.": "Too many attempts. Try again later.",
+  "Your lookup code expired. Get a new code.": "Your lookup code expired. Get a new code.",
+  "This code was already used. Get a new code.": "This code was already used. Get a new code.",
+  "Check the registration reference and phone number, then try again.": "Check the registration reference and phone number, then try again."
 }
