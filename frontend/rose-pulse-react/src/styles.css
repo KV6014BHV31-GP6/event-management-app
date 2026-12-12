@@ -1,5 +1,5 @@
 :root {
-  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, Inter, "Segoe UI", Arial, sans-serif;
   color: #243730;
   background: #fcfaf7;
   font-synthesis: none;
@@ -386,9 +386,7 @@ main {
   padding: 0 38px;
   outline: 0;
 }
-.view-transition {
-  animation: rise-in 0.4s ease both;
-}
+.view-transition { min-width: 0; }
 .browse-page {
   padding-top: 25px;
 }

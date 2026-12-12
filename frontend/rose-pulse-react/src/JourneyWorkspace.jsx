@@ -1,8 +1,11 @@
 import { ApplicationGuide } from "./ApplicationGuide.jsx";
 import { ParticipantWaitlist } from './ParticipantWaitlist.jsx';
+import { BookingSummary } from './ShellRegistrationList.jsx';
+import { CapacityPool, onlineFull, useAvailability } from './EventCapacity.jsx';
 import { GuestWaitlistPreference } from './GuestWaitlistPreference.jsx';
 import OrganizerWaitlistPolicy from './OrganizerWaitlistPolicy.jsx';
 import './organizer.css';
+import './staff-polish.css';
 import * as registrationGroups from './RegistrationGroups.jsx';
 import { zonedInputToIso, isoToZonedInput, formatEventDateTime } from './event-time.js';
 import { ApplicationDraftBoundary, clearApplicationDraft } from './journey-application-draft.jsx';
@@ -81,7 +84,7 @@ function ActionForm({title, fields = [], submit, busy, blocked = false, button =
     setSubmitting(true);
     try { await submit(values, form); } finally { delete form.dataset.submitting; setSubmitting(false); }
   }}>
-    <h3>{tr(title)}</h3>
+    {title !== 'Submit application' && <h3>{tr(title)}</h3>}
     <fieldset key={resetCount} className="application-fields-group" disabled={busy || submitting}>
       <Fields fields={fields} />{children}
       <button className="button button-small" disabled={busy || submitting || blocked}>{tr(submitting ? 'Saving…' : button)}</button>
@@ -510,6 +513,17 @@ function JourneySession({
   const current = loaded.event;
   const applicationEvent = loaded.publicEvent || current?.event ||
     loaded.eventOptions?.find(event => event.public_id === eventId);
+  const applicationWindow = useAvailability(current
+    ? {...current.event, workflow: current.workflow}
+    : applicationEvent?.workflow ? applicationEvent : null);
+  const closed = !!applicationWindow && applicationWindow !== 'Applications open';
+  const offline = loaded.stats?.quota?.offline;
+  const waitingList = !closed && (staff
+    ? (offline?.allocatable_for_viewer ?? offline?.allocatable) === 0
+    : onlineFull(applicationEvent));
+  const applicationAction = closed ? applicationWindow : waitingList ? 'Apply for waiting list' : 'Submit application';
+  const applicationTitle = loaded.applicationReceipt ? 'Your application'
+    : closed || waitingList ? applicationAction : 'Apply for this event';
   const dismissApplication = () => {
     setApplicationModal(false);
     receiptRef.current?.focus();
@@ -657,8 +671,13 @@ function JourneySession({
       return (list === 'age_groups' ? ageLabel : registrationGroups.storedIncomeLabel)(person, groupOptions);
     return !code ? tr('Not provided') : groupOptions?.[list]?.find(row => row.code === code)?.name || tr('Unavailable');
   };
+  const correctionHistory = registration?.correction_history || person?.correction_history || [];
   const registrationReview = (
-    <details onInputCapture={markDirty} className="journey-section" id={receiptId + "-review"} ref={registrationDetails} open={initialRegistration || grant ? true : undefined}><summary>{tr('Registration review and booking')}</summary>{!initialRegistration && (auth.user ? <><button className="button button-quiet" disabled={busy} onClick={() => run(loadRegistrationOptions)}>{tr('Choose a registration')}</button><label>{tr('Participant')}<select value={registrationId} disabled={busy} onChange={e => {
+    <details onInputCapture={markDirty} className="journey-section booking-review" id={receiptId + "-review"}
+      ref={registrationDetails} open={initialRegistration || grant ? true : undefined}>
+      <summary>{tr('Registration review and booking')}</summary>
+      <div className="booking-review-controls">
+        {!initialRegistration && auth.user && <><button className="button button-quiet" disabled={busy} onClick={() => run(loadRegistrationOptions)}>{tr('Choose a registration')}</button><label>{tr('Participant')}<select value={registrationId} disabled={busy} onChange={e => {
             recordEpoch.current++;
             setError('');setMessage('');
             setCorrectionFiles(null);
@@ -670,12 +689,27 @@ function JourneySession({
               ...old,
               registration: null
             }));
-          }}><option value="">{tr('Select registration')}</option>{registrationId && !loaded.registrationOptions?.some(r => r.id === registrationId) && <option value={registrationId}>{tr('Selected registration')}</option>}{loaded.registrationOptions?.filter(r => !eventId || (r.event_public_id ? r.event_public_id === eventId : (current && r.event_id != null && current.event.id != null && r.event_id === current.event.id))).map(r => <option value={r.id} key={r.id}>{r.first_name} {r.last_name} · {tr(r.status)} · {r.event_title || current?.event.title}</option>)}</select></label></> : <p>{tr('Use Demo OTP below to access your booking.')}</p>)}<button className="button button-quiet" disabled={busy || readingGuest || !registrationId || (guestAllowed && !guestReference)} onClick={() => manualRefresh(refreshRegistration)}>{tr('Read registration')}</button>{guestReference && (
-      <button className="button button-quiet" disabled={busy} onClick={() => recoverOperation(null)}>
-        {tr('Check saved offer receipts')}
-      </button>
-    )}{person && <>
+          }}><option value="">{tr('Select registration')}</option>{registrationId && !loaded.registrationOptions?.some(r => r.id === registrationId) && <option value={registrationId}>{tr('Selected registration')}</option>}{loaded.registrationOptions?.filter(r => !eventId || (r.event_public_id ? r.event_public_id === eventId : (current && r.event_id != null && current.event.id != null && r.event_id === current.event.id))).map(r => <option value={r.id} key={r.id}>{r.first_name} {r.last_name} · {tr(r.status)} · {r.event_title || current?.event.title}</option>)}</select></label></>}
+        <button className="button button-quiet" aria-busy={readingGuest}
+          disabled={busy || readingGuest || !registrationId || (guestAllowed && !guestReference)}
+          onClick={() => manualRefresh(refreshRegistration)}>{tr('Read registration')}</button>
+        {guestReference && (
+          <button className="text-button" disabled={busy} onClick={() => recoverOperation(null)}>
+            {tr('Check saved offer receipts')}
+          </button>
+        )}
+      </div>
+      {readingGuest && <p className={person ? 'sr-only' : 'small muted'} role="status">{tr('Loading registration details…')}</p>}
+      {person && <>
       <h3 className="review-location" tabIndex={-1}>{personName}</h3>
+      {eventTitle && <p className="small muted">{eventTitle}</p>}
+      <BookingSummary record={person} booking={registration.booking_state} review={registration.review}
+        reason={registration.review_reason} offer={registration.offer} zone={zone} staff={staff} />
+      {registration.review?.state === 'correction_requested' && Array.isArray(registration.review.correction_fields) &&
+        <p>{tr('Correction requested')}: {registration.review.correction_fields.filter(k => correctionLabels[k] && (auth.user || k !== 'supporting_documents'))
+          .map(k => tr(correctionLabels[k])).join(' · ')}</p>}
+      {registration.allocation && <p>{tr('Places available for this application')}: {registration.allocation.allocatable} · {tr(registration.allocation.pool)}</p>}
+      {!staff && !person.offer_expired && registration.booking_state === 'waitlisted' && <p className="small muted">{tr('Check this booking for updates.')}</p>}
       {registration.offer && <section className="booking-offer">
         {registration.offer?.expires_at && <OfferExpiry expires={registration.offer.expires_at} zone={zone}/>}
         {!staff && registration.offer?.state === 'offered' && <div className="form-actions"><button className="button" disabled={busy || !registration.allowed_actions?.includes('accept_offer')} onClick={() => mutate('/offers/' + registration.offer.id + '/accept', {}, registration.offer.version)}>{tr('Accept held offer')}</button><button className="button button-quiet" disabled={busy || !registration.allowed_actions?.includes('decline_offer')} onClick={() => mutate('/offers/' + registration.offer.id + '/decline', {}, registration.offer.version)}>{tr('Decline offer')}</button></div>}
@@ -686,11 +720,6 @@ function JourneySession({
       {guestReference && ['pending', 'waitlisted'].includes(registration.booking_state) &&
         <GuestWaitlistPreference key={registrationId + ':' + registration.version} grant={grant}
           registrationId={registrationId} disabled={busy} />}
-      {eventTitle && <p>{tr('Event')}: {eventTitle}</p>}
-      <dl className="receipt review-result">
-        <dt>{tr('Booking')}</dt><dd><strong>{person.offer_expired && registration.booking_state === 'waitlisted' ? tr('Offer expired') : tr(registration.booking_state)}</strong></dd>
-        <dt>{tr('Review')}</dt><dd>{[tr(registration.review.state), registration.review.reason || registration.review_reason].filter(Boolean).join(' · ')}</dd>
-      </dl>
       <details className="review-profile" key={person.id} open={staff ? true : undefined}>
         <summary>{tr('Application details')}</summary>
       <dl className="receipt">
@@ -702,17 +731,15 @@ function JourneySession({
       </details>
       <details className="review-reference"><summary>{tr('Application reference')}</summary><p>{person.id}</p></details>
 
-      {registration.review.state === 'correction_requested' && Array.isArray(registration.review.correction_fields) &&
-        <p>{tr('Correction requested')}: {registration.review.correction_fields.filter(k => correctionLabels[k] && (auth.user || k !== 'supporting_documents'))
-          .map(k => tr(correctionLabels[k])).join(' · ')}</p>}
-      {!person.offer_expired && registration.booking_state === 'waitlisted' && <p>{tr('Check this booking for updates.')}</p>}
-      {registration.allocation && <p>{tr('Places available for this application')}: {registration.allocation.allocatable} · {tr(registration.allocation.pool)}</p>}
-
       <button type="button" className="button button-quiet" onClick={() => setReceiptForRecord(true)}>{tr('Open application receipt')}</button>
       <div tabIndex={-1} ref={recordDocs}><PrivateDocuments runtime={runtime} recordId={registrationId} files={existingDocs} contextLabel={[eventTitle, personName, registrationId].filter(Boolean).join(' · ')} /></div>
-      {(registration.correction_history || person.correction_history || []).map((entry, i) => <p key={i}>
-        {tr('Correction note')}: {entry.note} · {tr(entry.submitted_by?.role || 'Unavailable')} · {momentLabel(entry.submitted_at, zone)}
-      </p>)}
+      {correctionHistory.length > 0 && <details className="correction-history">
+        <summary>{tr('Correction history')} ({correctionHistory.length})</summary>
+        <ol>{correctionHistory.map((entry, i) => <li key={i}>
+          <span className="small muted">{momentLabel(entry.submitted_at, zone)} · {tr(entry.submitted_by?.role || 'Unavailable')}</span>
+          <p>{tr('Correction note')}: {entry.note}</p>
+        </li>)}</ol>
+      </details>}
       {owner && registration.allowed_actions?.some(a => ['approve', 'reject', 'request_correction'].includes(a)) &&
         <ActionForm key={registrationId + ':review:' + registration.version} title="Review application" busy={busy}
           submit={(v, form) => {
@@ -829,9 +856,12 @@ function JourneySession({
         reported_at: zonedInputToIso(v.reported_at, current?.workflow.timezone),
         quantity: +v.quantity
       }))} />}<button className="button button-quiet" disabled={busy} onClick={() => run(async () => { await read('outreach', root + '/outreach'); if (owner) { try { await read('leaderAccounts', '/accounts?scope=assignable_leaders'); } catch { /* Names remain unavailable; never substitute internal IDs. */ } } })}>{tr('Read outreach reports')}</button>{loaded.outreach?.reports.length === 0 && <p>{tr('No outreach reports yet.')}</p>}{loaded.outreach?.reports.map(report => <article className="journey-message" key={report.id}><p>{tr(channelLabels[report.channel] || 'Unavailable')} · {report.quantity} · {momentLabel(report.reported_at, current?.workflow.timezone)}</p>{owner && <p>{tr('Leader')}: {report.leader_display_name || leaderName(report.leader_id) || tr('Leader name unavailable')}</p>}<p>{report.notes}</p></article>)}</details>;
-  const guestLookup = <details className="journey-section" ref={guestAccess} open={initialGuestLookup || undefined}><summary>{tr('Guest booking access — DEMO OTP')}</summary><p>{tr('Simulated local delivery. This does not verify real phone ownership. Codes and grants stay in page memory.')}</p><ActionForm key={loaded.applicationReceipt?.registration_id || ""} title="Request Demo OTP" busy={busy} fields={[field('registration_id', 'Registration reference', 'text', {
+  const guestLookup = <details className="journey-section guest-lookup" ref={guestAccess} open={initialGuestLookup || undefined}>
+    <summary>{tr('Guest booking access — DEMO OTP')}</summary>
+    <p className="small muted">{tr('The code appears here. No SMS is sent and phone ownership is not verified.')}</p>
+    <ActionForm key={loaded.applicationReceipt?.registration_id || ""} title="Request Demo OTP" busy={busy} fields={[field('registration_id', 'Registration reference', 'text', {
         value: registrationId
-      }), field('phone', 'Phone')]} submit={v => {
+      }), field('phone', 'Phone', 'tel')]} submit={v => {
         if (lock.current) return;
         const epoch = ++recordEpoch.current;
         setGrant(null);
@@ -850,14 +880,22 @@ function JourneySession({
           setChallenge({...value, reference: v.registration_id});
           setMessage(tr('Demo challenge created.'));
         });
-      }} />{challenge && <><button className="button button-quiet" disabled={busy} onClick={() => run(async () => {
-          const v = await client.publicGet('/guest-access/challenges/' + challenge.challenge_id + '/demo-message', {
-            headers: {
-              'X-Demo-Challenge': challenge.demo_access_token
-            }
-          });
-          setDemoCode(v.code);
-        })}>{tr('Show simulated message')}</button>{demoCode && <p role="status">{tr("Verification code")}: {demoCode}</p>}<ActionForm title="Verify Demo OTP" busy={busy} fields={[field('code', 'Demo OTP')]} submit={(v, form) => run(async () => {
+      }} />
+    {challenge && <>
+      <div className="guest-code">
+        <button type="button" className="button button-quiet" disabled={busy}
+          aria-expanded={!!demoCode} onClick={() => {
+            if (demoCode) { setDemoCode(''); return; }
+            run(async () => {
+              const v = await client.publicGet('/guest-access/challenges/' + challenge.challenge_id + '/demo-message', {
+                headers: {'X-Demo-Challenge': challenge.demo_access_token},
+              });
+              setDemoCode(v.code);
+            });
+          }}>{tr(demoCode ? 'Hide code' : 'Show simulated message')}</button>
+        {demoCode && <p role="status">{tr("Verification code")}: <strong>{demoCode}</strong></p>}
+      </div>
+      <ActionForm title="Verify Demo OTP" busy={busy} fields={[field('code', 'Demo OTP')]} submit={(v, form) => run(async () => {
           const epoch = recordEpoch.current;
           const value = await client.publicPost('/guest-access/challenges/' + challenge.challenge_id + '/verify', v, {
             'X-Demo-Challenge': challenge.demo_access_token
@@ -882,7 +920,7 @@ function JourneySession({
       {pendingOperations}
     </div>;
   }
-  return <div className={"journey-workspace" + (staff ? " staff-workspace" : "") + (owner && openEventWorkspace ? " organizer-workbench" : "")} onInputCapture={markDirty}><div className="page-heading"><div><p className="eyebrow">ROSE · PULSE</p><h1>{tr(owner?'Manage registrations':staff?'Leader event workspace':'Apply for this event')}</h1>{staff && !owner && !eventId && <p>{tr('Choose an assigned event to share approved materials and report outreach.')}</p>}</div><button className="button button-quiet" onClick={() => navigate('events')}>{tr('Browse events')}</button></div>
+  return <div className={"journey-workspace" + (staff ? " staff-workspace" : "") + (owner && openEventWorkspace ? " organizer-workbench" : "")} onInputCapture={markDirty}><div className="page-heading"><div><h1>{tr(owner ? 'Manage registrations' : staff ? 'Leader event workspace' : applicationTitle)}</h1>{staff && !owner && !eventId && <p>{tr('Choose an assigned event to share approved materials and report outreach.')}</p>}</div><button className="button button-quiet" onClick={() => navigate('events')}>{tr('Browse events')}</button></div>
  {staff && <nav className="form-actions journey-task-actions" aria-label={tr('Staff tools')}>
    {owner && <button type="button" className="button journey-primary-task" aria-controls={receiptId + '-review'} onClick={() => {
      const section = registrationDetails.current;
@@ -944,7 +982,7 @@ function JourneySession({
      <p>{current.event.location} · {momentLabel(current.event.start_time, current.workflow.timezone)}</p>
      <p>{tr('Event status')}: {tr(current.workflow.state)}</p>
    </> : (staff || !loaded.publicEvent) && <h2>{tr(staff && !eventId ? (owner ? 'Your events' : 'Assigned events') : 'Selected event')}</h2>}
-   {!staff && loaded.publicEvent && <PublicEventContext event={loaded.publicEvent}/>} {(staff||!eventId)&&<><button className="button button-quiet" disabled={busy} onClick={() => loadEventOptions()}>{tr(staff && loaded.eventOptions ? 'Refresh event list' : 'Choose an event')}</button><label>{tr('Event')}<select value={eventId} disabled={busy} onChange={e => {
+   {!staff && loaded.publicEvent && <PublicEventContext event={loaded.publicEvent} waitingList={waitingList && !loaded.applicationReceipt}/>} {(staff||!eventId)&&<><button className="button button-quiet" disabled={busy} onClick={() => loadEventOptions()}>{tr(staff && loaded.eventOptions ? 'Refresh event list' : 'Choose an event')}</button><label>{tr('Event')}<select value={eventId} disabled={busy} onChange={e => {
           const selectedEvent = e.target.value;
           recordEpoch.current++;
           if (selectedEvent) {
@@ -1007,10 +1045,18 @@ function JourneySession({
            </li>;
          })}</ul>{rows.length > 3 && <p>{tr('More applications are available in the review list.')}</p>}</> : <p>{tr('No applications are awaiting review for this event.')}</p>;
        })()}</section>}
-     {loaded.stats ? <details className="organizer-pools"><summary>{tr('Capacity and totals')}</summary>
+     {loaded.stats?.counts && loaded.stats.quota?.online && loaded.stats.quota?.offline ? <>
+     <div className="managed-pools">
+       {['online','offline'].map(pool => {
+         const value = loaded.stats.quota[pool];
+         return <CapacityPool pool={pool} key={pool} value={{...value,
+           allocatable: value.allocatable_for_viewer ?? value.allocatable}}/>;
+       })}
+     </div>
+     <details className="organizer-pools"><summary>{tr('Capacity and totals')}</summary>
      <dl className="organizer-counts">
        {[['Pending', loaded.stats.counts.pending], ['Approved', loaded.stats.counts.approved], ['Waiting', loaded.stats.counts.waiting], ['Offer holds', loaded.stats.counts.offer_holds]].map(([label, count]) => <div key={label}><dt>{tr(label)}</dt><dd>{Number.isInteger(count) ? count : '—'}</dd></div>)}
-     </dl><div className="organizer-table-scroll"><table><caption className="sr-only">{tr('Places by pool')}</caption><thead><tr><th scope="col">{tr('Pool')}</th><th scope="col">{tr('Approved')} / {tr('Total places')}</th><th scope="col">{tr('Offer holds')}</th><th scope="col">{tr('Available')}</th><th scope="col">{tr('Reserved places remaining')}</th><th scope="col">{tr('Assignable places')}</th></tr></thead><tbody>{['online','offline'].map(pool => { const q = loaded.stats.quota[pool]; const value = v => Number.isInteger(v) ? v : '—'; return <tr key={pool}><th scope="row">{tr(pool)}</th><td data-label={tr('Approved') + ' / ' + tr('Total places')}>{value(q.approved)} / {value(q.capacity)}</td><td data-label={tr('Offer holds')}>{value(q.offer_holds)}</td><td data-label={tr('Available')}>{value(q.remaining_total ?? q.available)}</td><td data-label={tr('Reserved places remaining')}>{value(q.reserved_remaining)}</td><td data-label={tr('Assignable places')}>{value(q.allocatable_for_viewer ?? q.allocatable)}</td></tr>; })}</tbody></table></div><p>{tr('Available places include unused reservations; assignable places exclude places reserved for others.')}</p></details> : <p role="status">{tr(busy ? 'Reading event capacity…' : 'Current availability is unavailable.')}</p>}
+     </dl><div className="organizer-table-scroll"><table><caption className="sr-only">{tr('Places by pool')}</caption><thead><tr><th scope="col">{tr('Pool')}</th><th scope="col">{tr('Approved')} / {tr('Total places')}</th><th scope="col">{tr('Offer holds')}</th><th scope="col">{tr('Available')}</th><th scope="col">{tr('Reserved places remaining')}</th><th scope="col">{tr('Assignable places')}</th></tr></thead><tbody>{['online','offline'].map(pool => { const q = loaded.stats.quota[pool]; const value = v => Number.isInteger(v) ? v : '—'; return <tr key={pool}><th scope="row">{tr(pool)}</th><td data-label={tr('Approved') + ' / ' + tr('Total places')}>{value(q.approved)} / {value(q.capacity)}</td><td data-label={tr('Offer holds')}>{value(q.offer_holds)}</td><td data-label={tr('Available')}>{value(q.remaining_total ?? q.available)}</td><td data-label={tr('Reserved places remaining')}>{value(q.reserved_remaining)}</td><td data-label={tr('Assignable places')}>{value(q.allocatable_for_viewer ?? q.allocatable)}</td></tr>; })}</tbody></table></div><p>{tr('Available places include unused reservations; assignable places exclude places reserved for others.')}</p></details></> : <p role="status">{tr(busy ? 'Reading event capacity…' : 'Current availability is unavailable.')}</p>}
    </section>
    {registrationReview}
    <div ref={policySection}><OrganizerWaitlistPolicy key={auth.user.id + eventId} runtime={runtime} user={auth.user} eventId={eventId} /></div>
@@ -1064,7 +1110,9 @@ function JourneySession({
         })]} submit={v => mutate(root + '/instruction', v, eventVersion)} /><button className="button button-quiet" disabled={busy} onClick={() => mutate(root + '/alerts', {}, eventVersion)}>{tr('Process demand alerts')}</button></>}</details>}
  {(!loaded.applicationReceipt || staff) && <details className="journey-section application-primary" ref={applicationDetails} open={!staff}>
    <summary>{tr('Your application')}</summary>
-   <p className="small muted">{tr('Fictional event. Sample details only.')}</p>
+   <p className="small muted">{tr('Sample details only.')}</p>
+   {staff && !loaded.applicationReceipt && closed && <p role="status" className="notice">{tr(applicationWindow)}</p>}
+   {!loaded.applicationReceipt && waitingList && <p role="status" className="notice">{tr('The organiser reviews your application before adding you to the waiting list.')}</p>}
    {!loaded.applicationReceipt && auth.user?.role === 'user' && <p className="notice">{tr('Applying with your verified participant account: {{username}}', {username: auth.user.username})}</p>}
    {!loaded.applicationReceipt && guestAllowed && <p className="notice">
       {tr('Already have an account?')}{' '}
@@ -1080,8 +1128,9 @@ function JourneySession({
       <ApplicationDraftBoundary auth={auth} eventId={eventId} referral={initialRef} files={applicationFiles}
         pending={pending.some(row => row.path === root + '/applications')}>{({initialFiles}) => <ActionForm
         key={applicationForm}
-       title="Submit application"
-        busy={busy} blocked={!eventId || !applicationEvent || attachmentBlocked ||
+        title="Submit application"
+        button={applicationAction}
+        busy={busy} blocked={closed || !eventId || !applicationEvent || attachmentBlocked ||
          (!!initialRef && !referral) || (!auth.user && !auth.offlineActor && !guestAllowed)}
        submit={(values, form) => {
          const picker = applicationPicker.current;
@@ -1102,7 +1151,7 @@ function JourneySession({
          });
        }}
      >
-       <fieldset className="application-fields-group application-columns" disabled={busy}>
+       <fieldset className="application-fields-group application-columns" disabled={busy || closed}>
          <ApplicationGuide hasFiles={!!auth.user}/>
          <div className="application-entry">
          <ParticipantFields preserveNationalId={auth.user?.role === 'user'} account={auth.user} />
@@ -1235,11 +1284,14 @@ function LeaderBreakdown({data, actor, total}) {
   </section>;
 }
 
-function PublicEventContext({event}) {
+function PublicEventContext({event, waitingList}) {
   const zone = event.workflow?.timezone || 'Asia/Kuala_Lumpur';
   const format = value => momentLabel(value, zone);
   return <article className="application-event-context">
-    <h2>{event.title}</h2>
+    <div className="application-context-title">
+      <h2>{event.title}</h2>
+      {waitingList && <span className="status status-waiting">{tr('Waiting list open')}</span>}
+    </div>
     <p>{event.location} · {format(event.start_time)}</p>
     <details>
       <summary>{tr('Registration details')}</summary>
@@ -1247,7 +1299,6 @@ function PublicEventContext({event}) {
       {Number.isInteger(event.online_quota) && Number.isInteger(event.offline_quota) &&
         <p>{tr('Total places')}: {event.online_quota + event.offline_quota} · {tr('Places are confirmed after review.')}</p>}
       <p>{tr('Ends')}: {format(event.end_time)}</p>
-      <p>{tr('Status')}: {tr(event.workflow?.state || event.status)}</p>
       {event.workflow?.registration_opens_at && <p>{tr('Registration opens')}: {format(event.workflow.registration_opens_at)}</p>}
       {event.workflow?.registration_closes_at && <p>{tr('Registration closes')}: {format(event.workflow.registration_closes_at)}</p>}
     </details>

@@ -55,6 +55,7 @@ async function setup({ view = "home", params = "", role, methods = {} } = {}) {
         total_pages: 1,
       })),
     getEvent: vi.fn().mockResolvedValue(event),
+    getMyRegistrations: vi.fn().mockResolvedValue([]),
     login: vi.fn().mockResolvedValue("synthetic-token"),
     getMe: vi.fn().mockResolvedValue(profile),
     ...methods,
@@ -1249,12 +1250,18 @@ it.each(['en','ms'])('shows held places separately on the public event in %s', a
     workflow:{state:'published', timezone:'Asia/Kuala_Lumpur',
       registration_opens_at:'2026-12-01T00:00:00Z', registration_closes_at:'2027-03-14T00:00:00Z'}};
   await setup({view:'event', params:'&event=' + event.public_id, methods:{getEvent:async () => fixture}});
-  const section = (await screen.findByRole('heading', {name:tr('Registration availability')})).parentElement;
-  expect(within(section).getByText(tr('{{count}} of {{total}} confirmed', {count:9,total:10}) +
-    ' · ' + tr('{{count}} awaiting reply', {count:1}))).toBeInTheDocument();
-  expect(within(section).getByText(tr('{{count}} of {{total}} confirmed', {count:8,total:10}) +
-    ' · ' + tr('{{count}} awaiting reply', {count:2}))).toBeInTheDocument();
+  const section = (await screen.findByRole('heading', {name:tr('Registration availability')})).closest("aside");
+  for (const [name, approved, holds] of [["Online places", 9, 1], ["Offline places", 8, 2]]) {
+    const pool = within(section).getByRole("group", {name:tr(name)});
+    expect(pool).toHaveTextContent(tr("{{count}} of {{total}} confirmed", {count:approved, total:10}));
+    expect(pool).toHaveTextContent(tr("{{count}} awaiting reply", {count:holds}));
+    expect(pool).toHaveTextContent(tr("{{count}} available", {count:0}));
+    expect(pool.querySelector(".capacity-held").style.width).toBe(holds*10 + "%");
+  }
   expect(within(section).getByText(tr('Full online allocation'))).toBeInTheDocument();
+  expect(within(section).getByRole("link", {name:tr("Apply for waiting list")})).toHaveAttribute("href", "?view=apply&event="+event.public_id);
+  expect(screen.getByText(tr("Waiting list open"))).toBeVisible();
+  expect(screen.queryByText(tr("Applications open"))).toBeNull();
 });
 
 it('shows public card holds and never counts a held place as allocatable', async () => {
@@ -1263,8 +1270,8 @@ it('shows public card holds and never counts a held place as allocatable', async
   await setup({view:'events', methods:{getEvents:async () => ({
     data:[fixture],page:1,page_size:6,total_count:1,total_pages:1})}});
   await screen.findByRole('heading', {name:event.title});
-  expect(screen.getByText(/Online places.*Approved: 9 of 10.*1 awaiting reply/)).toBeInTheDocument();
-  expect(screen.getByText(/Offline places.*Approved: 8 of 10.*2 awaiting reply/)).toBeInTheDocument();
+  expect(screen.getByRole("group",{name:"Online places"})).toHaveTextContent(/9 of 10 confirmed.*1 awaiting reply/);
+  expect(screen.getByRole("group",{name:"Offline places"})).toHaveTextContent(/8 of 10 confirmed.*2 awaiting reply/);
   expect(screen.queryByText(/Available to allocate/)).toBeNull();
 });
 
@@ -1275,4 +1282,102 @@ it('keeps legacy confirmed counts without claiming unknown holds or free places'
   await screen.findByText('9 of 10 confirmed');
   expect(screen.queryByText(/awaiting reply/)).toBeNull();
   expect(screen.queryByText(/Available to allocate/)).toBeNull();
+});
+
+describe("event decisions and refresh continuity", () => {
+  const full = {...event, workflow:{state:"published", timezone:"Asia/Kuala_Lumpur"},
+    quota:heldQuota, online_quota:10, offline_quota:10};
+  const detail = methods => setup({view:"event", params:"&event="+event.public_id,
+    methods:{getEvent:async()=>full, ...methods}});
+  it.each(["waiting", "pending", "approved", "cancelled", "rejected"])("opens an existing %s application without inviting a duplicate", async status => {
+    const getMyRegistrations = vi.fn(async()=>[{...record, status, event_public_id:event.public_id}]);
+    await setup({view:"event", role:"user", params:"&event="+event.public_id, methods:{
+      getMyRegistrations, getEvent:async()=>full}});
+    const link = await screen.findByRole("link",{name:"View my application"});
+    expect(link).toHaveAttribute("href","?view=registrations&event="+event.public_id+"&registration="+ID);
+    expect(screen.queryByRole("link",{name:/^Apply/})).toBeNull();
+    expect(getMyRegistrations).toHaveBeenCalledTimes(1);
+  });
+  it("checks an existing application on direct entry and after event login", async () => {
+    const getMyRegistrations = vi.fn(async () => [record]);
+    await setup({view:"apply", role:"user", params:"&event="+event.public_id, methods:{
+      getMyRegistrations, getEvent:async()=>full}});
+    expect(await screen.findByRole("link",{name:"View my application"})).toHaveAttribute("href",
+      "?view=registrations&event="+event.public_id+"&registration="+ID);
+    expect(screen.queryByLabelText("First name")).toBeNull();
+    expect(getMyRegistrations).toHaveBeenCalledTimes(1);
+  });
+  it("does not reuse a mismatched event reference", async () => {
+    const getMyRegistrations = vi.fn(async()=>[{...record, event_public_id:"ABCDEFGHIJKLMNOPQRSTX"}]);
+    await setup({view:"event", role:"user", params:"&event="+event.public_id,
+      methods:{getEvent:async()=>full, getMyRegistrations}});
+    await screen.findByRole("link",{name:"Apply for waiting list"});
+    expect(screen.queryByRole("link",{name:"View my application"})).toBeNull();
+  });
+  it("avoids a second application if the private read fails", async () => {
+    await setup({view:"event", role:"user", params:"&event="+event.public_id,
+      methods:{getEvent:async()=>full, getMyRegistrations:vi.fn().mockRejectedValue(new Error("Interrupted"))}});
+    expect(await screen.findByRole("link", {name:"Check applications"})).toHaveAttribute("href","?view=registrations");
+    expect(screen.queryByRole("link",{name:/^Apply/})).toBeNull();
+  });
+  it("does not offer a waiting list outside the server registration window", async () => {
+    await detail({getEvent:async()=>({...full, registration_state:"closed"})});
+    await screen.findByText("Applications closed");
+    expect(screen.queryByRole("link",{name:/^Apply/})).toBeNull();
+    expect(screen.queryByText("Waiting list open")).toBeNull();
+  });
+  it("uses the online pool alone, including zero configured places", async () => {
+    const quota = {online:{approved:0, capacity:0, available:0},offline:{approved:0, capacity:8, available:8},
+      total:{approved:0, capacity:8, available:8},waitingCount:0};
+    const getMyRegistrations = vi.fn();
+    await detail({getEvent:async()=>({...full,online_quota:0,offline_quota:8,quota}),getMyRegistrations});
+    await screen.findByRole("link",{name:"Apply for waiting list"});
+    expect(getMyRegistrations).not.toHaveBeenCalled();
+    expect(screen.getByRole("group",{name:"Online places"}).querySelector(".capacity-track span").style.width).toBe("0%");
+    expect(screen.getByText("8 available")).toBeVisible();
+  });
+  it("does not infer a full online pool from offline holds or a nonempty queue", async () => {
+    const quota = {...heldQuota, online:{approved:9,capacity:10,offer_holds:0,available:1},
+      total:{...heldQuota.total, offer_holds:2, available:1}};
+    await detail({getEvent:async()=>({...full,quota})});
+    await screen.findByRole("link",{name:"Apply for this event"});
+    expect(screen.getByText("1 available")).toBeVisible();
+    expect(screen.queryByText("Waiting list open")).toBeNull();
+  });
+  it("keeps catalogue cards mounted during refresh and after a failed refresh", async () => {
+    let reject;
+    const getEvents = vi.fn().mockResolvedValueOnce({data:[full],page:1,total_pages:1,total_count:1})
+      .mockImplementationOnce(()=>new Promise((_, fail)=>{reject=fail;}));
+    const {user} = await setup({view:"events", methods:{getEvents}});
+    const title = await screen.findByRole("heading",{name:event.title});
+    expect(screen.queryByText("Registration details")).toBeNull();
+    await user.click(screen.getByRole("button",{name:"Refresh"}));
+    expect(title).toBeVisible();
+    expect(screen.getByRole("button",{name:"Refresh"})).toBeDisabled();
+    await act(async()=>reject(new Error("Offline")));
+    expect(title).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent("Showing the last event list.");
+    expect(screen.getByRole("button",{name:"Refresh"})).toBeEnabled();
+  });
+  it("retains the detail and disables a stale application until a successful refresh", async () => {
+    const getEvent = vi.fn().mockResolvedValueOnce(full).mockRejectedValueOnce(new Error("Connection lost")).mockResolvedValue(full);
+    const {user} = await detail({getEvent});
+    const title = await screen.findByRole("heading",{name:event.title});
+    await user.click(screen.getByRole("button",{name:"Refresh"}));
+    expect(await screen.findByText("Connection lost")).toBeVisible();
+    expect(title).toBeVisible();
+    expect(screen.queryByRole("link",{name:/^Apply/})).toBeNull();
+    await user.click(screen.getByRole("button",{name:"Refresh"}));
+    expect(await screen.findByRole("link",{name:"Apply for waiting list"})).toBeVisible();
+  });
+  it("uses the correct date segment and retains search through both directions", async () => {
+    const {user} = await setup({view:"events",params:"&keyword=community"});
+    await screen.findByRole("heading",{name:event.title});
+    await user.click(screen.getByRole("link",{name:"Past"}));
+    expect(screen.getByRole("link",{name:"Past"})).toHaveAttribute("aria-current","page");
+    expect(screen.getByText("No events found")).toBeVisible();
+    await user.click(screen.getByRole("link",{name:"Upcoming"}));
+    expect(screen.getByRole("searchbox")).toHaveValue("community");
+    expect(screen.getByRole("heading",{name:event.title})).toBeVisible();
+  });
 });

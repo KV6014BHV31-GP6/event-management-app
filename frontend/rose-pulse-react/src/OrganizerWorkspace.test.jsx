@@ -1,7 +1,7 @@
 import React from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { OrganizerEvents } from "./OrganizerWorkspace.jsx";
+import { OrganizerAnalytics, OrganizerEvents } from "./OrganizerWorkspace.jsx";
 
 const event = {
   id: 1,
@@ -96,4 +96,63 @@ it('offers a waitlist policy entry for an owned legacy event', async () => {
   render(<OrganizerEvents runtime={runtime} auth={auth} navigate={vi.fn()}/>);
   await screen.findByRole('heading',{name:event.title});
   expect(screen.getByText('Waitlist allocation policy')).toBeInTheDocument();
+});
+
+it('keeps held seats distinct and preserves the current list only for the same organizer during refresh', async () => {
+  const auth = { user: {id: event.organizer_id, role: 'organizer'}, revision: 1 };
+  const quota = {
+    online: {approved: 9, capacity: 10, offer_holds: 1, available: 0},
+    offline: {approved: 2, capacity: 4, offer_holds: 0, available: 2},
+    total: {approved: 11, capacity: 14, offer_holds: 1, available: 2}, waitingCount: 3,
+  };
+  let finish;
+  const runtime = {
+    withVerifiedAccount: read => read('synthetic', auth.user),
+    api: {
+      getOrganizerEvents: vi.fn()
+        .mockResolvedValueOnce({data: [{...managed, quota}], total_pages: 1})
+        .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+        .mockResolvedValue({data: [], total_pages: 0}),
+    },
+  };
+  const view = render(<OrganizerEvents runtime={runtime} auth={auth} navigate={vi.fn()} />);
+  const online = await screen.findByRole('group', {name: 'Online places'});
+  expect(online).toHaveTextContent('9 of 10 confirmed');
+  expect(online).toHaveTextContent('1 awaiting reply');
+  expect(online).toHaveTextContent('0 available');
+  expect(screen.getByRole('group', {name: 'Offline places'})).toHaveTextContent('2 available');
+  fireEvent.click(screen.getByRole('button', {name: 'Refresh event list'}));
+  expect(screen.getByRole('button', {name: 'Refresh event list'})).toBeDisabled();
+  expect(online).toBeVisible();
+  expect(screen.queryByText('Loading your events…')).toBeNull();
+  view.rerender(<OrganizerEvents runtime={runtime} auth={{user: {...auth.user, id: 'other'}, revision: 2}} navigate={vi.fn()} />);
+  expect(screen.queryByText(managed.title)).toBeNull();
+  await act(async () => finish({data: [managed], total_pages: 1}));
+  expect(screen.queryByText(managed.title)).toBeNull();
+  expect(screen.getByRole('heading', {name: 'No events found'})).toBeVisible();
+});
+
+it('keeps the last statistics visible while refreshing and replaces them on success', async () => {
+  const auth = {user: {id: event.organizer_id, role: 'organizer'}};
+  const data = {
+    as_of_utc: '2026-12-01T00:00:00Z', totals: {events: 1, registrations: 3},
+    by_status: {approved: 2, pending: 1}, by_channel: {online: 3},
+    events: [{...event, registrations: 3}], source: 'test', definition: 'Recorded counts',
+  };
+  let finish;
+  const runtime = {
+    withVerifiedAccount: read => read('synthetic', auth.user),
+    api: {getAnalytics: vi.fn().mockResolvedValueOnce(data)
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))},
+  };
+  render(<OrganizerAnalytics runtime={runtime} auth={auth} navigate={vi.fn()}/>);
+  const title = await screen.findByText(event.title);
+  const refresh = screen.getByRole('button', {name: 'Refresh'});
+  fireEvent.click(refresh);
+  expect(title).toBeVisible();
+  expect(refresh).toBeDisabled();
+  await act(async () => finish({...data, events: [{...managed, registrations: 3}]}));
+  expect(refresh).toBeEnabled();
+  expect(screen.getByText(managed.title)).toBeVisible();
+  expect(screen.queryByText(event.title)).toBeNull();
 });

@@ -27,8 +27,8 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import { safeImagePath } from "./service.js";
-import { validatedQuota } from "../../live/api.mjs";
-import OfflineWorkspace from "./offline/OfflineWorkspace.jsx";
+import { applicationAvailability, EventCapacity, onlineFull, useAvailability } from "./EventCapacity.jsx";
+const OfflineWorkspace = React.lazy(() => import("./offline/OfflineWorkspace.jsx"));
 import { FilePicker, PrivateDocuments } from "./FilePicker.jsx";
 import { validateFileReference } from "./phase2-api.js";
 const WhatsAppConversation = React.lazy(() => import("./WhatsAppConversation.jsx"));
@@ -470,12 +470,7 @@ function Shell({ children }) {
               <Icon name="logout" />
               {tr("Log out")}
             </button>
-          ) : (
-            <Link view="login" className="nav-item" aria-label={tr("Log in")}>
-              <Icon name="logout" />
-              {tr("Log in")}
-            </Link>
-          )}
+          ) : null}
         </div>
       </aside>
       {menuOpen && (
@@ -501,15 +496,9 @@ function Shell({ children }) {
           <Link view="home" aria-label={tr("ROSE PULSE home")}>
             <Brand />
           </Link>
-          {(route.view === "home" ? role === "organizer" || role === "leader"
-            : !["events", "event", "login", "signup", "help"].includes(route.view)) && (
-            <p className="masthead-title">{route.view === "home"
-              ? tr(role === "organizer" ? "Organizer workspace" : "Leader workspace")
-              : tr(items.find(item => item.view === route.view)?.label || "ROSE · PULSE")}</p>
-          )}
         </header>
         <div className="toolbar">
-          {!taskView && route.view !== "home" && <form className="search" role="search" onSubmit={submitSearch}>
+          {!taskView && route.view !== "home" && route.view !== "event" && <form className="search" role="search" onSubmit={submitSearch}>
             <Icon name="search" size={18} />
             <label className="sr-only" htmlFor="global-search">
               {tr("Search events")}
@@ -665,29 +654,12 @@ function Shell({ children }) {
   );
 }
 export const eventDisplayState = event => event.workflow?.state || event.status;
-function applicationAvailability(event, now) {
-  if (event.status?.toLowerCase() === "completed" || Date.parse(event.end_time) <= now) return "Event ended";
-  if (event.status?.toLowerCase() !== "active" || (event.workflow && event.workflow.state !== "published")) return "Applications closed";
-  if (Date.parse(event.workflow?.registration_opens_at) > now) return "Registration has not opened";
-  if (Date.parse(event.workflow?.registration_closes_at) < now) return "Applications closed";
-  return "Applications open";
-}
-function useAvailability(event) {
-  const [now, setNow] = useState(Date.now);
-  const opens = event?.workflow?.registration_opens_at, closes = event?.workflow?.registration_closes_at, end = event?.end_time;
-  useEffect(() => {
-    const update = () => setNow(Date.now());
-    const next = [Date.parse(opens), Date.parse(closes) + 1, Date.parse(end)].filter(t => t > now);
-    const timer = next.length ? window.setTimeout(update, Math.min(2147483647, Math.max(1, Math.min(...next) - Date.now()))) : null;
-    window.addEventListener("focus", update);
-    document.addEventListener("visibilitychange", update);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("focus", update);
-      document.removeEventListener("visibilitychange", update);
-    };
-  }, [opens, closes, end, now]);
-  return event && applicationAvailability(event, now);
+function AvailabilityBadge({availability, event}) {
+  const open = availability === "Applications open";
+  const full = open && onlineFull(event);
+  return <span className={`status availability ${full ? "status-waiting" : open ? "status-active" : ""}`}>
+    {tr(full ? "Waiting list open" : availability)}
+  </span>;
 }
 function RegistrationWindow({event}) {
   const workflow = event.workflow;
@@ -718,19 +690,18 @@ function EventImage({ event, className = "", detail = false, index = 0 }) {
   return <DemoImage key={source} className={className} src={source} alt={event.title}
     announceLoading={detail} loading={detail ? "eager" : "lazy"} referrerPolicy="no-referrer" fallback={fallback} />;
 }
-function ReportedPlaces({event}) {
-  const quota = validatedQuota(event.quota);
-  if (!quota || quota.online.approved > quota.online.capacity || quota.offline.approved > quota.offline.capacity) return null;
-  return <div className="small muted">
-    {["online", "offline"].map(pool => {
-      const {approved, capacity, allocatable, offer_holds} = quota[pool];
-      const reliable = Number.isSafeInteger(allocatable) && allocatable >= 0 && allocatable <= capacity - approved - (offer_holds ?? 0);
-      return <p key={pool}>
-        {tr(pool === "online" ? "Online places" : "Offline places")} · {tr("Approved: {{approved}} of {{capacity}}", {approved,capacity})}
-        {offer_holds > 0 && <> · {tr("{{count}} awaiting reply", {count:offer_holds})}</>}
-        {reliable && <> · {tr("Available to allocate: {{places}}", {places:allocatable})}</>}
-      </p>;
-    })}
+function EventSkeleton({detail = false, count = 3}) {
+  return <div role="status">
+    <span className="sr-only">{tr(detail ? "Loading event details…" : "Finding community events…")}</span>
+    {detail ? <div className="event-detail skeleton" aria-hidden="true">
+      <div className="event-intro"><i/><i/><i/></div>
+      <div className="detail-media"><div className="detail-photo"/></div>
+      <div className="detail-layout"><div><i/><i/></div><aside className="detail-action"><i/><i/><i/></aside></div>
+    </div> : <div className="event-grid skeleton" aria-hidden="true">
+      {Array.from({length:count}, (_, index) => <div key={index} className="event-card">
+        <div className="card-image-link"/><div className="card-body"><i/><i/><i/><i/></div>
+      </div>)}
+    </div>}
   </div>;
 }
 export function EventCard({ event }) {
@@ -742,7 +713,7 @@ export function EventCard({ event }) {
       <div className="card-image-link">
         <EventImage event={event} className="card-image" />
         <Link view="event" params={{event:event.public_id}} className="card-image-target" aria-label={tr("View {{title}}", {title:event.title})}/>
-        <span className="image-status"><span className="status">{tr(availability)}</span></span>
+        <span className="image-status"><AvailabilityBadge event={event} availability={availability}/></span>
       </div>
       <div className="card-body">
         <div className="card-decision">
@@ -768,12 +739,11 @@ export function EventCard({ event }) {
         </p>
         </div>
         <div className="card-tools">
-        <details className="card-registration-details"><summary>{tr("Registration details")}</summary>
-          <p>{tr(Date.parse(event.end_time) <= Date.now() ? "Publication status" : "Event status")} · <Status value={eventDisplayState(event)} /></p>
-          <RegistrationWindow event={event}/>
-          <ReportedPlaces event={event}/>
-        </details>
-        {capacity !== null && <p className="card-capacity">{tr(capacity === 1 ? "{{count}} total place · Subject to approval" : "{{count}} total places · Subject to approval", { count: capacity })}</p>}
+          {availability === "Postponed" && <RegistrationWindow event={event}/>}
+          <EventCapacity event={event} compact/>
+          {capacity !== null && <p className={event.quota ? "sr-only" : "card-capacity"}>
+            {tr(capacity === 1 ? "{{count}} total place · Subject to approval" : "{{count}} total places · Subject to approval", {count:capacity})}
+          </p>}
         </div>
         <Link
           className="button card-button"
@@ -792,23 +762,35 @@ export function EventCard({ event }) {
 // Only public catalogue data is cached, scoped to its API and for a short interval.
 const discoveryCache = new WeakMap();
 const discoveryCacheLifetime = 30_000;
-function Events({ home = false }) {
-  const { runtime, route, navigate, auth } = useApp();
-  const [state, setState] = useState({
-    status: "loading",
-    data: null,
-    error: "",
-  });
-  const [reload, setReload] = useState(0);
+
+// Keep one in-flight read when focus and visibilitychange arrive together.
+function useForegroundRefresh(refresh, enabled = true) {
   useEffect(() => {
-    const reread = () => { if (document.visibilityState === "visible") setReload(value => value + 1); };
+    if (!enabled) return;
+    let pending;
+    const reread = () => {
+      if (document.hidden) return;
+      clearTimeout(pending);
+      pending = setTimeout(() => refresh(value => value + 1), 60);
+    };
     window.addEventListener("focus", reread);
     document.addEventListener("visibilitychange", reread);
     return () => {
+      clearTimeout(pending);
       window.removeEventListener("focus", reread);
       document.removeEventListener("visibilitychange", reread);
     };
-  }, []);
+  }, [refresh, enabled]);
+}
+function Events({ home = false }) {
+  const { runtime, route, navigate, auth } = useApp();
+  const [state, setState] = useState(() => {
+    const cached = discoveryCache.get(runtime.api);
+    return cached ? {status:"ready", ...cached, source:runtime.api, error:""}
+      : {status:"loading", data:null, error:""};
+  });
+  const [reload, setReload] = useState(0);
+  useForegroundRefresh(setReload);
   const group = home || (!PRESENTER_TOOLS && route.group === "demo") ? "all" : route.group;
   const [jump, setJump] = useState(String(route.page));
   const restored = useRef(null);
@@ -828,15 +810,14 @@ function Events({ home = false }) {
   useEffect(() => {
     const cached = discoveryCache.get(runtime.api);
     if (reload === 0 && cached && Date.now() - cached.readAt.getTime() < discoveryCacheLifetime) {
-      setState({status: "ready", ...cached, error: ""});
+      setState({status: "ready", ...cached, source:runtime.api, error: ""});
       return;
     }
     const request = new AbortController();
-    setState({
-      status: "loading",
-      data: null,
-      error: "",
-    });
+    setState(prev => prev.data && prev.source === runtime.api
+      ? {...prev, refreshing:true, error:""}
+      : cached ? {status:"ready", ...cached, source:runtime.api, refreshing:true, error:""}
+        : {status:"loading", data:null, error:""});
     readDiscovery(runtime.api, {
         page: 1,
         pageSize: 24,
@@ -850,6 +831,7 @@ function Events({ home = false }) {
           setState({
             status: "ready",
             data,
+            source: runtime.api,
             readAt,
             error: "",
           });
@@ -858,19 +840,21 @@ function Events({ home = false }) {
       .catch((error) => {
         if (!request.signal.aborted && error.kind !== "aborted") {
           discoveryCache.delete(runtime.api);
-          setState({
-            status: "error",
-            data: null,
-            error: error.message,
-          });
+          setState(prev => prev.data
+            ? {...prev, refreshing:false, error:"Showing the last event list. Refresh to try again."}
+            : {status:"error", data:null, error:error.message});
         }
       });
     return () => request.abort();
   }, [runtime, reload]);
+  const previousQuery = useRef(route);
   useEffect(() => {
-    if (state.status === "ready" && Date.now() - state.readAt.getTime() >= discoveryCacheLifetime)
+    if (previousQuery.current === route) return;
+    previousQuery.current = route;
+    if (state.status === "ready" && !state.refreshing &&
+        Date.now() - state.readAt.getTime() >= discoveryCacheLifetime)
       setReload(value => value + 1);
-  }, [page, pageSize, keyword, group]);
+  }, [route, state]);
   useEffect(() => setJump(String(page)), [page]);
   const goPage = (next) =>
     navigate("events", {
@@ -935,16 +919,29 @@ function Events({ home = false }) {
             </Link>
           ) : state.status !== "error" && (
             <button
-              className="button button-quiet button-small"
-              onClick={() => setReload(value => value + 1)}
+              className="button button-quiet button-small refresh-button"
+              disabled={state.refreshing} onClick={() => setReload(value => value + 1)}
             >
               {tr("Refresh")}
             </button>
           )}
         </div>
-        {!home && <nav className="discovery-tabs" aria-label={tr("Event collections")}>
-          {[["all", "All events"], ["community", "Community events"], ["past", "Past events"], ...(PRESENTER_TOOLS ? [["demo", "Practice activities"]] : [])].map(([value, label]) => <Link key={value} view="events" params={{group: value, keyword, page: 1, pageSize}} aria-current={group === value ? "page" : undefined}>{tr(label)}</Link>)}
-        </nav>}
+        {!home && <div className="collection-controls">
+          <nav className="discovery-tabs" aria-label={tr("Event dates")} data-past={group === "past"}>
+            {[["all","Upcoming"], ["past","Past"]].map(([value, label]) =>
+              <Link key={value} view="events" params={{group:value, keyword, page:1, pageSize}}
+                aria-current={(group === "past" ? value === "past" : value === "all" && group !== "demo") ? "page" : undefined}>
+                {tr(label)}
+              </Link>)}
+          </nav>
+          {group !== "past" && matchingCatalogue.some(item => eventGroup(item) === "other") &&
+            <Link view="events" className="text-link" params={{group:group === "community" ? "all" : "community", keyword, page:1, pageSize}}>
+              {tr(group === "community" ? "All categories" : "Community events")}
+            </Link>}
+          {PRESENTER_TOOLS && <Link view="events" className="text-link" params={{group:"demo", keyword, page:1, pageSize}}
+            aria-current={group === "demo" ? "page" : undefined}>{tr("Practice activities")}</Link>}
+        </div>}
+        {state.refreshing && <span className="sr-only" role="status">{tr("Updating events…")}</span>}
         {!home && (
           <div className="browse-controls">
             <p className="muted">
@@ -981,15 +978,10 @@ function Events({ home = false }) {
             )}
           </div>
         )}
-        {state.status === "loading" && (
-          <div className="loading-state" role="status">
-            <span className="spinner" />
-            {tr("Finding community events\u2026")}
-          </div>
-        )}
-        {state.status === "error" && (
+        {state.status === "loading" && <EventSkeleton count={Math.min(pageSize, 6)}/>}
+        {(state.status === "error" || state.error) && (
           <Notice error>
-            {state.error}
+            {tr(state.error)}
             <button
               className="text-button"
               onClick={() => setReload(reload + 1)}
@@ -1000,7 +992,7 @@ function Events({ home = false }) {
         )}
         {state.status === "ready" &&
           (displayedEvents.length ? (
-            <div className="event-grid">
+            <div className="event-grid" aria-busy={!!state.refreshing}>
               {displayedEvents.map((event) => (
                 <EventCard event={event} key={event.public_id} />
               ))}
@@ -1128,47 +1120,66 @@ function useEvent(id) {
       });
     return () => request.abort();
   }, [runtime, id, reload]);
-  useEffect(() => {
-    if (route.view !== "event") return;
-    const reread = () => { if (!document.hidden) setReload(value => value + 1); };
-    window.addEventListener("focus", reread);
-    document.addEventListener("visibilitychange", reread);
-    return () => {
-      window.removeEventListener("focus", reread);
-      document.removeEventListener("visibilitychange", reread);
-    };
-  }, [route.view]);
+  useForegroundRefresh(setReload, route.view === "event");
   useEffect(() => {
     if (state.event) document.title = [eventPresentation(state.event).title, tr(({apply:"Join an event",operations:"Event operations",edit:"Edit event"})[route.view] || "Event details"), "ROSE · PULSE"].join(" | ");
   }, [route.view, state.event, i18n.resolvedLanguage]);
   return [state, () => setReload(value => value + 1)];
 }
-function Quota({ event }) {
-  const quota = validatedQuota(event.quota);
-  return (
-    <div className="quota-summary">
-      <h3>{tr("Registration availability")}</h3>
-      {quota ? (
-        <>
-          {["online","offline"].map(pool => <div key={pool}>
-            <span>{tr(pool === "online" ? "Online places" : "Offline places")}</span>
-            <strong>{tr("{{count}} of {{total}} confirmed", {
-              count:quota[pool].approved, total:quota[pool].capacity
-            })}{quota[pool].offer_holds > 0 && <> · {tr("{{count}} awaiting reply", {count:quota[pool].offer_holds})}</>}</strong>
-          </div>)}
-          <div>
-            <span>{tr("Waiting")}</span>
-            <strong>{quota.waitingCount}</strong>
-          </div>
-        </>
-      ) : (
-        <p className="muted">{tr("Current availability is unavailable.")}</p>
-      )}
-      {event.workflow && quota?.online.capacity > 0 && quota.online.approved + (quota.online.offer_holds ?? 0) >= quota.online.capacity &&
-        applicationAvailability(event,Date.now()) === "Applications open" &&
-        <p className="small">{tr("Full online allocation")}</p>}
-    </div>
-  );
+// Private lookups live only for this verified identity and route. The public
+// discovery cache never receives a booking or application reference.
+function useMyApplication(event, readAt) {
+  const {runtime, auth} = useApp();
+  const [result, setResult] = useState(null);
+  const participant = auth.user?.role === "user" && !auth.identityBlocked;
+  const id = event?.id, publicId = event?.public_id;
+  useEffect(() => {
+    if (!id || !participant) return;
+    let current = true;
+    runtime.withVerifiedAccount(token => runtime.api.getMyRegistrations(token), {roles:["user"]})
+      .then(rows => {
+        const match = rows.find(row => row.event_id === id && (!row.event_public_id || row.event_public_id === publicId));
+        if (current) setResult({readAt, registration:match?.id});
+      })
+      .catch(() => { if (current) setResult({readAt, error:true}); });
+    return () => { current = false; };
+  }, [runtime, auth.revision, auth.user?.id, participant, id, publicId, readAt]);
+  if (!participant) return auth.hasToken && !auth.user ? {error:true} : {};
+  return result?.readAt === readAt && result ? result : {checking:true};
+}
+
+function ExistingApplication({mine, event}) {
+  if (mine.registration) return <Link view="registrations" params={{event:event.public_id, registration:mine.registration}} className="button">
+    {tr("View my application")}<Icon name="arrow" size={17}/>
+  </Link>;
+  if (mine.checking) return <span role="status">{tr("Checking your application…")}</span>;
+  return <div>
+    <p className="small">{tr("We couldn’t check your application.")}</p>
+    <Link view="registrations" className="text-link">{tr("Check applications")}</Link>
+  </div>;
+}
+
+function EventAction({event, availability, state}) {
+  const {auth} = useApp();
+  const mine = useMyApplication(event, state.readAt);
+  const organizer = auth.user?.role === "organizer", leader = auth.user?.role === "leader";
+  const params = {event:event.public_id};
+  if (organizer || leader) {
+    if (organizer && event.organizer_id !== auth.user.id)
+      return <Link view="organizer-events" className="button">{tr("Your events")}</Link>;
+    return (event.workflow || organizer) && <Link view={event.workflow ? "operations" : "manage"} params={params} className="button">
+      {tr(organizer ? "Review applications" : "Leader workspace")}
+    </Link>;
+  }
+  if (mine.registration || mine.checking || mine.error || auth.identityBlocked)
+    return <ExistingApplication mine={mine} event={event}/>;
+  if (availability !== "Applications open") return null;
+  if (state.status !== "ready") return <button className="button" disabled>
+    {tr(state.status === "loading" ? "Updating event…" : "Event details are unavailable.")}
+  </button>;
+  return <Link view="apply" params={params} className="button">
+    {tr(onlineFull(event) ? "Apply for waiting list" : "Apply for this event")}<Icon name="arrow" size={17}/>
+  </Link>;
 }
 function EventDetail() {
   const { route, auth } = useApp();
@@ -1179,25 +1190,19 @@ function EventDetail() {
   const organizer = auth.user?.role === "organizer", leader = auth.user?.role === "leader";
   return (
     <>
-      <Back />
-      {state.status === "loading" && (
-        <div className="loading-state" role="status">
-          <span className="spinner" />
-          {tr("Loading event details\u2026")}
-        </div>
-      )}
-      {state.status === "error" && (
-        <Notice error>
-          {state.error || tr("Event details are unavailable.")}
-          <button className="text-button" onClick={reload}>
-            {tr("Refresh")}
-          </button>
-        </Notice>
-      )}
+      <div className="event-nav">
+        <Back />
+        <button className="text-button refresh-button" disabled={state.status === "loading"} type="button" onClick={reload}>
+          {tr("Refresh")}
+        </button>
+      </div>
+      {state.status === "loading" && !event && <EventSkeleton detail/>}
+      {state.status === "loading" && event && <span role="status" className="sr-only">{tr("Updating event…")}</span>}
+      {state.status === "error" && <Notice error>{state.error || tr("Event details are unavailable.")}</Notice>}
       {event && (
         <article className="event-detail">
           <header className="event-intro">
-            {state.status === "ready" && <span className="status">{tr(availability)}</span>}
+            <AvailabilityBadge event={event} availability={availability}/>
             <h1 lang={event.contentLanguage}>{event.title}</h1>
             <div className="detail-schedule">
               <p><Icon name="calendar" size={18}/>{formatEventSchedule(event)}</p>
@@ -1244,19 +1249,14 @@ function EventDetail() {
               {(organizer || leader) && <p className="timezone-note">
                 {tr(Date.parse(event.end_time) <= Date.now() ? "Publication status" : "Event status")} · <Status value={eventDisplayState(event)} />
               </p>}
-              {state.status === "ready" && <RegistrationWindow event={event} />}
+              <RegistrationWindow event={event}/>
+              <EventShare event={event} referralCode={route.ref}/>
             </div>
-            <aside className="detail-action">
-              {organizer || leader ? (
-                organizer && event.organizer_id !== auth.user.id
-                  ? <Link view="organizer-events" className="button">{tr("Your events")}</Link>
-                  : (event.workflow || organizer) && <Link view={event.workflow ? "operations" : "manage"} params={{event:event.public_id}} className="button">
-                  {tr(organizer ? "Review applications" : "Leader workspace")}
-                </Link>
-              ) : state.status === "ready" && availability === "Applications open" && (
-                <Link view="apply" params={{event:event.public_id}} className="button">{tr("Apply for this event")}<Icon name="arrow" size={17} /></Link>
-              )}
-              {state.status === "ready" && <Quota event={event} />}
+            <aside className="detail-action" aria-busy={state.status === "loading"}>
+              <EventCapacity event={event}/>
+              {availability === "Applications open" && onlineFull(event) && !leader && !organizer &&
+                <p className="muted small">{tr("Full online allocation")}</p>}
+              <div className="event-primary"><EventAction event={event} availability={availability} state={state}/></div>
               {state.status === "ready" && availability === "Applications open" && !event.workflow && !organizer && !leader &&
                 <p className="muted small">{tr("An application does not confirm a place.")}</p>}
               {!event.workflow && <p className="muted small">{tr("Legacy registration. Keep the reference and contact the organizer to check an uncertain submission.")}</p>}
@@ -1276,8 +1276,6 @@ function EventDetail() {
                 )}
             </aside>
           </div>
-          <button className="text-button" type="button" onClick={reload}>{tr("Refresh")}</button>
-          <EventShare event={event} referralCode={route.ref} />
         </article>
       )}
     </>
@@ -1895,13 +1893,22 @@ function OperationsEntry({children}) {
 function Apply() {
   const { route,runtime,auth,navigate } = useApp();
   const [state, reload] = useEvent(route.event);
+  const mine = useMyApplication(state.event, state.readAt);
+  if (!state.event && state.status === "loading") return <EventSkeleton detail/>;
+  if (state.event && auth.user?.role === "user" && (mine.registration || mine.checking || mine.error || auth.identityBlocked))
+    return <section>
+      <Back event={route.event}/>
+      <Heading title={eventPresentation(state.event).title}/>
+      <ExistingApplication mine={mine} event={state.event}/>
+      {mine.error && <button className="text-button" onClick={reload}>{tr("Refresh")}</button>}
+    </section>;
   if(state.event?.workflow)return <JourneyWorkspace runtime={runtime} auth={auth} initialEvent={route.event} initialRef={route.ref} initialPublicEvent={eventPresentation(state.event)} navigate={navigate}/>;
   return (
     <>
       <Back event={route.event} />
-      <p className="small muted">{tr("Fictional event. Sample details only.")}</p>
+      <p className="small muted">{tr("Sample details only.")}</p>
       <Heading
-        title={tr("Join this event")}
+        title={tr(onlineFull(state.event) ? "Apply for waiting list" : "Join this event")}
       >
         {state.event
           ? state.event.title
@@ -1956,7 +1963,8 @@ function Application({ event }) {
   const anonymous =
     !auth.user && !auth.hasToken && !auth.checking && !auth.identityBlocked;
   const allowed = (guest && anonymous) || auth.user?.role === "user";
-  const active = useAvailability(event) === "Applications open";
+  const availability = useAvailability(event);
+  const active = availability === "Applications open";
   useEffect(() => {
     const form = applicationForm.current;
     if (!form || !draft || !allowed || guest) return;
@@ -2216,7 +2224,7 @@ function Application({ event }) {
                     type="submit"
                     disabled={documentsBlocked}
                   >
-                    {tr("Submit application")}
+                    {tr(state.status === "submitting" ? "Submitting…" : onlineFull(event) ? "Apply for waiting list" : "Submit application")}
                     <Icon name="arrow" size={17} />
                   </button>
                 </fieldset>
@@ -2228,7 +2236,7 @@ function Application({ event }) {
       <aside className="application-context">
         <EventImage event={event} />
         <div>
-          <Status value={eventDisplayState(event)} />
+          <AvailabilityBadge event={event} availability={availability}/>
           <h3>{event.title}</h3>
           <p className="event-meta">
             <Icon name="calendar" size={16} />
@@ -2238,7 +2246,7 @@ function Application({ event }) {
             <Icon name="location" size={16} />
             {event.location}
           </p>
-          <Quota event={event} />
+          <EventCapacity event={event} />
           <p className="small muted">{tr("Legacy registration. Keep the reference and contact the organizer to check an uncertain submission.")}</p>
         </div>
       </aside>

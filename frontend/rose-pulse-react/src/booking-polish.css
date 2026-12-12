@@ -1,0 +1,166 @@
+/* Booking progress uses only recorded milestones and a single current decision. */
+.booking-summary.review-result {
+  margin-block: 1rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #f2f7f1;
+  color: var(--forest);
+  overflow-wrap: anywhere;
+}
+.booking-timeline {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: .925rem;
+  line-height: 1.5;
+}
+.booking-timeline > li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .2rem .8rem;
+  padding-inline-start: 1.6rem;
+}
+.booking-timeline > li::before {
+  content: "";
+  position: absolute;
+  inset: .35rem auto auto .15rem;
+  width: .625rem;
+  height: .625rem;
+  border-radius: 50%;
+  background: var(--green);
+}
+.booking-timeline > li:not(:last-child) { padding-block-end: .9rem; }
+.booking-timeline > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset: 1.15rem auto -.12rem .4rem;
+  width: .125rem;
+  background: #b9cbbd;
+}
+.booking-timeline > [aria-current]::before {
+  top: .6rem;
+  outline: 3px solid #b9cbbd;
+  outline-offset: 2px;
+}
+.booking-timeline .status {
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.25;
+  white-space: normal;
+  padding: .35rem .8rem;
+}
+.booking-timeline :is(.status-pending, .status-waiting),
+.booking-list .record-main :is(.status-pending, .status-waiting) { color: #66491e; }
+.booking-timeline time, .booking-detail .booking-date, .booking-list-meta {
+  font-size: .875rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.booking-summary .booking-timeline p { flex-basis: 100%; margin: .25rem 0 0; }
+.booking-toolbar, .booking-list-meta, .booking-preference-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+}
+.booking-toolbar, .booking-list-meta { justify-content: space-between; }
+.booking-toolbar { margin-block: .5rem 1rem; }
+.booking-toolbar .text-button { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; }
+.booking-list-meta :is(p, small) { margin: 0; font-size: inherit; }
+.booking-list .registration-status-filter { min-width: 0; flex: 1 1 9.5rem; }
+.booking-list .booking-event-filter, .booking-list .booking-search { flex-basis: 13rem; }
+.booking-list .registration-status-filter :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #b9cbbd;
+  border-radius: 10px;
+  background: white;
+  font: inherit;
+  font-weight: normal;
+  font-size: 1rem;
+  color: var(--forest);
+}
+.booking-list .refresh-records .spinner { width: 16px; height: 16px; margin: 0; }
+.booking-list .registration-list[aria-busy="true"] { opacity: .8; }
+.booking-list .registration-row { border-radius: 16px; border-color: var(--line); }
+.booking-list .registration-row .record-actions { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.booking-list .record-actions .button { white-space: normal; overflow-wrap: anywhere; }
+.booking-list .registration-row .record-main > .status { white-space: normal; }
+.booking-list .participant-record-meta { margin-block: .35rem 0; }
+.booking-list .registration-footnote { font-size: .875rem; color: var(--muted); }
+.booking-loader { display: grid; gap: .75rem; font-size: .875rem; color: var(--muted); }
+.booking-loader > div {
+  min-height: 10rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background:
+    linear-gradient(var(--soft), var(--soft)) 1rem 1.25rem / 50% 1.25rem no-repeat,
+    linear-gradient(var(--soft), var(--soft)) 1rem 3.5rem / 28% 1.5rem no-repeat,
+    linear-gradient(var(--soft), var(--soft)) 1rem 6.5rem / 66% 1rem no-repeat, white;
+}
+
+/* The native switch stages a choice. Only the explicit save can alter consent. */
+.participant-waitlist.booking-waitlist { border: 0; border-radius: 16px; }
+.participant-waitlist-preference .booking-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  min-height: 44px;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--forest);
+  cursor: pointer;
+}
+.booking-switch > input[type="checkbox"][role="switch"] {
+  appearance: none;
+  flex: none;
+  width: 48px;
+  min-width: 48px;
+  height: 28px;
+  min-height: 28px;
+  margin: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--muted);
+  cursor: pointer;
+}
+.booking-switch > input[role="switch"]::before {
+  content: "";
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: white;
+}
+.booking-switch > input[type="checkbox"][role="switch"]:checked { background: var(--green); }
+.booking-switch > input[role="switch"]:checked::before { transform: translateX(20px); }
+.booking-switch > input[role="switch"]:focus-visible { outline: 3px solid var(--green); outline-offset: 4px; }
+.booking-switch > input[role="switch"]:disabled { opacity: .6; cursor: not-allowed; }
+.booking-preference-actions { font-size: .9rem; color: var(--muted); }
+.booking-preference-actions .button { min-height: 44px; white-space: normal; }
+.participant-waitlist-preference .participant-consent-help { margin-block: .35rem .65rem; line-height: 1.5; }
+@media (prefers-reduced-motion: no-preference) {
+  .booking-switch > input[role="switch"] { transition: background-color 180ms ease; }
+  .booking-switch > input[role="switch"]::before { transition: transform 180ms ease; }
+  .booking-preference-actions [role="status"] { animation: booking-feedback 180ms ease; }
+  @keyframes booking-feedback { from { opacity: .35; transform: translateY(2px); } }
+}
+@media (forced-colors: active) {
+  .booking-switch > input[type="checkbox"][role="switch"] { appearance: auto; }
+  .booking-switch > input[role="switch"]::before { display: none; }
+}
+@media (max-width: 540px) {
+  .booking-summary.review-result { padding: .85rem; }
+  .booking-timeline time { flex-basis: 100%; }
+  .booking-list .registration-row .record-actions { gap: .5rem; }
+  .booking-list .registration-row .record-main { flex: none; }
+  .booking-list .booking-event-filter, .booking-list .booking-search { flex-basis: 100%; }
+}

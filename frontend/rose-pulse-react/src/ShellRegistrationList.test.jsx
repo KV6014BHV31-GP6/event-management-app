@@ -1,7 +1,7 @@
 import React, { useSyncExternalStore } from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { ShellRegistrationList } from "./ShellRegistrationList.jsx";
+import { BookingSummary, ShellRegistrationList } from "./ShellRegistrationList.jsx";
 import { createRegistrationsController } from "../../live/registrations-page.mjs";
 import { observableController } from "./service.js";
 import { demoTransport } from "./demo-transport.js";
@@ -273,4 +273,79 @@ it.each([false, true])("B06: blocks participant cancellation when the server den
   setup([{...record, status:"approved", can_cancel:false, checked_in:!settled, settled}]);
   expect(await screen.findByRole("button", {name:"Cancel"})).toBeDisabled();
   expect(screen.queryByRole("button", {name:"Confirm cancellation"})).toBeNull();
+});
+
+describe("shared application status", () => {
+  it("keeps an eligible booking on the waiting list until the server actually confirms it", () => {
+    const waiting = {...record, status:"waiting", waitlist_position:3, reviewed_at:"2026-12-01T01:00:00Z"};
+    const {rerender} = render(<BookingSummary record={waiting} booking="waitlisted" review={{state:"eligible"}}/>);
+    const card = screen.getByRole("region", {name:"Booking updates"});
+    expect(within(card).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(card).getByText("Review passed")).toBeVisible();
+    expect(card.querySelectorAll("time")).toHaveLength(2);
+    expect(card.querySelector('[aria-current="step"] .status')).toHaveTextContent("Waiting list");
+    expect(within(card).getByText(/Waiting list position/)).toHaveTextContent("3");
+    expect(within(card).queryByText(/Confirmed/)).toBeNull();
+    rerender(<BookingSummary record={{...waiting, status:"approved", confirmation_method:"automatic"}}
+      booking="confirmed" review={{state:"eligible"}}/>);
+    expect(card.querySelectorAll(".status")).toHaveLength(1);
+    expect(card.querySelector('[aria-current="step"] .status')).toHaveTextContent("Automatically confirmed");
+    expect(within(card).queryByText(/Waiting list position/)).toBeNull();
+  });
+
+  it("prioritises requested changes over pending and omits unverified times", () => {
+    render(<BookingSummary record={{...record, created_at:"malformed"}} booking="pending"
+      review={{state:"correction_requested", reason:"Please update your application."}}/>);
+    const card = screen.getByRole("region", {name:"Booking updates"});
+    expect(within(card).getByText("Correction requested")).toBeVisible();
+    expect(within(card).getByText(/Please update your application/)).toBeVisible();
+    expect(within(card).queryByText("Pending review")).toBeNull();
+    expect(within(card).queryByText("Review passed")).toBeNull();
+    expect(card.querySelector("time")).toBeNull();
+  });
+
+  it("expires the current hold without inventing a confirmation or changing queue order", async () => {
+    vi.useFakeTimers();
+    try {
+      const offer = {state:"offered", expires_at:new Date(Date.now()+2500).toISOString()};
+      render(<BookingSummary record={{...record,status:"waiting"}} booking="offered" offer={offer}/>);
+      expect(screen.getByText("Place on hold")).toBeVisible();
+      await act(async () => {vi.advanceTimersByTime(3000);});
+      expect(screen.getByText("Offer expired")).toBeVisible();
+      expect(screen.queryByText("Confirmed")).toBeNull();
+    } finally {vi.useRealTimers();}
+  });
+
+  it("searches only the current organiser list by name or reference without sending search terms", async () => {
+    const {session} = setup([record, {...record, id:second, first_name:"Second"}], {organizer:true});
+    await screen.findByText(second);
+    const input = screen.getByRole("searchbox", {name:"Name or reference"});
+    fireEvent.change(input, {target:{value:"second participant"}});
+    expect(screen.queryByText(id)).toBeNull();
+    expect(screen.getByText(second)).toBeInTheDocument();
+    fireEvent.change(input, {target:{value:id}});
+    expect(screen.getByText(id)).toBeInTheDocument();
+    expect(screen.queryByText(second)).toBeNull();
+    fireEvent.change(input, {target:{value:"synthetic phone"}});
+    expect(screen.getByText("No matching applications")).toBeVisible();
+    fireEvent.click(screen.getByRole("button",{name:"Clear search"}));
+    expect(input).toHaveFocus();
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+    expect(session.getOrganizerRegistrations.mock.calls).toEqual([[{}]]);
+  });
+
+  it("retains inert rows only during same-scope reads and removes them on a failed verification", async () => {
+    const {session} = setup([record]);
+    await screen.findByText(id);
+    let finish;
+    session.getMyRegistrations.mockImplementationOnce(() => new Promise(resolve => {finish = resolve;}));
+    fireEvent.click(screen.getByRole("button",{name:"Refresh"}));
+    expect(screen.getByText(record.event_title)).toBeVisible();
+    expect(screen.getByText(record.event_title).closest(".registration-list")).toHaveAttribute("inert");
+    expect(screen.getByRole("button",{name:"View"})).toBeDisabled();
+    await act(async () => finish([{...record, created_by_user_id:"other"}]));
+    expect(screen.queryByText(id)).toBeNull();
+    expect(screen.queryByText(record.event_title)).toBeNull();
+    expect(screen.getByText(/registration response could not be verified/)).toBeVisible();
+  });
 });

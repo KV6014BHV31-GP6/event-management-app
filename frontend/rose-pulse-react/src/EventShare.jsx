@@ -161,11 +161,15 @@ export default function EventShare({ event, referralCode }) {
     }
   };
   return (
-    <section className="event-share">
-      <h3>{tr("Share this event")}</h3>
+    <section className="event-share" aria-label={tr("Share this event")}>
+      <h3 className="sr-only">{tr("Share this event")}</h3>
       <div className="form-actions share-primary">
         {canAddToCalendar(event) && <button type="button" className="button button-quiet button-small"
           onClick={() => downloadEventCalendar(event, url)}>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5"/>
+          </svg>
           {tr("Add to calendar")}
         </button>}
         <button type="button" className="button button-quiet button-small"

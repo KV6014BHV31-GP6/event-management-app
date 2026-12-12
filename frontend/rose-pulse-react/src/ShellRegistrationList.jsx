@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import "./participant.css";
+import "./booking-polish.css";
 import { locale, tr } from "./i18n/index.js";
 import { ParticipantWaitlist } from "./ParticipantWaitlist.jsx";
 import { createJourneyClient } from "./journey-api.js";
@@ -67,18 +68,17 @@ function OfferExpiry({expiresAt, zone}) {
     : tr("Refresh this application to confirm the current offer.")}</p>;
 }
 
-function RecordOutcome({ record }) {
-  if (record.status === "rejected" || record.review_state === "correction_requested" || record.correction_reason) {
-    return <p>{tr("Review reason")} &middot; {record.correction_reason || record.review_reason || tr("No reason provided")}</p>;
-  }
-  if (record.status === "waiting") {
-    return <><p>{Number.isInteger(record.waiting_position) && record.waiting_position > 0
-      ? <>{tr("Waiting list position")} &middot; {record.waiting_position}</>
-      : tr("Waiting")}</p>
-      {record.offer?.state === "offered" && record.offer.expires_at && <OfferExpiry expiresAt={record.offer.expires_at} zone={record.event_timezone}/>}
-    </>;
-  }
-  return null;
+function ReviewReason({record, reason}) {
+  const message = reason || record.correction_reason || record.review_reason;
+  if (!message && record.status !== "rejected" && record.review_state !== "correction_requested") return null;
+  return <p>{tr("Review reason")} · {message || tr("No reason provided")}</p>;
+}
+
+function WaitingPosition({record}) {
+  const position = record.waitlist_position ?? record.waiting_position;
+  return record.status === "waiting" && !record.offer_expired && !record.offer &&
+    Number.isSafeInteger(position) && position > 0
+    ? <p>{tr("Waiting list position")} · {position}</p> : null;
 }
 
 function CancellationAction({record, managed, runtime, auth, controller, organizer, busy, uncertain, onCancel}) {
@@ -128,26 +128,73 @@ function ApplicationMetadata({organizer, children}) {
   </details>;
 }
 
-function BookingStatus({record, Status}) {
-  const offer = record.status === "waiting" && record.offer?.state === "offered";
-  const expiry = offer ? Date.parse(record.offer.expires_at) : NaN;
+// The operations endpoint reports booking_state, while the record list uses status.
+function BookingStatus({record, booking = record.status, review, offer = record.offer, staff}) {
+  const waiting = ["waiting", "waitlisted", "offered"].includes(booking);
+  const held = waiting && (booking === "offered" || offer?.state === "offered");
+  const expiry = held ? Date.parse(offer?.expires_at) : NaN;
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    if (!Number.isFinite(expiry) || expiry <= Date.now()) return;
-    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(expiry - Date.now() + 1, 2147483647));
-    return () => window.clearTimeout(timer);
+    if (!Number.isFinite(expiry) || expiry <= now) return;
+    const update = () => setNow(Date.now());
+    const timer = window.setTimeout(update, Math.min(expiry - Date.now() + 1, 2147483647));
+    window.addEventListener("focus", update);
+    return () => { window.clearTimeout(timer); window.removeEventListener("focus", update); };
   }, [expiry, now]);
-  const label = record.status === "waiting" && record.offer_expired ? tr("Offer expired")
-    : offer && !Number.isFinite(expiry) ? tr("Refresh to check the offer")
-    : offer ? (expiry > now ? tr("Place on hold") : tr("Offer expired"))
-    : record.status === "approved" && record.confirmation_method === "automatic" ? tr("Automatically confirmed")
-    : record.status === "approved" && record.confirmation_method === "accepted" ? tr("Confirmed") : null;
-  return label ? <span className={"status status-" + record.status}>{label}</span> : <Status value={record.status} />;
+  let label = tr("Unknown"), tone = "unknown";
+  if (waiting) {
+    tone = "waiting";
+    if (record.offer_expired || (held && expiry <= now)) label = tr("Offer expired");
+    else if (held) label = Number.isFinite(expiry) ? tr("Place on hold") : tr("Refresh to check the offer");
+    else label = staff && booking === "waiting" ? tr("Waiting") : tr("Waiting list");
+  } else if (booking === "pending") {
+    tone = "pending";
+    label = (review?.state ?? record.review_state) === "correction_requested" || record.correction_reason
+      ? tr("Correction requested") : tr("Pending review");
+  } else if (booking === "approved" || booking === "confirmed") {
+    tone = "approved";
+    label = record.confirmation_method === "automatic" ? tr("Automatically confirmed")
+      : booking === "approved" && staff && !record.confirmation_method ? tr("Approved") : tr("Confirmed");
+  } else if (booking === "cancelled" || booking === "rejected") {
+    tone = booking;
+    label = booking === "cancelled" ? tr("Cancelled") : tr("Rejected");
+  }
+  return <span className={"status status-" + tone}>{label}</span>;
 }
 
-export function ShellRegistrationList({ organizer, runtime, auth, route, navigate, useController, Notice, Status, Link, Icon, titleCase, eventContext }) {
+function TimelineDate({value, zone}) {
+  const label = recordDate(value, zone);
+  return label === tr("Unavailable") ? null : <time dateTime={value}>{label}</time>;
+}
+
+export function BookingSummary({record, booking = record.status, review, reason, offer = record.offer, zone = record.event_timezone, staff = false}) {
+  const submitted = recordDate(record.created_at, zone) !== tr("Unavailable");
+  const reviewed = (review?.state ?? record.review_state) === "eligible" &&
+    ["waiting", "waitlisted", "offered", "approved", "confirmed"].includes(booking);
+  const pending = booking === "pending" && (review?.state ?? record.review_state) !== "correction_requested" && !record.correction_reason;
+  const currentDate = booking === "cancelled" ? record.cancelled_at :
+    ["waiting", "waitlisted"].includes(booking) && !offer && !record.offer_expired ? record.waitlisted_at : null;
+  return <section className="booking-summary review-result" aria-label={tr("Booking updates")}>
+    <ol className="booking-timeline">
+      {submitted && <li><span>{tr("Submitted on")}</span><TimelineDate value={record.created_at} zone={zone}/></li>}
+      {reviewed && <li><span>{tr("Review passed")}</span><TimelineDate value={record.reviewed_at} zone={zone}/></li>}
+      <li aria-current="step">
+        <BookingStatus {...{record, booking, review, offer, staff}}/>
+        {currentDate && <TimelineDate value={currentDate} zone={zone}/>}
+        <ReviewReason record={record} reason={review?.reason || reason}/>
+        <WaitingPosition record={record}/>
+        {!staff && pending && <p>{tr("Waiting for the organiser to review your application.")}</p>}
+        {record.arrived === true && <p>{tr("Checked in")}</p>}
+      </li>
+    </ol>
+  </section>;
+}
+
+export function ShellRegistrationList({ organizer, runtime, auth, route, navigate, useController, Notice, Link, Icon, titleCase, eventContext }) {
   const selected = route.registration;
   const [eventFilter, setEventFilter] = useState(route.event || "");
+  const [search, setSearch] = useState("");
+  const searchInput = useRef(null);
   const listRoute = useRef(route.event);
   useEffect(() => {
     if (!selected && listRoute.current !== route.event) {
@@ -292,7 +339,18 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
       }
     }
   }, [selected, state.status]);
-  const busy = controller.busy || cancelBusy;
+  const loading = state.status === "loading";
+  const busy = controller.busy || cancelBusy || loading;
+  // Only the same verified list can stay visible, inert, during a background read.
+  // Never cache a private detail, carry rows over an account change or retain failures.
+  const scope = !selected && !auth.checking && !auth.identityBlocked && auth.user?.id &&
+    JSON.stringify([auth.user.id, auth.user.role, auth.revision, view, route.event, state.filter]);
+  const [lastList, setLastList] = useState(null);
+  useEffect(() => {
+    if (scope && state.status === "ready") setLastList({scope, rows: state.records});
+    else if (!scope || state.status !== "loading") setLastList(null);
+  }, [state.status, state.records, scope]);
+  const refreshing = Boolean(loading && scope && lastList?.scope === scope && lastList.rows.length);
   const [lastRead, setLastRead] = useState(null);
   useEffect(() => {
     if (state.status === "ready") setLastRead(new Date());
@@ -309,7 +367,7 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [controller, busy, confirm, selected, state.status]);
-  const timestamp = organizer && lastRead && state.status === "ready" && <p className="small muted">{tr("Last read")} &middot; <time
+  const timestamp = organizer && lastRead && (state.status === "ready" || refreshing) && <p className="small muted">{tr("Last read")} &middot; <time
     dateTime={lastRead.toISOString()}>{lastRead.toLocaleTimeString(locale())}</time></p>;
   const candidate = state.status === "ready" && state.records.find(row =>
     row.id === selected && (organizer || row.created_by_user_id === auth.user?.id));
@@ -361,12 +419,15 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
     const managedReview = detail && publicId && canReviewManaged(detail);
     const memberBooking = !organizer && auth.user?.role === "user" && !auth.checking && !auth.identityBlocked &&
       readMember && managedReview && validRegistrationId(detail.id) && /^[A-Za-z0-9_-]{21}$/.test(publicId);
-    return <section className="form-surface record-detail" aria-labelledby="application-detail-title">
+    return <section className="form-surface record-detail booking-detail" aria-labelledby="application-detail-title">
       <h1 id="application-detail-title" ref={detailHeading} tabIndex={-1}>{tr("Application details")}</h1>
-      <button className="button button-quiet" onClick={() => {
-        if (window.history.state?.fromApplicationList) window.history.back();
-        else navigate(view, {event: route.event});
-      }}>{tr("Back to applications")}</button>
+      <div className="booking-toolbar">
+        <button className="text-button" onClick={() => {
+          if (window.history.state?.fromApplicationList) window.history.back();
+          else navigate(view, {event: route.event});
+        }}><Icon name="back" size={16}/>{tr("Back to applications")}</button>
+        <button className="button button-quiet button-small" disabled={busy} onClick={() => controller.load("")}>{tr("Refresh")}</button>
+      </div>
       <Notice error={state.status === "error" || state.detailStatus === "error"}>
         {state.message || state.detailMessage}
       </Notice>
@@ -375,16 +436,17 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
           ? <Notice error>{tr("Event details are unavailable.")} <button className="text-button" onClick={() => setEventRetry(n => n + 1)}>{tr("Retry")}</button></Notice>
           : <p role="status">{tr("Loading event details\u2026")}</p>)
         : <Notice error>{tr("This application is unavailable.")}</Notice>)}
-      <button className="button button-quiet" disabled={busy || state.status === "loading"} onClick={() => controller.load("")}>{tr("Refresh")}</button>
       {timestamp}
       {readMember && memberRead?.listed !== listed && <p role="status">{tr("Loading registration details\u2026")}</p>}
       {readMember && memberRead?.listed === listed && memberRead.error && <Notice error>{tr("The registration details could not be verified.")}</Notice>}
       {detail && <>
         <h2>{detail.event_title || listed.event_title || tr("Community event application")}</h2>
-        {!organizer && <div className="participant-detail-summary">
-          <BookingStatus record={detail} Status={Status}/>
-          {detail.event_start_time && <p>{tr("Event date")} · {recordDate(detail.event_start_time, detail.event_timezone)}</p>}
-        </div>}
+        {detail.event_start_time && <p className="booking-date">{tr("Event date")} · {recordDate(detail.event_start_time, detail.event_timezone)}</p>}
+        <BookingSummary record={detail} staff={organizer}/>
+        {detail.status === "waiting" && (organizer || !readMember) && detail.offer?.state === "offered" &&
+          <OfferExpiry expiresAt={detail.offer.expires_at} zone={detail.event_timezone}/>}
+        {memberBooking && <Link view="operations" params={{event: publicId, registration: detail.id}}
+          className="button button-small">{tr("Continue saved application")}</Link>}
         <ApplicationMetadata organizer={organizer}><dl className="receipt">
           <dt>{tr("Reference")}</dt>
           <dd>{detail.id}</dd>
@@ -396,13 +458,10 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
               .filter(Boolean)
               .join(" ") || tr("Name unavailable")}
           </dd>
-          {organizer && <><dt>{tr("Status")}</dt><dd><BookingStatus record={detail} Status={Status}/></dd></>}
           <dt>{tr("Income group (optional)")}</dt>
           <dd>{storedIncomeLabel(detail, groupOptions)}</dd>
           <dt>{tr("Channel")}</dt>
           <dd>{channelLabel(detail.channel, titleCase)}</dd>
-          <dt>{tr("Submitted on")}</dt><dd>{recordDate(detail.created_at, detail.event_timezone)}</dd>
-          {organizer && detail.event_start_time && <><dt>{tr("Event date")}</dt><dd>{recordDate(detail.event_start_time, detail.event_timezone)}</dd></>}
           {[
             ["Age group", detail.age_group_code && storedAgeLabel(detail, groupOptions)], ["Date of birth", detail.date_of_birth],
             ["Gender", detail.gender && titleCase(detail.gender)], ["Phone", detail.phone],
@@ -412,12 +471,9 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
           ].filter(([,value]) => value != null && value !== "" && value !== false).map(([label,value]) =>
             <React.Fragment key={label}><dt>{tr(label)}</dt><dd>{value}</dd></React.Fragment>)}
         </dl></ApplicationMetadata>
-        {(organizer || detail.status !== "waiting" || !readMember) && <RecordOutcome record={detail} />}
         {!organizer && readMember && memberDetail && typeof detail.can_cancel === "boolean" && auth.user?.role === "user" && validRegistrationId(detail.id) &&
           <ParticipantWaitlist key={detail.id + ':' + auth.revision} runtime={runtime} auth={auth} registrationId={detail.id}
             navigate={navigate} initialOutcome={detail} eventTimeZone={detail.event_timezone} onChanged={() => controller.load("")}/>}
-        {memberBooking && <Link view="operations" params={{event: publicId, registration: detail.id}}
-          className="button button-small">{tr("Continue saved application")}</Link>}
         <CopyApplication key={detail.id} record={detail} titleCase={titleCase} readAt={lastRead}/>
         {organizer && detail.status === "pending" && managedReview && validRegistrationId(detail.id) && (
           <Link view="operations" params={{ event: publicId, registration: detail.id }}
@@ -438,13 +494,19 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
     </section>;
   }
   const eventKey = row => row.event_public_id || String(row.event_id);
-  const decorated = state.records.map(displayRecord);
+  const visibleRows = refreshing ? lastList.rows : state.records;
+  const decorated = visibleRows.map(displayRecord);
   if (!organizer) decorated.sort((a,b) => Number(b.offer?.state === "offered" && Date.parse(b.offer.expires_at) > Date.now()) - Number(a.offer?.state === "offered" && Date.parse(a.offer.expires_at) > Date.now()));
-  const records = organizer && eventFilter ? decorated.filter(row => eventKey(row) === eventFilter) : decorated;
+  const query = organizer ? search.trim().toLocaleLowerCase(locale()) : "";
+  const records = decorated.filter(row => {
+    if (organizer && eventFilter && eventKey(row) !== eventFilter) return false;
+    return !query || [row.first_name, row.last_name, row.id].filter(Boolean).join(" ").toLocaleLowerCase(locale()).includes(query);
+  });
   const eventOptions = new Map(decorated.map(row => [eventKey(row), row.event_title || String(row.event_id)]));
   return (
-    <section className="registrations">
-      {organizer && <label className="field"><span>{tr("Filter by event")}</span><select value={eventFilter}
+    <section className="registrations booking-list">
+      <div className="registration-filters">
+      {organizer && <label className="registration-status-filter booking-event-filter"><span>{tr("Filter by event")}</span><select value={eventFilter}
         onChange={e => {
           const next = e.target.value;
           setEventFilter(next);
@@ -453,7 +515,10 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
         {eventFilter && !eventOptions.has(eventFilter) && <option value={eventFilter}>{eventFilter}</option>}
         {[...eventOptions].map(([id,title]) => <option value={id} key={id}>{title}</option>)}
       </select></label>}
-      <div className="registration-filters">
+      {organizer && <label className="registration-status-filter booking-search">
+        <span>{tr("Name or reference")}</span>
+        <input type="search" autoComplete="off" ref={searchInput} value={search} onChange={e => setSearch(e.target.value)}/>
+      </label>}
         <label className="registration-status-filter" htmlFor="registrations-status-filter">
           <span>{tr("Status")}</span>
           <select id="registrations-status-filter" value={state.filter} disabled={busy}
@@ -462,18 +527,23 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
               <option key={status} value={status}>{status ? titleCase(status) : tr("All")}</option>)}
           </select>
         </label>
-        <button className="refresh-records" disabled={busy} onClick={() => controller.load()}>
-          <Icon name="calendar" size={16} />{tr("Refresh")}
+        <button className="refresh-records" aria-busy={loading} disabled={busy} onClick={() => controller.load()}>
+          {loading ? <span className="spinner" aria-hidden="true"/> : <Icon name="calendar" size={16}/>}
+          {tr("Refresh")}
         </button>
       </div>
-      <Notice error={state.status === "error"}>{state.message}</Notice>
-      {timestamp}
+      <Notice error={state.status === "error"}>{["error", "blocked"].includes(state.status) && state.message}</Notice>
+      {organizer && (state.status === "ready" || refreshing) && <div className="booking-list-meta">
+        <small role="status">{tr("Bookings shown")} · {records.length}</small>
+        {timestamp}
+      </div>}
       <Notice error={state.actionError}>{state.actionMessage}</Notice>
       <Notice>{cancelMessage}</Notice>
-      {state.status === "loading" && (
-        <div className="loading-state">
-          <span className="spinner" />
-          {tr("Reading your registrations\u2026")}
+      {refreshing && <span className="sr-only" role="status">{tr("Reading your registrations…")}</span>}
+      {loading && !refreshing && (
+        <div className="booking-loader" role="status">
+          <span>{tr("Reading your registrations\u2026")}</span>
+          <div aria-hidden="true"/><div aria-hidden="true"/>
         </div>
       )}
       {eventFilter === route.event && needsEvent && !scopedEvent &&
@@ -483,12 +553,12 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
       {state.status === "ready" && !records.length && !(eventFilter === route.event && needsEvent && !scopedEvent) && (
         <div className="empty-state">
           <Icon name="ticket" size={38} />
-          <h2>{tr("No registrations here yet")}</h2>
-          <p>
-            {state.filter
-              ? tr("Try a different status.")
-              : tr("Find an event and start your next community moment.")}
-          </p>
+          <h2>{query || eventFilter || state.filter ? tr("No matching applications") : tr("No registrations here yet")}</h2>
+          {query ? <button type="button" className="text-button" onClick={() => {
+            setSearch(""); searchInput.current?.focus();
+          }}>{tr("Clear search")}</button>
+            : state.filter ? <p>{tr("Try a different status.")}</p>
+            : !organizer && <p>{tr("Find an event and start your next community moment.")}</p>}
           {!organizer && (
             <Link view="events" className="button">
               {tr("Browse events")}
@@ -497,7 +567,7 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
           )}
         </div>
       )}
-      <div className="registration-list" ref={list}>
+      <div className="registration-list" ref={list} aria-busy={loading} inert={refreshing}>
         {records.map((record) => (
           <article className="registration-row" key={record.id}>
             <div className="record-main">
@@ -508,17 +578,20 @@ export function ShellRegistrationList({ organizer, runtime, auth, route, navigat
                       .join(" ") || tr("Participant application")
                   : record.event_title || tr("Community event application")}
               </h3>
-              <BookingStatus record={record} Status={Status}/>
+              <BookingStatus record={record} staff={organizer}/>
+              {organizer && record.event_title && <p>{record.event_title}</p>}
+              {record.event_start_time && <p>{tr("Event date")} &middot; {recordDate(record.event_start_time, record.event_timezone)}</p>}
+              <WaitingPosition record={record}/>
+              {organizer && record.status === "waiting" && record.offer?.state === "offered" &&
+                <OfferExpiry expiresAt={record.offer.expires_at} zone={record.event_timezone}/>}
               <details className="participant-record-meta">
                 <summary>{i18nLanguage() === "ms" ? "Butiran permohonan" : "Application details"}</summary>
                 <p className="record-reference">{tr("Application reference")} · <span>{record.id}</span></p>
                 <p className="small muted">{tr("Submitted on")} &middot; {recordDate(record.created_at, record.event_timezone)} · {channelLabel(record.channel, titleCase)}</p>
               </details>
-              {record.event_start_time && <p>{tr("Event date")} &middot; {recordDate(record.event_start_time, record.event_timezone)}</p>}
-              {organizer && record.event_title && <p>{record.event_title}</p>}
-              {(organizer || record.status !== "waiting") && <RecordOutcome record={record} />}
+              <ReviewReason record={record}/>
               {!organizer && record.status === "waiting" && validRegistrationId(record.id) &&
-                <ParticipantWaitlist key={record.id + ':' + auth.revision} compact runtime={runtime} auth={auth}
+                <ParticipantWaitlist key={record.id + ':' + auth.revision} compact reloadKey={visibleRows} runtime={runtime} auth={auth}
                   registrationId={record.id} initialOutcome={record} eventTimeZone={record.event_timezone} navigate={navigate} onChanged={() => controller.load()}/>}
 
             </div>

@@ -36,7 +36,7 @@ describe("user-triggered public sharing", () => {
   it("builds a canonical URL and includes actual event time and location", () => {
     const share = publicShare(event, origin);
     expect(share.url).toBe(url);
-    expect(share.text).toContain("Fictional educational activity. No medical appointment is booked.");
+    expect(share.text).toContain("Educational activity. No medical appointment is booked.");
     expect(share.text).toContain(event.title);
     expect(share.text).toContain("09:00");
     expect(share.text).toContain("10:00");
@@ -50,7 +50,7 @@ describe("user-triggered public sharing", () => {
     expect(share.url).toBe("");
     expect(share.text).not.toContain("Asia/Kuala_Lumpur");
     expect(share.text).toContain(event.title);
-    expect(share.text).toContain("Fictional educational activity. No medical appointment is booked.");
+    expect(share.text).toContain("Educational activity. No medical appointment is booked.");
   });
 
   it.each(["http://127.0.0.1:5205", "https://localhost", "https://127.0.0.2",
