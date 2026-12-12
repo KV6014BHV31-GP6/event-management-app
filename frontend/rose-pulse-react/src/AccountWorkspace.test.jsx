@@ -4,7 +4,7 @@ import { configure, getConfig, fireEvent, render, screen, waitFor, within } from
 import { AssistedRecovery, ProfileEditor, RecoveryWorkspace } from './AccountWorkspace.jsx';
 import { ACCOUNT_VERSION, RECOVERY_MARKER_KEY, recoveryCode } from './account-api.js';
 import { resources, changeLanguage } from './i18n/index.js';
-import { DEMO_PROFILE } from './demo-transport.js';
+import { PRESENTER_TOOLS } from './demo-transport.js';
 
 const ACTOR = '01K00000000000000000000001';
 const OTHER = '01K00000000000000000000002';
@@ -319,7 +319,12 @@ it('never writes recovery capability or password to any browser storage, URL or 
   expect(diagnostics.includes(privateCapability) || diagnostics.includes(password)).toBe(false);
   const markers=writes.filter(row=>row.area==='localStorage'&&row.key===RECOVERY_MARKER_KEY);
   const modes=writes.filter(row=>row.area==='sessionStorage'&&row.key==='rose.demo.synthetic.network'&&row.value==='connected');
-  expect(markers.length===1&&modes.length===(DEMO_PROFILE?1:0)&&writes.length===1+(DEMO_PROFILE?1:0)).toBe(true);
+  // Staging uses synthetic accounts without the loopback presenter.
+  // Only the enabled presenter may store the network simulation setting.
+  const expectedModeWrites = PRESENTER_TOOLS ? 1 : 0;
+  expect(markers.length).toBe(1);
+  expect(modes.length).toBe(expectedModeWrites);
+  expect(writes.length).toBe(1 + expectedModeWrites);
   // Every observed write must be one of these exact public/reference records; never hide arbitrary writes.
   expect(writes.every(row=>markers.includes(row)||modes.includes(row))).toBe(true);
   let marker;try{marker=JSON.parse(markers[0]?.value);}catch{}

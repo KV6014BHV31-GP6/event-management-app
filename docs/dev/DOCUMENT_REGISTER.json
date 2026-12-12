@@ -1,8 +1,8 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-12T11:27:59.920096+00:00",
-  "reason": "Exercise the refreshed organizer registration picker and assert the exact fixture before document preview",
+  "reviewed_at": "2026-12-12T11:51:10.503394+00:00",
+  "reason": "Verify the exact recovery storage allowlist with and without the synthetic presenter in the same account tests",
   "document_count": 567,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
   "documents": [
@@ -11053,7 +11053,7 @@
     {
       "document_id": "DEMO-DOC-A52F37B73B48C016",
       "path": "frontend/rose-pulse-react/src/AccountWorkspace.test.jsx",
-      "revision": 8,
+      "revision": 9,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -11105,13 +11105,20 @@
           "size_bytes": 32660,
           "superseded_at": "2026-12-12T11:14:11.380641+00:00",
           "reason": "U01 to U24 cross-page booking states, consent, update safety, file handling, responsive UI and bilingual regression coverage"
+        },
+        {
+          "revision": 8,
+          "sha256": "be2ba8afce022ca95a9f7d0db7041c79370a8e9ea17e3a9989369450cafd4c9c",
+          "size_bytes": 32650,
+          "superseded_at": "2026-12-12T11:51:10.503394+00:00",
+          "reason": "Verify the exact recovery storage allowlist with and without the synthetic presenter in the same account tests"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "be2ba8afce022ca95a9f7d0db7041c79370a8e9ea17e3a9989369450cafd4c9c",
-      "size_bytes": 32650
+      "sha256": "98eb86a513207b4f94b68219f572245c9c44022eefef7fed546d89039d73cb3d",
+      "size_bytes": 32873
     },
     {
       "document_id": "DEMO-DOC-082FDD7FFB632761",
