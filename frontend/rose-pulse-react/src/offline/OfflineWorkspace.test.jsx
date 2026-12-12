@@ -141,8 +141,8 @@ it("lets staff choose a public event beyond the first page", async () => {
   expect(screen.getByRole("option", {name:"Event 24"})).toBeInTheDocument();
   await user.click(nextButton);
   await screen.findByRole("option",{name:next.title});
-  await waitFor(()=>expect(screen.getByLabelText("Online event")).toBeEnabled());
-  await user.selectOptions(screen.getByLabelText("Online event"),next.public_id);
+  await waitFor(()=>expect(screen.getByLabelText("Online event catalogue")).toBeEnabled());
+  await user.selectOptions(screen.getByLabelText("Online event catalogue"),next.public_id);
   expect(api.getEvents).toHaveBeenLastCalledWith({page:2,pageSize:24});
   expect(nextButton).toBeDisabled();
   expect(api.getEvent).not.toHaveBeenCalled();
@@ -181,7 +181,7 @@ describe("offline workspace after a durable unknown write", () => {
         screen.getByRole("button", { name: "Check saved batch" }),
       );
       await waitFor(() =>
-        expect(screen.getAllByText("Application received — pending at submission")).toHaveLength(3),
+        expect(screen.getAllByText("Synced")).toHaveLength(3),
       );
       expect(api.submitOfflineBatch).toHaveBeenCalledTimes(1);
       expect(api.getOfflineBatch).toHaveBeenCalledTimes(1);
@@ -280,7 +280,7 @@ describe("managed Leader manual sync after restoring a saved token", () => {
   });
 });
 
-it('loads named online event choices only on request and downloads the selected event explicitly',async()=>{const store=createOfflineStore({name:'named-choice-'+crypto.randomUUID()});const api={getEvents:vi.fn(async()=>({data:[event]})),getEvent:vi.fn(async()=>event)};const runtime={offline:store,api,freshOfflineIdentity:vi.fn(async()=>({actor,token:'synthetic'})),getSnapshot:()=>({offlineActor:actor})};render(<OfflineWorkspace runtime={runtime} auth={{offlineActor:actor,user:actor,hasToken:true}} navigate={()=>{}}/>);expect(api.getEvents).not.toHaveBeenCalled();const user=userEvent.setup();await user.click(screen.getByRole('button',{name:'Load available events'}));await screen.findByRole('option',{name:event.title});await waitFor(()=>expect(screen.getByLabelText('Online event')).toBeEnabled());await user.selectOptions(screen.getByLabelText('Online event'),event.public_id);expect(api.getEvent).not.toHaveBeenCalled();await user.click(screen.getByRole('button',{name:'Download selected event'}));await waitFor(async()=>expect(await store.events(actor)).toHaveLength(1));expect(api.getEvent).toHaveBeenCalledWith(event.public_id);await store.close();});
+it('loads named online event choices only on request and downloads the selected event explicitly',async()=>{const store=createOfflineStore({name:'named-choice-'+crypto.randomUUID()});const api={getEvents:vi.fn(async()=>({data:[event]})),getEvent:vi.fn(async()=>event)};const runtime={offline:store,api,freshOfflineIdentity:vi.fn(async()=>({actor,token:'synthetic'})),getSnapshot:()=>({offlineActor:actor})};render(<OfflineWorkspace runtime={runtime} auth={{offlineActor:actor,user:actor,hasToken:true}} navigate={()=>{}}/>);expect(api.getEvents).not.toHaveBeenCalled();const user=userEvent.setup();await user.click(screen.getByRole('button',{name:'Load available events'}));await screen.findByRole('option',{name:event.title});await waitFor(()=>expect(screen.getByLabelText('Online event catalogue')).toBeEnabled());await user.selectOptions(screen.getByLabelText('Online event catalogue'),event.public_id);expect(api.getEvent).not.toHaveBeenCalled();await user.click(screen.getByRole('button',{name:'Download selected event'}));await waitFor(async()=>expect(await store.events(actor)).toHaveLength(1));expect(api.getEvent).toHaveBeenCalledWith(event.public_id);await store.close();});
 
 it("uses downloaded options after offline restart and edits only the original unsent draft", async () => {
   const name = crypto.randomUUID();
@@ -313,6 +313,12 @@ it("uses downloaded options after offline restart and edits only the original un
       ["National ID", "SYNTHETIC-EXAMPLE"], ["Gender", "female"], ["Age group", "18_29"],
     ]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
     await userEvent.selectOptions(screen.getByLabelText(/^Keep draft for/), "1");
+    const attachment = new File(["abc"], "draft-only.pdf", { type: "application/pdf" });
+    await userEvent.upload(screen.getByLabelText(/Attach sample files to this draft/), attachment);
+    const row = screen.getByRole("group", {name: attachment.name});
+    expect(row).toHaveTextContent("Selected on this device");
+    expect(row).toHaveTextContent("PDF · 3 B");
+    expect(row.closest("fieldset")).toHaveAttribute("data-update-dirty", "true");
     const consent = () => screen.getByRole("checkbox", { name: /I used sample details only/i });
     await userEvent.click(consent());
     await userEvent.click(screen.getByRole("button", { name: "Save draft on this device" }));
@@ -322,6 +328,10 @@ it("uses downloaded options after offline restart and edits only the original un
     const card = within(edit.closest("article"));
     expect(saved.expires_at - saved.created_at).toBe(86400000);
     expect(saved.synthetic_only).toBe(true);
+    const localFile = card.getByRole("group", {name: attachment.name});
+    expect(localFile).toHaveTextContent("Saved on this device");
+    expect(localFile).not.toHaveTextContent("Ready");
+    expect(saved.documents).toMatchObject([{name:attachment.name, size:3, state:"local"}]);
     expect(card.getByText("Synthetic Example", { exact: true })).toBeVisible();
     const savedNotice = () => within(screen.getByRole("button", { name: "Add another draft" }).closest("[role=status]"));
     expect(savedNotice().getByText("Synthetic Example", { exact: true })).toBeVisible();
@@ -437,6 +447,33 @@ it.each([
     expect(screen.queryByText("Synthetic Withheld", { exact: true })).toBeNull();
   } finally {
     view.unmount();
+    await store.close();
+  }
+});
+
+it("retains the recorded review state and timestamp after a newer booking read", async () => {
+  const {store, api, user} = await setup();
+  const recordedAt = "2026-10-12T10:00:00Z";
+  api.submitOfflineBatch.mockImplementation(async (_, request) => ({
+    items: request.items.map(({client_submission_id}, index) => ({
+      client_submission_id, outcome:"accepted", code:"RECORDED", recorded_at:recordedAt,
+      registration_id:"01K0000000000000000000000" + index, registration_status_at_recording:"pending",
+    })),
+  }));
+  api.getRegistration = vi.fn(async id => ({id, event_id:event.id, status:"approved"}));
+  try {
+    await user.click(screen.getByRole("button",{name:"Manually sync selected event"}));
+    const [check] = await screen.findAllByRole("button", {name:"Check current application"});
+    const card = within(check.closest("article"));
+    await user.click(card.getByText("View details"));
+    expect(card.getByText("Synced")).toBeVisible();
+    expect(card.getByText("At submission · Pending review")).toBeVisible();
+    expect(card.getByText(new Date(recordedAt).toLocaleString(locale()))).toHaveAttribute("datetime",recordedAt);
+    await user.click(check);
+    expect(await card.findByText(/Checked at .* · Confirmed/)).toBeVisible();
+    expect(card.getByText("At submission · Pending review")).toBeVisible();
+    expect(api.submitOfflineBatch).toHaveBeenCalledTimes(1);
+  } finally {
     await store.close();
   }
 });

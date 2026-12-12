@@ -1,23 +1,40 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { tr } from "./i18n/index.js";
 import { PrivateDocuments } from "./PrivateDocuments.jsx";
+import { bookingDisplay } from "./display-state.js";
 
-const statuses = {
-  pending: ["Pending", "Awaiting organiser review. A place is not confirmed.", "pending"],
-  waiting: ["Waiting", "You are on the waiting list.", "waiting"],
-  waitlisted: ["Waiting", "You are on the waiting list.", "waiting"],
-  approved: ["Approved", "The organiser approved this application.", "approved"],
-  rejected: ["Rejected", "The organiser declined this application.", "rejected"],
-  cancelled: ["Cancelled", "This application was cancelled.", "cancelled"],
-};
-
-function receiptStatus(status) {
-  return Object.hasOwn(statuses, status) ? statuses[status] : ["Unavailable", "Check your application for the latest status.", ""];
+export function useBookingDisplay(status, {booking, review, offer = status?.offer} = {}) {
+  const [, tick] = useState(0);
+  const display = bookingDisplay(status, {booking, review, offer});
+  const expiry = display.label === "Place on hold" ? Date.parse(offer?.expires_at) : NaN;
+  useEffect(() => {
+    if (!Number.isFinite(expiry)) return;
+    let timer;
+    function check() {
+      clearTimeout(timer);
+      const remaining = expiry - Date.now();
+      if (remaining > 0) timer = window.setTimeout(check, Math.min(remaining, 2147483647));
+      else tick(value => value + 1);
+    }
+    check();
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [expiry]);
+  return display;
 }
 
-export function ApplicationReceiptStatus({ status }) {
-  const [label, , style] = receiptStatus(status);
-  return <span className={style ? `status status-${style}` : "status"}>{tr(label)}</span>;
+export function StatusChip({display}) {
+  return <span className={`status status-${display.tone}`}>{tr(display.label)}</span>;
+}
+
+export function ApplicationReceiptStatus({status}) {
+  const display = useBookingDisplay(status);
+  return <StatusChip display={display}/>;
 }
 
 export default function ApplicationSuccess({
@@ -25,6 +42,7 @@ export default function ApplicationSuccess({
   reference,
   status,
   recordReadback = false,
+  historical = false,
   participantName,
   submittedName,
   submittedAt,
@@ -43,15 +61,18 @@ export default function ApplicationSuccess({
   const [showReceiptText, setShowReceiptText] = useState(false);
   const titleId = useId();
   const descriptionId = useId();
-  const shownStatus = status ?? (recordReadback ? "unavailable" : "pending");
-  const [statusLabel, statusDescription] = receiptStatus(shownStatus);
-  const shownSubmittedName = !recordReadback && !participantName && submittedName;
+  const display = useBookingDisplay(status);
+  const {label:statusLabel, next} = display;
+  const statusDescription = historical ? "This receipt records the original submission. Read the application for its current status."
+    : next || "Check your application for the latest status.";
+  const statusField = historical ? "Status at submission" : recordReadback ? "Current status" : "Status";
+  const shownSubmittedName = !recordReadback && (historical || !participantName) && submittedName;
   const fields = [
     ["Event", eventTitle],
     ["Application reference", reference],
-    [shownSubmittedName ? "Submitted name" : "Participant", participantName || shownSubmittedName || tr("Name unavailable")],
+    [shownSubmittedName ? "Submitted name" : "Participant", shownSubmittedName || (!historical && participantName) || tr("Name unavailable")],
     ...(submittedAt ? [["Submitted at", submittedAt]] : []),
-    ["Status", tr(statusLabel)],
+    [statusField, tr(statusLabel)],
   ];
   const receiptText = fields.map(([label, value]) => `${tr(label)}: ${value}`).join("\n");
   const copyReceipt = async () => {
@@ -104,7 +125,7 @@ export default function ApplicationSuccess({
       }}
     >
       <div className="section-heading">
-        <h2 id={titleId}>{tr(recordReadback ? "Application receipt" : "Application submitted successfully")}</h2>
+        <h2 id={titleId}>{tr(historical ? "Original application receipt" : recordReadback ? "Application receipt" : "Application submitted successfully")}</h2>
         <button
           ref={closeButton}
           className="button button-quiet button-small"
@@ -117,7 +138,7 @@ export default function ApplicationSuccess({
       <dl className="receipt">
         {fields.map(([label, value]) => <React.Fragment key={label}>
           <dt>{tr(label)}</dt>
-          <dd>{label === "Status" ? <ApplicationReceiptStatus status={shownStatus} /> : value}</dd>
+          <dd>{label === statusField ? <StatusChip display={display}/> : value}</dd>
         </React.Fragment>)}
       </dl>
       <p id={descriptionId}>{tr(statusDescription)}</p>

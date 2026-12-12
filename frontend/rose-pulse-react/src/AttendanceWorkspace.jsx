@@ -93,15 +93,15 @@ function ScopedAttendanceWorkspace({ runtime, client, actor, eventId, onError, o
   const reconciliationRequired = unresolved.filter(action => !isUnsentAttendance(action));
   const canSend = unresolved.some(action => ['pending', 'needs_review'].includes(action.state));
 
-  return <section className="attendance-workspace" aria-labelledby={id + '-title'}>
+  return <section className="attendance-workspace" data-update-pending={!!unresolved.length || busy} aria-labelledby={id + '-title'}>
     <h2 id={id + '-title'} className="sr-only">{tr('Check-in')}</h2>
-    {!snapshot && <p>{tr('Find an approved participant and check them in.')}</p>}
-    <button className="button button-quiet" disabled={busy} onClick={preload}>{tr('Download approved roster')}</button>
+
+    <button className="button button-quiet" disabled={busy} onClick={preload}>{tr(snapshot ? 'Refresh participant list' : 'Download approved roster')}</button>
     {message && <p role="status">{message}</p>}
     {snapshot && <>
       {snapshot.snapshot.event?.event?.title && <h3>{snapshot.snapshot.event.event.title}</h3>}
       <p>{tr('Roster saved on this device')} · {new Date(snapshot.saved_at).toLocaleString(locale())}</p>
-      <div className="attendance-filters">
+      <div className="attendance-filters" data-update-dirty="false">
         <label>{tr('Search approved roster')}
           <input value={query} aria-describedby={id + '-search-help'} onChange={event => setQuery(event.target.value)} />
         </label>
@@ -113,13 +113,16 @@ function ScopedAttendanceWorkspace({ runtime, client, actor, eventId, onError, o
       </div>
       <p id={id + '-search-help'}>{tr('Search by name, registration ID, or the last two digits of the phone number.')}</p>
       <p className="attendance-results">{tr('Bookings shown')} · {visible.length}</p>
-      {!visible.length && <p>{participants.length ? tr('No approved bookings match your search and filter.') : tr('No approved bookings in the downloaded roster.')}</p>}
+      {!visible.length && (participants.length ? <div>
+        <p>{tr('No matching bookings.')}</p>
+        <button type="button" className="text-button" onClick={() => { setFilter('all'); setQuery(''); }}>{tr('Clear filters')}</button>
+      </div> : <p>{tr('No confirmed bookings in this list.')}</p>)}
       {visible.map(row => {
         const action = actionsByRegistration.get(row.registration_id);
         const arrived = isArrived(row);
         return <article className="journey-message" key={row.registration_id}>
           <strong>{[row.first_name, row.last_name].filter(Boolean).join(' ')}</strong>
-          <p>{row.phone_hint && <>{row.phone_hint} · </>}{tr(arrived ? 'Arrival confirmed by server' : action ? actionStatus[action.state] || 'Check server status' : 'Approved')}</p>
+          <p>{row.phone_hint && <>{row.phone_hint} · </>}{tr(arrived ? 'Arrival confirmed by server' : action ? actionStatus[action.state] || 'Check server status' : 'Confirmed')}</p>
           <button className="button button-quiet" disabled={busy || arrived || !!action} onClick={() => run(async () => {
             await store.capture(actor, eventId, row.registration_id);
             if (live.current) setMessage(tr('Attendance action saved locally. Arrival is not yet confirmed.'));
@@ -135,7 +138,7 @@ function ScopedAttendanceWorkspace({ runtime, client, actor, eventId, onError, o
         <div><dt>{tr('Not arrived')}</dt><dd>{participants.length - arrivedCount}</dd></div>
         <div><dt>{tr('Local actions awaiting confirmation')}</dt><dd>{unresolved.length}</dd></div>
       </dl>
-      <p>{tr('Totals use the downloaded roster and server confirmations.')}</p>
+
     </>}
 
     <h3>{tr('Saved attendance actions')}</h3>

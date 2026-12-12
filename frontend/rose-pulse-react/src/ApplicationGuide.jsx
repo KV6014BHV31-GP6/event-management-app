@@ -43,10 +43,20 @@ export function watchApplicationForm(form, update) {
 
 export function ApplicationGuide({hasFiles}) {
   const panel = useRef(null);
+  const [needsHelp, setNeedsHelp] = useState(false);
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const form = panel.current.closest("form");
-    return watchApplicationForm(form, () => setReady(incomplete(form).length === 0));
+    const guide = () => setNeedsHelp(true);
+    const reset = () => setNeedsHelp(false);
+    form.addEventListener("invalid", guide, true);
+    form.addEventListener("reset", reset);
+    const stop = watchApplicationForm(form, () => setReady(incomplete(form).length === 0));
+    return () => {
+      stop();
+      form.removeEventListener("invalid", guide, true);
+      form.removeEventListener("reset", reset);
+    };
   }, []);
   const go = target => {
     const form = panel.current.closest("form");
@@ -66,7 +76,7 @@ export function ApplicationGuide({hasFiles}) {
     field?.focus({preventScroll:true});
     field?.scrollIntoView?.({block:'center'});
   };
-  return <div className="application-guide" ref={panel} role="group" aria-label={tr('Participant information')}>
+  return <div className="application-guide" hidden={!needsHelp && !ready} ref={panel} role="group" aria-label={tr('Participant information')}>
     <button type="button" onClick={() => go('details')}>{tr(ready ? 'Check application' : 'Next required field')}</button>
     {hasFiles && <button type="button" onClick={() => go('files')}>{tr('Attachments')}</button>}
   </div>;

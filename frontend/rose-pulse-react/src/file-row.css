@@ -1,0 +1,68 @@
+.file-picker .file-previews {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 12px 0;
+}
+.file-picker .file-previews:empty { display: none; }
+.file-picker input[type=file] { max-inline-size: 100%; min-inline-size: 0; }
+.file-picker :is(.form-inline-actions, .file-upload-actions) {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.file-picker :is(.button, .text-button), .file-row-actions :is(a,button) {
+  min-block-size: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-inline-size: 100%;
+}
+.file-row {
+  display: grid;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0,1fr);
+  padding: 12px;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius, 12px);
+  overflow-wrap: anywhere;
+}
+.file-row-main, .file-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+}
+.file-row-actions { row-gap: 0; }
+.file-row-actions > * { min-inline-size: 0; max-inline-size: 100%; }
+.file-row-actions a { display: inline-flex; align-items: center; }
+.file-row-preview { width: 48px; flex: none; }
+.file-row-preview img {
+  display: block;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: var(--soft);
+}
+.file-row-info { flex: 1 1 9rem; min-inline-size: 0; }
+.file-row-info strong { display: block; font-size: .9375rem; }
+.file-row-info small, .file-row-status { font-size: .875rem; line-height: 1.45; }
+.file-row-info small { color: var(--muted); }
+.file-row-status { color: var(--forest); font-weight: 600; }
+.file-row[data-state=uploaded] .file-row-status,
+.file-row[data-state=existing] .file-row-status {
+  padding: 4px 12px;
+  background: var(--soft);
+  border-radius: 100px;
+}
+.file-row :is([role=alert],p) { margin: 0; }
+.file-row [role=alert], .file-row:is([data-state=error],[data-state=rejected]) .file-row-status {
+  color: #842c34;
+}
+.file-row progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  accent-color: var(--green);
+}
+@media (prefers-reduced-motion: reduce) {
+  .file-row progress:indeterminate { display: none; }
+}

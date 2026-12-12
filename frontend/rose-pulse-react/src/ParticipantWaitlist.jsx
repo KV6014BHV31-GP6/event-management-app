@@ -1,166 +1,247 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import './participant.css';
 import './booking-polish.css';
-import {i18n, locale, tr} from './i18n/index.js';
+import {locale, tr} from './i18n/index.js';
 import {waitlistRequest} from './waitlist-api.js';
 import {createJourneyClient} from './journey-api.js';
-
-const labels = {
-  title:['Waiting list','Senarai menunggu'],
-  loading:['Checking your booking…','Menyemak tempahan anda…'],
-  failure:['Could not read the latest waiting list status. Refresh to try again.','Status senarai menunggu tidak dapat dibaca. Muat semula untuk mencuba lagi.'],
-  retry:['Refresh waiting list','Muat semula senarai menunggu'],
-  auto:['Confirm my place automatically when allowed','Sahkan tempat saya secara automatik jika dibenarkan'],
-  autoHelp:['Your queue position stays the same. An automatically confirmed place needs no reply. If you receive an offer, accept it before the deadline.','Kedudukan anda dalam giliran kekal sama. Tempat yang disahkan secara automatik tidak memerlukan jawapan. Jika anda menerima tawaran, terima tawaran itu sebelum tamat tempohnya.'],
-  consentHelp:['Your choice applies to this application once saved.','Pilihan anda digunakan untuk permohonan ini selepas disimpan.'],
-  declineHelp:['Declining this place cancels this application.','Menolak tempat ini akan membatalkan permohonan ini.'],
-  policyOn:['The organiser allows automatic confirmation.','Penganjur membenarkan pengesahan automatik.'],
-  policyOff:['The organiser currently uses offers.','Penganjur kini menggunakan tawaran.'],
-  save:['Save preference','Simpan pilihan'],
-  saved:['Preference saved.','Pilihan disimpan.'],
-  offered:['A place is being held for you','Tempat sedang dipegang untuk anda'],
-  expires:['Offer expires','Tawaran tamat'],
-  accept:['Accept place','Terima tempat'],
-  decline:['Decline place','Tolak tempat'],
-  expired:['Your offer has expired. Contact the organiser about your options; rejoining is not automatic.','Tawaran anda telah tamat. Hubungi penganjur tentang pilihan anda; anda tidak dimasukkan semula secara automatik.'],
-  automatic:['Your place was confirmed automatically.','Tempat anda telah disahkan secara automatik.'],
-  offerConfirmed:['Your offered place was confirmed.','Tempat yang ditawarkan telah disahkan.'],
-  changed:['Your decision was recorded. Refresh the booking to see its latest status.','Keputusan anda telah direkodkan. Muat semula tempahan untuk melihat status terkini.'],
-  uncertain:['The result is unknown. Do not send it again. Continue your saved application to check its receipt.','Keputusan tidak diketahui. Jangan hantar lagi. Teruskan permohonan yang disimpan untuk menyemak resitnya.'],
-  failed:['The action could not be completed. Refresh to check the current status.','Tindakan tidak dapat diselesaikan. Muat semula untuk menyemak status terkini.'],
-  whatsapp:['Open booking chat','Buka perbualan tempahan'],
-};
-const text = key => labels[key][i18n.resolvedLanguage === 'ms' ? 1 : 0];
+import {InlineSaveState} from './InlineSaveState.jsx';
+import {bookingDisplay} from './display-state.js';
 
 export const validPreference = data => Number.isSafeInteger(data?.version) && data.version >= 0 &&
   typeof data.editable === 'boolean' && typeof data.auto_confirm === 'boolean' &&
   typeof data.allow_auto_confirm === 'boolean';
 
-export function ConfirmationPreference({choice, onChange, value, disabled, saving, saved, save, children}) {
-  const helpId = React.useId();
-  const dirty = choice !== value.auto_confirm;
-  return <>
-    <label className="booking-switch">
-      <span>{text('auto')}</span>
-      <input type="checkbox" role="switch" checked={choice} disabled={disabled}
-        aria-describedby={helpId} onChange={event => onChange(event.target.checked)}/>
-    </label>
-    <div id={helpId}>{children}</div>
-    <div className="booking-preference-actions">
-      <button type="button" className="button button-small" disabled={disabled || !dirty}
-        onClick={save}>{saving ? tr("Saving…") : text('save')}</button>
-      {saved ? <span role="status">{text('saved')}</span>
-        : dirty && !saving && <span role="status">{tr("Save to apply this change.")}</span>}
-    </div>
-  </>;
+const accessLost = error => [401,403,404,410].includes(error?.status);
+const canChange = data => data?.editable && !data.offer && !data.offer_expired && !data.confirmation_method &&
+  (data.allow_auto_confirm || data.auto_confirm);
+
+// A single owner for account and guest writes. A scope change hides old private
+// data synchronously, even before the previous request's effect cleanup runs.
+export function usePreference(request, registrationId, reloadKey) {
+  const [row, setRow] = useState({});
+  const [revision, setRevision] = useState(0);
+  const scope = useMemo(() => ({request, registrationId}), [request, registrationId, reloadKey, revision]);
+  const active = useRef(null);
+  const current = row.scope === scope ? row : {state:'loading'};
+  const {value, pending} = current;
+  const publish = (session, next) => {
+    if (active.current === session) setRow({...next, scope:session.scope});
+  };
+  async function receive(session, change) {
+    const data = await session.scope.request(change, session.controller.signal);
+    if (!validPreference(data) || (data.registration_id != null && data.registration_id !== session.scope.registrationId))
+      throw new Error('Invalid waiting list response.');
+    return data;
+  }
+
+  async function check(session, change) {
+    session.busy = true;
+    if (change) publish(session, {value, state:'checking', pending:change});
+    try {
+      const latest = await receive(session);
+      if (!change) return publish(session, {value:latest, state:'ready'});
+      // An unadvanced version can race a timed-out write. Never send another
+      // PUT or infer rejection from that read. A conflict is a known refusal.
+      if (latest.version < change.version || (!change.rejected && latest.version === change.version))
+        return publish(session, {value, state:'unknown', pending:change});
+      const saved = !change.rejected && latest.auto_confirm === change.choice;
+      publish(session, {value:latest, state:saved ? 'saved' : 'conflict'});
+    } catch (error) {
+      if (!change || accessLost(error) || change.rejected)
+        publish(session, {state:'unavailable'});
+      else publish(session, {value, state:'unknown', pending:change});
+    } finally {session.busy = false;}
+  }
+
+  useEffect(() => {
+    const session = {scope, controller:new AbortController()};
+    active.current = session;
+    check(session);
+    return () => {active.current = null; session.controller.abort();};
+  }, [scope]);
+
+  async function save(choice) {
+    const session = active.current;
+    if (!session || session.scope !== scope || session.busy || pending || !canChange(value) ||
+        typeof choice !== 'boolean' || choice === value.auto_confirm) return;
+    session.busy = true;
+    const change = {choice, version:value.version};
+    publish(session, {value, state:'saving', pending:change});
+    try {
+      const result = await receive(session, {expected_version:value.version, auto_confirm:choice});
+      if (result.version <= value.version || result.auto_confirm !== choice) throw new Error('Unverified preference.');
+      publish(session, {value:result, state:'saved'});
+    } catch (error) {
+      if (active.current !== session) return;
+      if (accessLost(error)) return publish(session, {state:'unavailable'});
+      if ([400,422].includes(error.status)) return publish(session, {value, state:'failed'});
+      await check(session, {...change, rejected:[409,412].includes(error.status)});
+    } finally {session.busy = false;}
+  }
+
+  function retry() {
+    const session = active.current;
+    if (!session || session.scope !== scope || session.busy) return;
+    if (pending) check(session, pending);
+    else setRevision(n => n + 1);
+  }
+
+  async function decide(operation, onChanged) {
+    const session = active.current;
+    if (!session || session.scope !== scope || session.busy || pending || !value?.offer) return;
+    session.busy = true;
+    publish(session, {value, state:'deciding'});
+    try {
+      await operation();
+      if (active.current !== session) return;
+      publish(session, {state:'changed'});
+      onChanged?.();
+    } catch (error) {
+      publish(session, {state:error.terminal ? 'refused' : 'uncertain'});
+    } finally {session.busy = false;}
+  }
+  return {...current, retry, save, decide};
 }
 
-export function ParticipantWaitlist({runtime, auth, registrationId, navigate, onChanged, compact = false, reloadKey, showOfferActions = true, initialOutcome = null, eventTimeZone = "Asia/Kuala_Lumpur"}) {
-  const initial = () => initialOutcome && (initialOutcome.offer || initialOutcome.offer_expired) ? {
-    version: 0, editable: false, auto_confirm: false, allow_auto_confirm: false,
-    offer: initialOutcome.offer || null, offer_expired: !!initialOutcome.offer_expired,
-  } : null;
-  const [value, setValue] = useState(initial), [verified, setVerified] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('');
-  const [choice, setChoice] = useState(false), [busy, setBusy] = useState(false), [revision, setRevision] = useState(0);
-  const [now, setNow] = useState(Date.now);
-  const flight = useRef(false);
-  const active = useRef(null);
+export function ConfirmationPreference({preference, disabled = false}) {
+  const helpId = React.useId();
+  const {value, state, retry, save, pending} = preference;
+  const busy = ['saving','checking'].includes(state);
+  const choice = pending?.choice ?? value?.auto_confirm;
+  const switchVisible = canChange(value);
+  const inviteOnly = value?.editable && !value.allow_auto_confirm && !value.offer && !value.offer_expired && !value.confirmation_method;
+  if (!switchVisible && !inviteOnly && state === 'ready') return null;
+  return <div className="participant-waitlist-preference" data-update-dirty={false}
+    data-update-pending={!!pending} aria-busy={busy}>
+    {switchVisible && <label className="booking-switch">
+      <span>{tr('auto')}</span>
+      <input type="checkbox" role="switch" checked={choice} disabled={disabled || !!pending}
+        aria-describedby={pending ? undefined : helpId} onChange={event => save(event.target.checked)}/>
+    </label>}
+    <div className="booking-preference-actions">
+      {!pending && (switchVisible || inviteOnly) && <p id={helpId} className="participant-consent-help">
+        {inviteOnly ? tr('This event currently sends invitations.') : choice
+          ? tr('If a place opens, no reply is needed.') : tr('If offered a place, reply before the deadline.')}
+      </p>}
+      <InlineSaveState state={state} onRetry={state === 'unknown' ? retry : undefined} disabled={disabled}/>
+    </div>
+  </div>;
+}
+
+function useOfferClock(expiresAt) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const expiry = Date.parse(expiresAt);
+    if (!Number.isFinite(expiry)) return;
+    let timer;
+    const schedule = () => {
+      clearTimeout(timer);
+      const delay = expiry - Date.now();
+      if (delay <= 0) tick(n => n + 1);
+      else timer = setTimeout(schedule, Math.min(delay, 2147483647));
+    };
+    schedule();
+    window.addEventListener('focus', schedule);
+    document.addEventListener('visibilitychange', schedule);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('focus', schedule);
+      document.removeEventListener('visibilitychange', schedule);
+    };
+  }, [expiresAt]);
+}
+
+export function ParticipantWaitlist({runtime, auth, registrationId, navigate, onChanged, compact = false,
+  reloadKey, showOfferActions = true, initialOutcome = null, eventTimeZone = 'Asia/Kuala_Lumpur', disabled = false}) {
+  const actorId = auth.user?.role === 'user' ? auth.user.id : null;
+  const request = useCallback(change => {
+    if (!actorId) throw new Error('Participant access required.');
+    return waitlistRequest(runtime, auth.user, '/registrations/' + registrationId, change);
+  }, [runtime, actorId, auth.revision, registrationId]);
+  const preference = usePreference(request, registrationId, reloadKey);
+  const {state, value, retry} = preference;
+  const loading = state === 'loading';
+  const latest = value || (loading && initialOutcome?.id === registrationId ? initialOutcome : null);
+  const confirmed = !!latest?.confirmation_method;
+  const display = bookingDisplay({id:registrationId, ...latest, status:confirmed ? 'approved' : 'waiting'});
+  const offer = !confirmed && latest?.offer?.registration_id === registrationId ? latest.offer : null;
+  const expiry = Date.parse(offer?.expires_at);
+  const current = offer?.state === 'offered' && Number.isFinite(expiry);
+  useOfferClock(current && offer.expires_at);
+  const expired = !confirmed && (latest?.offer_expired || (current && expiry <= Date.now()));
+  const held = current && !expired;
+  const deciding = state === 'deciding';
   const client = createJourneyClient({registrationReference:registrationId, authorize: fn => runtime.withVerifiedAccount((token, actor) => {
-    if (actor?.id !== auth.user?.id) throw new Error('The selected account changed.');
+    if (!actorId || actor?.id !== actorId || actor?.role !== 'user') throw new Error('The selected account changed.');
     return fn(token, actor);
   })});
-  const pendingFor = offer => {
-    try {return client.pending(auth.user.id).some(row => row.path?.startsWith('/offers/' + offer.id + '/'));}
+  const invalidReceipts = useMemo(() => new Set(), [actorId, auth.revision, registrationId]);
+  const pendingFor = () => {
+    if (invalidReceipts.has(offer.id)) return true;
+    try {return client.pending(actorId).some(row => row.path?.startsWith('/offers/' + offer.id + '/'));}
     catch {return true;}
   };
-  const read = useCallback(async () => {
-    const data = await waitlistRequest(runtime, auth.user, '/registrations/' + registrationId);
-    if (!validPreference(data)) throw new Error('Invalid waiting list response');
-    return data;
-  }, [runtime, auth.user?.id, auth.revision, registrationId]);
-  useEffect(() => {
-    let current = true;
-    active.current = {}; flight.current = false; setBusy(false);
-    setValue(initial()); setVerified(false); setError(''); setMessage('');
-    read().then(data => {if(current) {setValue(data); setVerified(true); setChoice(data.auto_confirm);}})
-      .catch(() => {if(current) {setValue(null); setError('failure');}});
-    return () => {current = false; active.current = null;};
-  }, [read, revision, reloadKey]);
-  useEffect(() => {
-    if (!value?.offer?.expires_at) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [value?.offer?.expires_at]);
-  const refresh = () => setRevision(n => n + 1);
-  async function save() {
-    if (flight.current || !verified || !value?.editable || choice === value.auto_confirm) return;
-    const scope = active.current;
-    flight.current = true; setBusy('saving'); setError(''); setMessage('');
-    try {
-      const result = await waitlistRequest(runtime, auth.user, '/registrations/' + registrationId,
-        {expected_version:value.version, auto_confirm:choice});
-      if (active.current !== scope) return;
-      if (!validPreference(result) || result.auto_confirm !== choice || result.version <= value.version)
-        throw new Error('Unverified preference');
-      setValue(result); setChoice(result.auto_confirm); setMessage('saved');
-    } catch { if(active.current === scope) {setValue(null); setError('failed');} }
-    finally {if(active.current === scope) {flight.current = false; setBusy(false);}}
+  // The preference endpoint only returns current, eligible offers. If a
+  // booking also supplies an allowed-actions list, require its permission.
+  const permitted = decision => held && showOfferActions && !disabled && value?.editable && !deciding &&
+    !!actorId && (initialOutcome?.id == null || initialOutcome.id === registrationId) &&
+    [value, initialOutcome].every(record =>
+      (!record?.status || record.status === 'waiting') &&
+      (!record?.booking_state || record.booking_state === 'offered') &&
+      !record?.offer_expired && !record?.confirmation_method) &&
+    Number.isSafeInteger(offer.version) && offer.version >= 0 &&
+    typeof offer.id === 'string' && /^[A-Za-z0-9_-]+$/.test(offer.id) && expiry > Date.now() &&
+    [value.allowed_actions, offer.allowed_actions, initialOutcome?.allowed_actions].every(actions =>
+      actions === undefined || (Array.isArray(actions) && actions.includes(decision + '_offer')));
+  const blocked = held && pendingFor();
+  function decide(decision) {
+    if (!permitted(decision) || pendingFor()) return;
+    preference.decide(async () => {
+      const result = await client.mutate('/offers/' + offer.id + '/' + decision, {}, offer.version);
+      if (result?.resource_id !== offer.id || result?.effects?.registration_id !== registrationId ||
+          result?.kind !== 'offer_' + decision ||
+          result?.effects?.status !== (decision === 'accept' ? 'approved' : 'cancelled')) {
+        // A generic receipt can be valid while naming another registration.
+        // Keep this decision blocked even after a preference refresh.
+        invalidReceipts.add(offer.id);
+        throw new Error('Unverified receipt');
+      }
+    }, onChanged);
   }
-  async function decide(decision) {
-    const offer = value?.offer;
-    const scope = active.current;
-    if (flight.current || !verified || !offer || offer.registration_id !== registrationId || offer.state !== 'offered' ||
-        !Number.isSafeInteger(offer.version) || Date.parse(offer.expires_at) <= Date.now()) return;
-    if (pendingFor(offer)) {setError('uncertain'); return;}
-    flight.current = true; setBusy(true); setError(''); setMessage('');
-    try {
-      const result = await client.mutate(`/offers/${offer.id}/${decision}`, {}, offer.version);
-      if (result?.effects?.registration_id !== registrationId || result?.kind !== 'offer_' + decision ||
-          result?.effects?.status !== (decision === 'accept' ? 'approved' : 'cancelled')) throw new Error('Unverified receipt');
-      if(active.current === scope) {setValue(null); setMessage('changed'); onChanged?.();}
-    } catch (err) {
-      if(active.current === scope) {setValue(null); setError(err.terminal ? 'failed' : 'uncertain');}
-    } finally {if(active.current === scope) {flight.current = false; setBusy(false);}}
-  }
-  const offer = value?.offer;
-  const expiry = offer?.expires_at && Date.parse(offer.expires_at);
-  const validOffer = offer?.registration_id === registrationId && offer.state === 'offered' && Number.isFinite(expiry) && expiry > now;
-  const expiredOffer = value?.offer_expired || (offer?.registration_id === registrationId && offer?.state === 'offered' && Number.isFinite(expiry) && expiry <= now);
-  const pendingOffer = validOffer && pendingFor(offer);
   let expiryLabel = '';
-  if (validOffer) {
+  if (held) {
     try {expiryLabel = new Intl.DateTimeFormat(locale(), {year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short',timeZone:eventTimeZone}).format(new Date(expiry));}
     catch {expiryLabel = new Date(expiry).toISOString();}
   }
-  if (compact && !error && !message && !value) return null;
-  if (compact && value && !validOffer && !expiredOffer) return null;
-  return <section className="participant-waitlist booking-waitlist" aria-label={text('title')}>
-    {!compact && (value?.editable || validOffer || expiredOffer) && <h3>{text('title')}</h3>}
-    {!value && !error && !message && <p role="status">{text('loading')}</p>}
-    {error && <p role="alert">{text(error)}</p>}{message && (message !== 'saved' || !value?.editable) && <p role="status">{text(message)}</p>}
-    {(message || error) && (!value || error) && <button type="button" className="button button-quiet button-small" onClick={refresh}>{text('retry')}</button>}
-    {value && <>
-      {validOffer && showOfferActions && <>
-        <strong>{text('offered')}</strong>
-        <p>{text('expires')} · <time dateTime={offer.expires_at}>{expiryLabel}</time></p>
-        {pendingOffer && <p role="alert">{text('uncertain')}</p>}
-        <p className="participant-decline-help">{text('declineHelp')}</p>
-        <div className="form-actions">
-          <button type="button" className="button button-small" disabled={!!busy || pendingOffer || !verified} onClick={() => decide('accept')}>{text('accept')}</button>
-          <button type="button" className="button button-quiet button-small" disabled={!!busy || pendingOffer || !verified} onClick={() => decide('decline')}>{text('decline')}</button>
-        </div>
-      </>}
-      {expiredOffer && <p role="status">{text('expired')}</p>}
-      {!compact && value.confirmation_method === 'automatic' && <p>{text('automatic')}</p>}
-      {!compact && value.confirmation_method === 'accepted' && <p>{text('offerConfirmed')}</p>}
-      {!compact && value.editable && <div className="participant-waitlist-preference">
-        <ConfirmationPreference choice={choice} onChange={next => {setChoice(next); setMessage('');}}
-          value={value} disabled={!!busy} saving={busy === 'saving'} saved={message === 'saved'} save={save}>
-          <p className="participant-consent-help">{text(value.allow_auto_confirm ? 'policyOn' : 'policyOff')} {text('autoHelp')}</p>
-          <p className="participant-consent-help">{text('consentHelp')}</p>
-        </ConfirmationPreference>
-      </div>}
-      {!compact && navigate && <button type="button" className="button button-quiet button-small" onClick={() => navigate('whatsapp', {registration:registrationId})}>{text('whatsapp')}</button>}
+  const error = {
+    unavailable:'Could not load your waiting list status.',
+    refused:'Your decision wasn’t accepted. Refresh your booking.',
+    uncertain:'The result is unknown. Check the saved receipt before replying again.',
+  }[state];
+  if (!actorId || (compact && !error && state !== 'changed' && !held && !expired)) return null;
+  return <section className="participant-waitlist booking-waitlist" aria-label={tr('Waiting list')}
+    data-update-pending={deciding || state === 'uncertain' || blocked}>
+    {loading && !latest && <p role="status">{tr('Checking your booking…')}</p>}
+    {error && <p role="alert">{tr(error)}</p>}
+    {state === 'changed' && <p role="status">{tr('Decision saved. Refresh your booking for the latest status.')}</p>}
+    {(error || state === 'changed') && <button type="button" className="button button-quiet button-small" disabled={disabled} onClick={retry}>{tr('Refresh waiting list')}</button>}
+    {held && showOfferActions && <>
+      {!initialOutcome && <strong>{tr(display.label)}</strong>}
+      <p>{tr('Offer expires')} · <time dateTime={offer.expires_at}>{expiryLabel}</time></p>
+      {blocked ? <p role="alert">{tr('The result is unknown. Check the saved receipt before replying again.')}</p>
+        : <p className="participant-decline-help">{tr('Declining this place cancels this application.')}</p>}
+      <div className="form-actions" aria-busy={deciding}>
+        <button type="button" className="button button-small" disabled={!permitted('accept') || blocked} onClick={() => decide('accept')}>{tr('Accept place')}</button>
+        <button type="button" className="button button-quiet button-small" disabled={!permitted('decline') || blocked} onClick={() => decide('decline')}>{tr('Decline place')}</button>
+      </div>
     </>}
+    {expired && showOfferActions && <p role="status">{tr('Your offer has expired. Contact the organiser about your options.')}</p>}
+    {!compact && value && !held && !expired && <>
+      {confirmed && !initialOutcome?.confirmation_method && <p role="status">
+        {tr(display.label)}{value.confirmation_method === 'automatic' && <> · {tr(display.next)}</>}
+      </p>}
+      <ConfirmationPreference preference={preference} disabled={disabled}/>
+    </>}
+    {!compact && value && navigate && <button type="button" className="button button-quiet button-small" onClick={() => navigate('whatsapp', {registration:registrationId})}>{tr('Booking updates')}</button>}
   </section>;
 }

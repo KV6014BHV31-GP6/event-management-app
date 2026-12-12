@@ -3,7 +3,10 @@ import { fixtureContent } from './event-fixture-content.js';
 
 // Historical fixture IDs are explicit. New managed records carry workflow metadata.
 export const COMMUNITY_EVENT_IDS = new Set(Object.keys(fixtureContent));
-export const EXERCISE_EVENT_IDS = new Set(['-AmZswKlKz_Z5Qrzir9US', 'G-jh8E9o09Kb6IeT_rBK8']);
+export const EXERCISE_EVENT_IDS = new Set([
+  '-AmZswKlKz_Z5Qrzir9US', 'G-jh8E9o09Kb6IeT_rBK8',
+  'PNCaYBFI9ZWLPgyV9XU_C', // Public test-room record verified on 2026-12-12.
+]);
 export const eventGroup = event => EXERCISE_EVENT_IDS.has(event.public_id) ? 'demo'
   : COMMUNITY_EVENT_IDS.has(event.public_id) || event.workflow ? 'community' : 'other';
 const priority = {community: 0, other: 1, demo: 2};

@@ -43,7 +43,10 @@ it('keeps filtered counts and local pending separate until the server confirms t
   expect(client.mutate).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button',{name:'Send saved check-ins'}));
   await waitFor(()=>expect(readCounts()).toEqual(['2','2','0','0']));
-  expect(screen.getByText('No approved bookings match your search and filter.')).toBeInTheDocument();
+  expect(screen.getByText('No matching bookings.')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', {name:'Clear filters'}));
+  expect(filter).toHaveValue('all');
+  expect(search).toHaveValue('');
   await user.selectOptions(filter,'arrived');
   expect(screen.getByText('Lee Demo')).toBeInTheDocument();
   expect(client.mutate).toHaveBeenCalledTimes(2);

@@ -66,3 +66,22 @@ it('clears armed faults, counters and saved simulated offline mode on reset', as
   expect(transport.getSnapshot()).toMatchObject({ mode: 'connected', loseAck: false, requests: 0, blocked: 0 });
   expect(storage.setItem).toHaveBeenLastCalledWith('rose.demo.synthetic.network', 'connected');
 });
+
+it('keeps overlapping protected writes pending until settlement without counting reads', async () => {
+  const requests = [];
+  const transport = createDemoTransport({enabled:false, fetchImpl:()=>
+    new Promise((resolve, reject) => requests.push({resolve, reject}))});
+  const read = transport.fetch('/api/v2/events');
+  expect(transport.hasPendingWrite()).toBe(false);
+  const first = transport.fetch('/api/v1/uploads', {method:'post'});
+  const second = transport.fetch({url:'/api/v2/preferences', method:'PATCH'});
+  expect(transport.hasPendingWrite()).toBe(true);
+  requests[1].resolve({ok:true});
+  await first;
+  expect(transport.hasPendingWrite()).toBe(true);
+  requests[2].reject(new Error('network'));
+  await expect(second).rejects.toThrow('network');
+  expect(transport.hasPendingWrite()).toBe(false);
+  requests[0].resolve({ok:true});
+  await read;
+});

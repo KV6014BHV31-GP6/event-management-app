@@ -200,15 +200,15 @@ img[src$="movement-yoga-2020.jpg"] {object-position:50% 74%}
   .workspace .toolbar-account .profile-link { min-width: 0; }
   .workspace :is(.field, .search) :is(input,select,textarea) { font-size: 16px; }
   .workspace .event-intro h1 { margin: 12px 0 16px; }
-  .event-detail .event-primary:has(> .button) {
+  .event-detail .event-primary[data-action-slot] {
     position: fixed; z-index: 26; inset: auto 0 0; margin: 0;
     padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
     background: #fffef9f5; backdrop-filter: blur(16px);
     box-shadow: 0 -4px 18px #173c3012;
   }
   /* The menu retains every route while this action occupies the bottom bar. */
-  .route-event:has(.event-primary > .button) .mobile-nav { display: none; }
-  .route-event .workspace { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
+  .route-event:has([data-action-slot]) .mobile-nav { display: none; }
+  .route-event:has([data-action-slot]) .workspace { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
   .event-detail { padding-top: 4px; }
   .browse-page .discovery-tabs { width: 100%; }
   .browse-page .browse-controls { gap: 8px; flex-wrap: wrap; }
@@ -216,6 +216,10 @@ img[src$="movement-yoga-2020.jpg"] {object-position:50% 74%}
 }
 .skeleton .card-image-link, .skeleton .detail-photo, .skeleton i {
   background: #e8f0ea;
+}
+/* Reserve the catalogue viewport through both session restore and the initial read. */
+@media (min-width: 1024px) {
+  .route-events .workspace main { min-height:calc(100svh - 70px); }
 }
 .skeleton .card-body { min-height: 312px; }
 .skeleton i { display: block; height: 16px; width: 82%; border-radius: 8px; margin-block: 6px; }
@@ -234,3 +238,96 @@ img[src$="movement-yoga-2020.jpg"] {object-position:50% 74%}
   }
   @keyframes reveal-panel { from { opacity: 0; transform: translateY(5px); } }
 }
+
+/* Shared rhythm, control sizes and interaction across catalogue and workspaces. */
+:root {
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --space-xxl: 32px;
+  --tap-size: 44px;
+  --action-size: 48px;
+  --pill-radius: 999px;
+  --reading-width: 704px;
+}
+.workspace :where(.text-link,.text-button,.back-link,.button-small,.event-share summary,.site-information summary) {
+  min-block-size: var(--tap-size);
+  display:inline-flex;
+  align-items:center;
+}
+.workspace :where(input:not([type=checkbox],[type=radio],[type=hidden]), select, textarea) { min-width:0; max-width:100%; }
+.workspace :is(.status,.waiting-count) { border-radius:var(--pill-radius); }
+.workspace :is(input,select,textarea,.button,summary,a,button):focus-visible {
+  outline:3px solid var(--green);
+  outline-offset:3px;
+}
+.workspace :is(input, select, textarea, summary, a, button) { scroll-margin-block:var(--space-xl) 104px; }
+.event-card :is(.card-decision,h3,.event-meta,.card-body,.card-tools) { min-width:0; overflow-wrap:anywhere; }
+.browse-page .card-decision h3 { min-height:2.4em; }
+.browse-page .card-decision .event-meta svg { flex:none; }
+.browse-page .card-tools { display:flex; flex-direction:column; justify-content:flex-end; }
+.browse-page .card-tools .event-capacity.compact { display:flex; flex-direction:column; align-items:stretch; gap:var(--space-md); }
+.event-capacity.compact .capacity-header { order:-1; justify-content:flex-end; min-height:0; }
+.event-capacity.compact .capacity-line { gap:var(--space-xs) var(--space-sm); font-size:.875rem; }
+.event-capacity.compact .capacity-line strong { margin-inline-start:auto; white-space:nowrap; }
+.event-capacity .capacity-track { flex-shrink:0; }
+.browse-page .card-image-link :is(.event-placeholder,.event-image-retry) { height:100%; }
+.event-primary[data-action-slot] > .button { min-height:var(--action-size); margin:0; }
+.event-primary[data-action-slot] > button:disabled { color:var(--forest); background:var(--soft); border-color:var(--line); opacity:1; }
+.action-recovery,.identity-row { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-xs) var(--space-md); }
+.action-recovery p { margin:0; width:100%; }
+.identity-row { justify-content:space-between; min-height:var(--tap-size); color:var(--forest); font-weight:600; overflow-wrap:anywhere; }
+.identity-row > :is(a,button) { display:inline-flex; align-items:center; min-height:var(--tap-size); font-size:.9375rem; text-decoration:underline; text-underline-offset:3px; }
+.pagination-more { font-size:.875rem; }
+.pagination-more summary,.application-context summary { min-height:var(--tap-size); line-height:1.45; padding-block:var(--space-md); cursor:pointer; font-weight:600; color:var(--forest); }
+.pagination-more > div,.browse-page .pagination-more > form { display:flex; flex-wrap:wrap; gap:var(--space-sm); align-items:center; margin-bottom:var(--space-sm); }
+.pagination-more form label { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+.browse-page .pagination-more input { width:5rem; }
+.route-apply .workspace .view-transition { max-width:var(--reading-width); margin-inline:auto; min-width:0; }
+.route-apply .journey-workspace, .route-apply .editor-layout.application-layout { display:flex; flex-direction:column; gap:var(--space-lg); width:100%; margin-inline:auto; }
+.route-apply .application-layout .application-context { order:-1; position:static; width:100%; padding:0 var(--space-lg); }
+.route-apply .application-layout .application-context img { max-height:220px; object-fit:cover; width:100%; }
+.route-apply :is(.journey-section.application-primary, .form-surface, .application-event-context) {
+  min-width:0; margin-block:0; width:100%; padding:var(--inset); border-radius:var(--surface-radius);
+}
+.route-apply .application-primary .application-fields-group.application-columns {
+  display:flex; flex-direction:column; align-items:stretch; gap:var(--space-md); margin:0; min-inline-size:0; padding:0;
+}
+.route-apply .application-primary :is(.journey-form,.application-entry,.application-summary) { width:100%; min-inline-size:0; max-width:none; margin-inline:0; }
+.application-primary .application-guide[hidden] { display:none; }
+.route-apply .participant-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-lg); }
+.route-apply :is(.participant-fields .field, .participant-fields .field input, .participant-fields .field select) { width:100%; min-width:0; max-width:100%; margin:0; }
+.route-apply .participant-fields :is(input:not([type=radio]),select) { min-height:var(--action-size); }
+.route-apply .participant-fields .application-options { grid-column:1/-1; }
+.route-apply .application-options-row label { min-height:var(--tap-size); display:inline-flex; align-items:center; }
+@media(max-width:700px) {
+  .route-apply .participant-fields { grid-template-columns:minmax(0,1fr); }
+  .route-apply .application-primary .application-fields-group { min-width:0; }
+  .route-apply .application-context { max-height:none; }
+  .route-event:has([data-action-slot]) .workspace { padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
+  .workspace :is(.event-detail,.application-primary,.journey-section) { min-width:0; overflow-wrap:anywhere; }
+  .workspace .toolbar-account { flex-wrap:wrap; max-width:100%; }
+  .workspace .toolbar-account .button { min-height:var(--tap-size); }
+  .app-shell:has(main :is(input:not([type=radio],[type=checkbox]),textarea):focus) .mobile-nav { visibility:hidden; }
+  .browse-page .pagination { flex-wrap:wrap; }
+  .browse-page .pagination-more { margin-left:auto; }
+  .route-apply .journey-workspace, .route-apply .editor-layout.application-layout { gap:var(--space-md); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .app-shell *, .app-shell *::before, .app-shell *::after {
+    scroll-behavior:auto!important;
+    animation:none!important;
+    transition:none!important;
+  }
+}
+
+/* Reframe just these reviewed wide originals so the event photo does not
+   include the fixture placard at the lower edge. Keep the originals and credits. */
+:is(.card-image-link,.detail-photo,.gallery-thumbnails,.application-context) img:is(
+  [src$="/01M9DASM9BS5NDV0NQPV0372BF/content"],
+  [src$="/01M9DAV6DK5VZRAS69VWZJ2T13/content"],
+  [src$="/01M9DAZNSX4BJ7YQ0T6WF89RV2/content"]
+) { transform:scale(1.21); transform-origin:50% 0%; }
+.application-context:has(details) { overflow:hidden; }

@@ -24,9 +24,9 @@ it.each(['idle', 'focus', 'pageshow', 'visibilitychange'])('clears private guest
   const click = name => act(async () => { fireEvent.click(screen.getByRole('button', {name})); });
   fill('Registration reference', id);
   fill('Phone', '0000000001');
-  await click('Request verification code');
-  fill('Verification code', '123456');
-  await click('Verify code');
+  await click('Get lookup code');
+  fill('Lookup code', '123456');
+  await click('Open application');
   expect(screen.getByText('Private Guest')).toBeVisible();
   await act(async () => {
     if (mode === 'idle') vi.advanceTimersByTime(60_000);
@@ -37,5 +37,5 @@ it.each(['idle', 'focus', 'pageshow', 'visibilitychange'])('clears private guest
   });
   expect(screen.queryByText('Private Guest')).toBeNull();
   expect(screen.getByLabelText('Phone')).toHaveValue('');
-  expect(screen.getByText('Guest access expired. Request a new verification code.')).toBeVisible();
+  expect(screen.getByText('Guest access expired. Get a new lookup code.')).toBeVisible();
 });

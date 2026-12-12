@@ -15,7 +15,7 @@ describe('explicit release discovery', () => {
   });
   it('reads both server pages before grouping, retaining keyword and abort signal', async () => {
     const rows = [...exercises, ...community], signal = new AbortController().signal;
-    const api = {getEvents:vi.fn(async ({page}) => ({data: rows.slice((page-1)*6,page*6), page, total_pages:2, total_count:8}))};
+    const api = {getEvents:vi.fn(async ({page}) => ({data: rows.slice((page-1)*6,page*6), page, total_pages:2, total_count:rows.length}))};
     const result = await readDiscovery(api,{page:1,pageSize:6,keyword:'community',signal});
     expect(result.records.slice(0,6)).toEqual(community);
     expect(result.records.slice(6)).toEqual(exercises);
@@ -61,7 +61,7 @@ it('translates the exact known release fixture but preserves organizer-authored 
 
 it('produces the same complete ordering when navigation initially requests page 1 or page 2', async () => {
   const rows = [...exercises, ...community];
-  const api = {getEvents:vi.fn(async ({page, pageSize}) => ({data:rows.slice((page-1)*pageSize,page*pageSize),page,total_pages:2,total_count:8}))};
+  const api = {getEvents:vi.fn(async ({page, pageSize}) => ({data:rows.slice((page-1)*pageSize,page*pageSize),page,total_pages:2,total_count:rows.length}))};
   const fromFirst = await readDiscovery(api,{page:1,pageSize:6});
   const fromSecond = await readDiscovery(api,{page:2,pageSize:6});
   expect(fromSecond.records).toEqual(fromFirst.records);
@@ -73,12 +73,12 @@ it('produces the same complete ordering when navigation initially requests page 
 it('recovers duplicate pagination and a missing source event with exactly one bounded snapshot read', async () => {
   const rows = [...exercises, ...community], signal = new AbortController().signal;
   const api = {getEvents:vi.fn(async ({page,pageSize}) => {
-    if (pageSize === 100) return {data:rows,page:1,total_pages:1,total_count:8};
-    const pages = [[...exercises,community[1]], [community[2],community[3],community[4]], [community[5],community[2]]];
-    return {data:pages[page-1],page,total_pages:3,total_count:8};
+    if (pageSize === 100) return {data:rows,page:1,total_pages:1,total_count:rows.length};
+    const pages = [exercises, [community[1],community[2],community[3]], [community[4],community[5],community[2]]];
+    return {data:pages[page-1],page,total_pages:3,total_count:rows.length};
   })};
   const result = await readDiscovery(api,{page:1,pageSize:3,keyword:'community',signal});
-  expect(result.records).toHaveLength(8);
+  expect(result.records).toHaveLength(rows.length);
   expect(discoveryView(result.records,'community')).toEqual(community);
   expect(api.getEvents).toHaveBeenCalledTimes(4);
   expect(api.getEvents).toHaveBeenLastCalledWith({page:1,pageSize:100,keyword:'community',signal});
@@ -137,4 +137,11 @@ it('matches displayed Malay fixture and venue while retaining original text', as
     expect(matchesDiscovery(event, fixture.title[0])).toBe(true);
     expect(matchesDiscovery(event, 'no-such-event')).toBe(false);
   } finally { await changeLanguage('en', null); }
+});
+
+it('isolates the reviewed exercise ID without title matching or history deletion', () => {
+  const records = ['PNCaYBFI9ZWLPgyV9XU_C','ordinary-event'].map(public_id =>
+    ({public_id, title:'Demo event', location:'Test room', end_time:'2026-12-01T10:00:00Z'}));
+  expect(discoveryView(records,'past',Date.parse('2026-12-12T00:00:00Z'))).toEqual([records[1]]);
+  expect(discoveryView(records,'demo')).toEqual([records[0]]);
 });

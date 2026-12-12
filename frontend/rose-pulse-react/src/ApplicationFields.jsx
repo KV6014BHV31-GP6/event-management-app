@@ -96,7 +96,6 @@ export function ParticipantFields({ preserveNationalId = false, account }) {
     <>
       <DemoFormTemplate preserveNationalId={preserveNationalId} account={account} />
       <div className="form-grid participant-fields">
-        <p className="small muted application-participant-note">{tr("All participant fields are required except income group.")}</p>
         {participantFields.map(({ label, name, type = "text", maxLength, autoComplete }) => {
           const id = prefix + name;
           const limitHint = tr("Use up to {{limit}} characters, with at least one non-space character.", { limit: maxLength });

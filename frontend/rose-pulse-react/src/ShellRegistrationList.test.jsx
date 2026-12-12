@@ -23,7 +23,7 @@ function setup(rows, { organizer = false, selected = "", detailRead, event, getE
   const store = observableController(onChange => createRegistrationsController({
     session, mode: organizer ? "organizer" : "my", onChange,
   }));
-  const runtime = {store: () => store, api: {getOwnedRegistrationDetail: detailRead, getEvent, getEvents, getOrganizerEvents},
+  const runtime = {logout:vi.fn(), store: () => store, api: {getOwnedRegistrationDetail: detailRead, getEvent, getEvents, getOrganizerEvents},
     withVerifiedAccount: callback => callback("synthetic-token", session.user)};
   const navigate = vi.fn();
   render(<ShellRegistrationList organizer={organizer} route={{registration: selected, event}}
@@ -32,7 +32,7 @@ function setup(rows, { organizer = false, selected = "", detailRead, event, getE
     Notice={({children}) => <p>{children}</p>} Status={({value}) => <span>{value}</span>}
     Link={({children, view, params, ...props}) => <a href={"?" + new URLSearchParams({view, ...params})} {...props}>{children}</a>}
     Icon={() => null} titleCase={s => s} date={s => s}/>);
-  return {session, navigate};
+  return {session, navigate, runtime};
 }
 
 describe("authorized registration records", () => {
@@ -119,13 +119,14 @@ describe("authorized registration records", () => {
     try {
       setup([{...record, status: "waiting", event_timezone: "America/New_York",
         event_start_time: "2026-12-08T14:00:00Z", national_id: "private synthetic ID",
-        channel: "whatsapp_manual", offer: {state: "offered", expires_at: "2026-12-02T13:00:00Z"}}], {selected: id});
+        channel: "whatsapp_manual", offer: {state: "offered", registration_id:id, version:1,
+          id:"10101010-5555-4567-9999-209989101010", expires_at: "2030-12-02T13:00:00Z"}}], {selected: id});
       fireEvent.click(await screen.findByRole("button", {name: "Copy application summary"}));
       const summary = writeText.mock.calls[0][0];
       expect(summary).toContain(record.event_title);
       expect(summary).toContain(id);
       expect(summary).toContain("Demo Participant");
-      expect(summary).toContain("waiting");
+      expect(summary).toContain("Status: Place on hold");
       expect(summary).toContain("Manual WhatsApp sharing");
       expect(summary).toContain("05:00");
       expect(summary).toContain("09:00");
@@ -191,7 +192,8 @@ it.each(["correction_requested", "offered"])("offers the owned %s record's exact
   const {session} = setup([complete, {...complete, id: second}], {
     selected: id, event: record.event_public_id, detailRead, getEvent,
   });
-  const link = await screen.findByRole("link", {name: "Continue saved application"});
+  const link = await screen.findByRole("link", {name: "Manage application"});
+  expect(link.classList.contains("button-quiet")).toBe(state === "offered");
   expect(link).toHaveAttribute("href", "?view=operations&event=" + record.event_public_id + "&registration=" + id);
   expect(getEvent).toHaveBeenCalledWith(record.event_public_id, {signal: expect.any(AbortSignal)});
   expect(detailRead.mock.calls).toEqual([[id, "synthetic-token"]]);
@@ -211,7 +213,7 @@ it.each([
   setup([record], {selected: id, event: record.event_public_id, detailRead, getEvent});
   await screen.findByText("synthetic phone");
   await act(async () => {});
-  expect(screen.queryByRole("link", {name: "Continue saved application"})).toBeNull();
+  expect(screen.queryByRole("link", {name: "Manage application"})).toBeNull();
   expect(detailRead.mock.calls).toEqual([[id, "synthetic-token"]]);
 });
 
@@ -220,7 +222,7 @@ it("does not use an unverified list-only record as a booking continuation", asyn
   setup([record], {selected: id, event: record.event_public_id, getEvent});
   await screen.findByText("synthetic phone");
   await act(async () => {});
-  expect(screen.queryByRole("link", {name: "Continue saved application"})).toBeNull();
+  expect(screen.queryByRole("link", {name: "Manage application"})).toBeNull();
 });
 
 it("resolves the managed event for a complete owned detail opened without an event parameter", async () => {
@@ -231,7 +233,7 @@ it("resolves the managed event for a complete owned detail opened without an eve
       workflow: {state: "published", registration_closes_at: "2020-01-01T00:00:00Z"}},
   ]}));
   setup([complete], {selected: id, detailRead, getEvents});
-  expect(await screen.findByRole("link", {name: "Continue saved application"}))
+  expect(await screen.findByRole("link", {name: "Manage application"}))
     .toHaveAttribute("href", "?view=operations&event=" + record.event_public_id + "&registration=" + id);
   expect(getEvents).toHaveBeenCalledTimes(1);
   expect(detailRead.mock.calls).toEqual([[id, "synthetic-token"]]);
@@ -289,7 +291,8 @@ describe("shared application status", () => {
     rerender(<BookingSummary record={{...waiting, status:"approved", confirmation_method:"automatic"}}
       booking="confirmed" review={{state:"eligible"}}/>);
     expect(card.querySelectorAll(".status")).toHaveLength(1);
-    expect(card.querySelector('[aria-current="step"] .status')).toHaveTextContent("Automatically confirmed");
+    expect(card.querySelector('[aria-current="step"] .status')).toHaveTextContent("Confirmed");
+    expect(within(card).getByText("Automatically confirmed")).toBeVisible();
     expect(within(card).queryByText(/Waiting list position/)).toBeNull();
   });
 
@@ -348,4 +351,32 @@ describe("shared application status", () => {
     expect(screen.queryByText(record.event_title)).toBeNull();
     expect(screen.getByText(/registration response could not be verified/)).toBeVisible();
   });
+});
+
+it("opens the guest lookup only after an explicit sign out", async () => {
+  const {navigate, runtime} = setup([]);
+  expect(await screen.findByText("No applications yet")).toBeVisible();
+  fireEvent.click(screen.getByText("Find a guest application"));
+  expect(runtime.logout).not.toHaveBeenCalled();
+  expect(navigate).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"Log out and continue"}));
+  expect(runtime.logout).toHaveBeenCalledOnce();
+  expect(navigate).toHaveBeenCalledWith("operations",{booking:"1"});
+  expect(runtime.logout.mock.invocationCallOrder[0]).toBeLessThan(navigate.mock.invocationCallOrder[0]);
+});
+
+it("uses the same confirmed label for staff, the status filter and the booking details", async () => {
+  setup([{...record, status:"approved", can_cancel:false}], {organizer:true});
+  const card = await screen.findByRole("article");
+  expect(within(card).getByText("Confirmed")).toBeVisible();
+  expect(screen.getByRole("option", {name:"Confirmed"})).toHaveValue("approved");
+  expect(screen.queryByText("Find a guest application")).toBeNull();
+  expect(screen.queryByText(/Only applications returned/)).toBeNull();
+});
+
+it("never shows a previous queue rank for a current hold on the detail response", () => {
+  render(<BookingSummary record={{...record,status:"waiting",waitlist_position:2}} booking="offered"
+    offer={{state:"offered", registration_id:id, expires_at:"2099-12-02T13:00:00Z"}}/>);
+  expect(screen.getByText("Place on hold")).toBeVisible();
+  expect(screen.queryByText(/Waiting list position/)).toBeNull();
 });

@@ -29,15 +29,13 @@ it('reads, saves and reads back a guest preference without a signed-in account',
   const first = render(<GuestWaitlistPreference grant={grant} registrationId={id}/>);
   expect(await screen.findByRole('switch', {name:label})).not.toBeChecked();
   await user.click(screen.getByRole('switch', {name:label}));
-  await user.click(screen.getByRole('button', {name:'Save preference'}));
-  await screen.findByText('Preference saved.');
+  await screen.findByText('Saved');
   expect(screen.getByRole('switch', {name:label})).toBeChecked();
   first.unmount();
   render(<GuestWaitlistPreference grant={grant} registrationId={id}/>);
   expect(await screen.findByRole('switch', {name:label})).toBeChecked();
   await user.click(screen.getByRole('switch', {name:label}));
-  await user.click(screen.getByRole('button', {name:'Save preference'}));
-  await screen.findByText('Preference saved.');
+  await screen.findByText('Saved');
   expect(stored.auto_confirm).toBe(false);
   expect(fetch.mock.calls.filter(([, options]) => options.method === 'PUT')).toHaveLength(2);
 });
@@ -65,14 +63,12 @@ it('requires a fresh read after a conflicting save and uses its version', async 
   const user = userEvent.setup();
   render(<GuestWaitlistPreference grant={grant} registrationId={id}/>);
   await user.click(await screen.findByRole('switch', {name:label}));
-  await user.click(screen.getByRole('button', {name:'Save preference'}));
   await screen.findByRole('alert');
-  expect(screen.queryByRole('switch')).toBeNull();
+  expect(screen.getByRole('switch')).not.toBeChecked();
   expect(writes).toBe(1);
-  await user.click(screen.getByRole('button', {name:'Refresh preference'}));
+  expect(reads).toBe(2);
   await user.click(await screen.findByRole('switch', {name:label}));
-  await user.click(screen.getByRole('button', {name:'Save preference'}));
-  await screen.findByText('Preference saved.');
+  await screen.findByText('Saved');
   expect(fetch.mock.calls.map(([, options]) => options.method)).toEqual(['GET','PUT','GET','PUT']);
 });
 
@@ -87,13 +83,12 @@ it('ignores an old guest save after a different booking is selected', async () =
   const user = userEvent.setup();
   const view = render(<GuestWaitlistPreference grant={grant} registrationId={id}/>);
   await user.click(await screen.findByRole('switch', {name:label}));
-  await user.click(screen.getByRole('button', {name:'Save preference'}));
   await waitFor(() => expect(finishSave).toBeTypeOf('function'));
   view.rerender(<GuestWaitlistPreference grant={secondGrant} registrationId={secondId}/>);
   expect(await screen.findByRole('switch', {name:label})).not.toBeChecked();
   await act(async () => finishSave(response({...preference, version:3, auto_confirm:true})));
   expect(screen.getByRole('switch', {name:label})).not.toBeChecked();
-  expect(screen.queryByText('Preference saved.')).toBeNull();
+  expect(screen.queryByText('Saved')).toBeNull();
 });
 
 it('does not offer changes when the server marks the preference read-only', async () => {
@@ -106,8 +101,8 @@ it('does not offer changes when the server marks the preference read-only', asyn
 it('keeps an existing offer separate from automatic confirmation consent', async () => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(response({...preference, offer:{state:'offered'}}));
   render(<GuestWaitlistPreference grant={grant} registrationId={id}/>);
-  await screen.findByRole('switch', {name:label});
-  expect(screen.getByText('Accept your current offer before its deadline.')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText('Checking your preference…')).toBeNull());
+  expect(screen.queryByRole('switch')).toBeNull();
   expect(screen.queryByRole('button', {name:'Accept place'})).toBeNull();
 });
 
@@ -115,12 +110,12 @@ it('renders the guest preference in Malay and respects invitation-only policy', 
   await changeLanguage('ms');
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(response({...preference, allow_auto_confirm:false}));
   render(<GuestWaitlistPreference grant={grant} registrationId={id}/>);
-  await screen.findByRole('switch', {name:'Sahkan tempat saya secara automatik jika dibenarkan'});
-  expect(screen.getByText('Acara ini kini menghantar jemputan.')).toBeInTheDocument();
-  expect(screen.getByRole('button', {name:'Simpan pilihan'})).toBeDisabled();
+  expect(await screen.findByText('Acara ini kini menghantar jemputan.')).toBeVisible();
+  expect(screen.queryByRole('switch')).toBeNull();
+  expect(screen.queryByRole('button', {name:'Simpan pilihan'})).toBeNull();
 });
 
-it('supports a keyboard-only guest change and saves only after explicit confirmation', async () => {
+it('supports a keyboard-only guest change with immediate feedback', async () => {
   const fetch = vi.spyOn(globalThis,'fetch').mockResolvedValueOnce(response(preference))
     .mockResolvedValueOnce(response({...preference,version:3,auto_confirm:true}));
   render(<GuestWaitlistPreference grant={grant} registrationId={id}/>);
@@ -130,10 +125,38 @@ it('supports a keyboard-only guest change and saves only after explicit confirma
   expect(toggle).toHaveFocus();
   await user.keyboard(' ');
   expect(toggle).toBeChecked();
-  expect(toggle).toHaveAccessibleDescription('If a place opens, confirm it without asking again.');
-  expect(fetch).toHaveBeenCalledTimes(1);
-  await user.tab();
-  await user.keyboard('{Enter}');
-  expect(await screen.findByText('Preference saved.')).toBeVisible();
+  expect(toggle).toHaveAccessibleDescription('If a place opens, no reply is needed.');
+  expect(await screen.findByText('Saved')).toBeVisible();
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it('keeps a guest change pending offline and rechecks the same grant without retrying the write', async () => {
+  const fetch = vi.spyOn(globalThis,'fetch').mockResolvedValueOnce(response(preference))
+    .mockRejectedValueOnce(new TypeError('network')).mockRejectedValueOnce(new TypeError('offline'))
+    .mockResolvedValueOnce(response({...preference, version:3,auto_confirm:true}));
+  render(<GuestWaitlistPreference grant={grant} registrationId={id}/>);
+  const user = userEvent.setup();
+  const toggle = await screen.findByRole('switch');
+  await user.click(toggle);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Save not confirmed.');
+  expect(toggle).toBeDisabled();
+  expect(toggle).toBeChecked();
+  await user.click(screen.getByRole('button', {name:'Check latest result'}));
+  expect(await screen.findByText('Saved')).toBeVisible();
+  expect(toggle).toBeEnabled();
+  expect(fetch.mock.calls.map(([,options])=>options.method)).toEqual(['GET','PUT','GET','GET']);
+  expect(fetch.mock.calls.every(([,options])=>options.headers['X-Guest-Grant'] === grant.grant_token)).toBe(true);
+});
+
+it('lets a guest withdraw existing consent when the policy changes to invitation-only', async () => {
+  const value = {...preference, auto_confirm:true, allow_auto_confirm:false};
+  const fetch = vi.spyOn(globalThis,'fetch').mockResolvedValueOnce(response(value))
+    .mockResolvedValueOnce(response({...value,auto_confirm:false,version:3}));
+  render(<GuestWaitlistPreference grant={grant} registrationId={id}/>);
+  const toggle = await screen.findByRole('switch');
+  expect(toggle).toBeChecked();
+  await userEvent.setup().click(toggle);
+  expect(await screen.findByText('Saved')).toBeVisible();
+  expect(screen.queryByRole('switch')).toBeNull();
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({expected_version:2,auto_confirm:false});
 });

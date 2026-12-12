@@ -116,7 +116,7 @@ it('preselects the bundled PDF from Demo tools without uploading or consenting',
   const tools = screen.getByText('Demo tools · Synthetic data').closest('details');
   await user.click(within(tools).getByRole('button', {name: 'Select synthetic demo document'}));
   expect(screen.getByText('sample-supporting-document.pdf')).toBeVisible();
-  expect(screen.getByText('Selected file — awaiting upload')).toBeVisible();
+  expect(screen.getByText('Awaiting upload')).toBeVisible();
   expect(screen.getByRole('link', {name: 'Download to view PDF'})).toHaveAttribute('download', 'sample-supporting-document.pdf');
   expect(screen.getByRole('checkbox', {name: /sample files only/})).not.toBeChecked();
   expect(screen.getByRole('button', {name: 'Upload selected files'})).toBeDisabled();
@@ -174,7 +174,7 @@ it('uses one managed submit to attach the bundled file, then retains its referen
   releaseUpload(file);
   expect(await screen.findByRole('alert')).toHaveTextContent('Invalid input');
   expect(JSON.parse(appPost.mock.calls[0][1].body).data.application.file_ids).toEqual([file.id]);
-  expect(screen.getByText('Uploaded file')).toBeVisible();
+  expect(screen.getByText('Ready')).toBeVisible();
   await user.click(submit);
   expect(await screen.findByRole('dialog', {name: 'Application submitted successfully'})).toHaveTextContent(reference);
   expect(uploadFile).toHaveBeenCalledTimes(1);

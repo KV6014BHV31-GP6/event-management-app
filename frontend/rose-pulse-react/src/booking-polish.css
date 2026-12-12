@@ -3,7 +3,7 @@
   margin-block: 1rem;
   padding: 1rem 1.15rem;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--surface-radius, 16px);
   background: #f2f7f1;
   color: var(--forest);
   overflow-wrap: anywhere;
@@ -78,7 +78,7 @@
   min-height: 44px;
   padding: 8px 12px;
   border: 1px solid #b9cbbd;
-  border-radius: 10px;
+  border-radius: var(--control-radius, 10px);
   background: white;
   font: inherit;
   font-weight: normal;
@@ -87,25 +87,40 @@
 }
 .booking-list .refresh-records .spinner { width: 16px; height: 16px; margin: 0; }
 .booking-list .registration-list[aria-busy="true"] { opacity: .8; }
-.booking-list .registration-row { border-radius: 16px; border-color: var(--line); }
+.booking-list .registration-row { border-radius: var(--surface-radius, 16px); border-color: var(--line); }
 .booking-list .registration-row .record-actions { flex: 0 1 auto; min-width: 0; max-width: 100%; }
 .booking-list .record-actions .button { white-space: normal; overflow-wrap: anywhere; }
 .booking-list .registration-row .record-main > .status { white-space: normal; }
 .booking-list .participant-record-meta { margin-block: .35rem 0; }
-.booking-list .registration-footnote { font-size: .875rem; color: var(--muted); }
+.booking-list .registration-footnote { margin-top: 16px; font-size: .875rem; color: var(--muted); }
+.booking-list .registration-footnote summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--forest);
+}
+.booking-list .registration-footnote summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.booking-list :is(.registration-footnote, .participant-record-meta) summary, .booking-detail .participant-detail-meta summary {
+  min-height: 44px;
+  padding-block: 10px;
+  line-height: 1.5;
+}
 .booking-loader { display: grid; gap: .75rem; font-size: .875rem; color: var(--muted); }
 .booking-loader > div {
   min-height: 10rem;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--surface-radius, 16px);
   background:
     linear-gradient(var(--soft), var(--soft)) 1rem 1.25rem / 50% 1.25rem no-repeat,
     linear-gradient(var(--soft), var(--soft)) 1rem 3.5rem / 28% 1.5rem no-repeat,
     linear-gradient(var(--soft), var(--soft)) 1rem 6.5rem / 66% 1rem no-repeat, white;
 }
 
-/* The native switch stages a choice. Only the explicit save can alter consent. */
-.participant-waitlist.booking-waitlist { border: 0; border-radius: 16px; }
+/* Show the switch and its server readback in one control group. */
+.participant-waitlist.booking-waitlist { border: 0; border-radius: var(--surface-radius, 16px); }
 .participant-waitlist-preference .booking-switch {
   display: flex;
   align-items: center;

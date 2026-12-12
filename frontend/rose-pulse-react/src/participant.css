@@ -19,3 +19,15 @@
 .participant-detail-meta summary { cursor: pointer; width: fit-content; text-decoration: underline; text-underline-offset: .2em; }
 .participant-detail-meta summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .participant-detail-meta dd { overflow-wrap: anywhere; }
+.inline-save-state {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--forest);
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+.inline-save-state .text-button { min-block-size: 44px; }
+.inline-save-state [role="alert"] { font-weight: 600; }
+.participant-waitlist-preference .booking-preference-actions { min-block-size: 1.5rem; }

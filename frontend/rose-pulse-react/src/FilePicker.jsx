@@ -1,18 +1,10 @@
 import { PRESENTER_TOOLS } from "./demo-transport.js";
 import { createSyntheticDemoPdfBytes } from "./demo-assets/synthetic-demo-pdf.js";
 import { DemoImage, useDemoTool } from "./DemoControls.jsx";
-import { locale, tr } from "./i18n/index.js";
+import { tr } from "./i18n/index.js";
+import { FileRow } from "./FileRow.jsx";
 import React, { useEffect, useImperativeHandle, useRef, useState, useId, useSyncExternalStore } from "react";
 import { documentFileAccept, imageFileAccept, uploadFileProblem } from "./phase2-api.js";
-
-const uploadLabels = {
-  existing: "Uploaded file",
-  selected: "Selected file — awaiting upload",
-  uploading: "Uploading file…",
-  uploaded: "Uploaded file",
-  error: "Upload failed",
-  uncertain: "Unknown upload result",
-};
 
 const noSnapshot = () => null;
 const noSubscription = () => () => {};
@@ -103,7 +95,7 @@ function FilePickerSession({
   const [selectionErrors, setSelectionErrors] = useState([]);
   const [progress, setProgress] = useState(null);
   const [checking, setChecking] = useState(false);
-  const [retrying, setRetrying] = useState(false);
+  const [retrying, setRetrying] = useState(null);
   const [checkingFile, setCheckingFile] = useState(false);
   const [missingReceipt, setMissingReceipt] = useState(false);
   const [retryFile, setRetryFile] = useState(null);
@@ -124,7 +116,11 @@ function FilePickerSession({
   const receiptRequest = useRef(null);
   const active = useRef(false);
   const objectUrls = useRef(new Set());
-  const locked = !!uncertain || entries.some((entry) => entry.status === "uploading");
+  const initialIds = useRef(initialFiles.map(file => file.id));
+  const filesChanged = entries.length !== initialIds.current.length ||
+    entries.some((entry, index) => entry.reference?.id !== initialIds.current[index]);
+  const locked = !!uncertain || entries.some(({status}) => status === "preparing" || status === "uploading");
+  const recoveryState = checking || checkingFile ? "checking" : retrying || "uncertain";
   const canChoose = !disabled && !locked && entries.length < 3;
   const useCamera = navigator.maxTouchPoints > 0 && "capture" in HTMLInputElement.prototype;
   const pendingEntries = entries.filter((entry) => !entry.reference);
@@ -195,6 +191,7 @@ function FilePickerSession({
     }
     setSelectionErrors(errors);
     if (!selected.length) return;
+    setSynthetic(false);
     if (errors.length) setNotice("Valid files were added to your selection.");
     if (key) {
       const previous = entries.find((entry) => entry.key === key);
@@ -324,7 +321,7 @@ function FilePickerSession({
     const operation = uncertain;
     const file = originalFile;
     busy.current = true;
-    setRetrying(true);
+    setRetrying("preparing");
     setMissingReceipt(false);
     setMessage("");
     setNotice("");
@@ -336,6 +333,7 @@ function FilePickerSession({
         verifyActor(actor);
         if (storageKey && pendingOperation(storageKey)?.id !== operation.id)
           throw new Error("The saved upload reference changed. Reload this form before continuing.");
+        setRetrying("uploading");
         return runtime.api.uploadFile(file, purpose, token, { operationId: operation.id });
       }, { roles: uploadRoles[purpose] });
       if (!isCurrent()) return;
@@ -344,24 +342,28 @@ function FilePickerSession({
       if (isCurrent()) setMessage("The retry did not confirm the upload. Check the original result again.");
     } finally {
       busy.current = false;
-      if (active.current) setRetrying(false);
+      if (active.current) setRetrying(null);
     }
   };
 
-  const upload = async ({ onSubmit = false } = {}) => {
+  const upload = async ({ onSubmit = false, retryKey } = {}) => {
     if (!active.current || busy.current || locked || disabled || entries.length > 3 ||
       (onSubmit ? !hasDemoUpload : !synthetic)) return null;
     const isCurrent = currentIdentity();
+    const queue = retryKey
+      ? pendingEntries.filter(entry => entry.key === retryKey && entry.status === "error")
+      : pendingEntries;
+    if (!queue.length) return null;
     const uploaded = new Map();
     let failed = false;
     busy.current = true;
     setMessage("");
     setNotice("");
     try {
-      for (const [index, entry] of pendingEntries.entries()) {
+      for (const [index, entry] of queue.entries()) {
         if (!isCurrent()) return null;
-        setProgress({ current: index + 1, total: pendingEntries.length, done: uploaded.size });
-        update(entry.key, { status: "uploading", error: "" });
+        setProgress(null);
+        update(entry.key, { status: "preparing", error: "" });
         const operationId = crypto.randomUUID();
         let sent = false;
         let fingerprint;
@@ -387,6 +389,8 @@ function FilePickerSession({
                   throw new Error(receiptMissing);
                 }
               }
+              update(entry.key, { status: "uploading" });
+              setProgress({ current: index + 1, total: queue.length, done: uploaded.size });
               sent = true;
               return runtime.api.uploadFile(entry.file, purpose, token, { operationId });
             };
@@ -447,41 +451,39 @@ function FilePickerSession({
   }));
 
   return (
-    <section ref={picker} data-pending={!!pending || !!locked} className={`image-upload file-picker${image ? "" : " supporting-file-picker"}`}>
+    <section ref={picker} data-pending={pending || locked}
+      data-update-dirty={filesChanged} data-update-pending={locked} className={`image-upload file-picker${image ? "" : " supporting-file-picker"}`}>
       <label htmlFor={inputId}>
         {tr(image ? "Event image" : "Supporting documents")}{" "}
         <span className="muted">{tr("(optional)")}</span>
       </label>
       <p className="small muted" id={inputId + "-help"}>
         {tr(image
-          ? "Up to three event images. Remove an image before selecting a replacement."
-          : "If the organizer asks for evidence, attach a synthetic example such as proof of address or income. Choose up to three PNG, JPEG, GIF, WebP or PDF files, up to 8 MiB each.")}
+          ? "Up to 3 PNG, JPEG, GIF or WebP images, 8 MiB each."
+          : "Up to 3 PNG, JPEG, GIF, WebP or PDF files, 8 MiB each.")}
       </p>
-      {!image && !hasDemoUpload && !locked && entries.length > 0 && <p className="small">{tr(pending
-        ? "Files selected. Upload them before submitting."
-        : "Uploaded files are ready to attach when you submit.")}</p>}
       {hasDemoUpload && <p className="small">{tr("The demo PDF will be uploaded when you submit.")}</p>}
       <div className="file-previews">
         {entries.map((entry, index) => {
           const name = entry.file?.name || entry.reference.name;
-          const mime = entry.file?.type || entry.reference.mime_type;
-          const size = entry.file?.size || entry.reference.size;
+          const mime = entry.file?.type || entry.reference?.mime_type;
+          const size = entry.file?.size ?? entry.reference?.size;
+          const preview = image && (entry.localUrl || entry.reference?.url)
+            ? <DemoImage src={entry.localUrl || entry.reference.url}
+                alt={tr("Selected event image {{number}}", { number: index + 1 })} />
+            : mime?.startsWith("image/") && entry.localUrl
+              ? <img src={entry.localUrl} alt={tr("Selected document image {{number}}", { number: index + 1 })} />
+              : null;
           return (
-            <div className="file-preview" key={entry.key}>
-              {image && (entry.localUrl || entry.reference?.url) ? (
-                <DemoImage src={entry.localUrl || entry.reference.url}
-                  alt={tr("Selected event image {{number}}", { number: index + 1 })} />
-              ) : mime.startsWith("image/") && entry.localUrl ? (
-                <img src={entry.localUrl} alt={tr("Selected document image {{number}}", { number: index + 1 })} />
-              ) : (
-                <div className="document-symbol">{tr(mime === "application/pdf" ? "PDF document" : "Image")}</div>
-              )}
-              <strong className="document-file-name" title={name}>{name}</strong>
-              {!image && <small>{mime.split('/').at(-1).toUpperCase()} · {new Intl.NumberFormat(locale(), {
-                maximumFractionDigits: 1,
-              }).format(size >= 1e6 ? size / 1e6 : size >= 1000 ? size / 1000 : size)} {size >= 1e6 ? 'MB' : size >= 1000 ? 'kB' : 'B'}</small>}
-              <small role={image ? undefined : "status"}>{tr(uploadLabels[entry.status])}</small>
-              {entry.error && <small role="alert">{name} · {tr(entry.error)}</small>}
+            <FileRow key={entry.key} name={name} size={size} mime={mime} preview={preview}
+              status={uncertain?.entryKey === entry.key ? recoveryState : entry.status}
+              error={entry.error}>
+              {entry.status === "error" && !uncertain && <button type="button" className="text-button"
+                aria-label={tr("Retry upload of {{name}}", { name })}
+                disabled={disabled || locked || !synthetic}
+                onClick={() => upload({ retryKey: entry.key })}>
+                {tr("Retry")}
+              </button>}
               {!image && mime === "application/pdf" && entry.localUrl && (
                 <a className="text-link" href={entry.localUrl} download={name}>{tr("Download to view PDF")}</a>
               )}
@@ -490,7 +492,7 @@ function FilePickerSession({
                 onClick={() => remove(entry.key)}
                 aria-label={tr("Remove file {{number}}", { number: index + 1 })}
               >
-                {tr(entry.reference ? "Detach file" : "Remove selection")}
+                {tr(entry.reference ? "Detach file" : "Remove")}
               </button>
               {!image && !entry.reference && <button
                 className="text-button" type="button" disabled={disabled || locked}
@@ -502,9 +504,12 @@ function FilePickerSession({
               >
                 {tr("Replace")}
               </button>}
-            </div>
+            </FileRow>
           );
         })}
+        {uncertain?.fingerprint && !uncertain.entryKey &&
+          <FileRow name={uncertain.fingerprint.name} size={uncertain.fingerprint.size}
+            mime={uncertain.fingerprint.mime_type} status={recoveryState} />}
       </div>
       <input
         id={inputId} aria-describedby={inputId + "-help"} type="file" multiple accept={image ? imageFileAccept : documentFileAccept}
@@ -540,10 +545,9 @@ function FilePickerSession({
           </button>}
         </div>
       </>}
-      <p className="small muted">
-        {tr("Maximum 8 MiB per file. Removing a selection does not delete an uploaded server file.")}
-      </p>
-      <div className="file-upload-actions">
+      {entries.some(entry => entry.reference) &&
+        <p className="small muted">{tr("Detaching a file keeps the uploaded copy.")}</p>}
+      {pending && !uncertain && <div className="file-upload-actions">
         <label className="checkbox-label">
           <input
             type="checkbox" checked={synthetic} disabled={disabled || locked}
@@ -551,7 +555,6 @@ function FilePickerSession({
           />
           {tr("I confirm these files contain synthetic test data only.")}
         </label>
-        {pending && !synthetic && !locked && !hasDemoUpload && <p className="small">{tr("Confirm that the selected files are synthetic to enable upload.")}</p>}
         <div className="form-inline-actions">
           <button className="button button-quiet button-small" type="button"
             disabled={disabled || locked || !synthetic || !pending || entries.length > 3} onClick={() => upload()}>
@@ -569,12 +572,12 @@ function FilePickerSession({
             {tr("Clear unuploaded files")}
           </button>
         </div>
-      </div>
+      </div>}
       {progress && <p role="status">{tr("Uploading file {{current}} of {{total}}. {{done}} completed.", progress)}</p>}
       {uncertain && <div className="notice">
         <p role="alert">{tr("The file upload result is unknown. Check the original upload before sending the file again.")}</p>
         <button className="button button-quiet button-small" type="button" onClick={checkReceipt}
-          disabled={disabled || checking || retrying || checkingFile}>
+          disabled={disabled || checking || Boolean(retrying) || checkingFile}>
           {tr(checking ? "Checking upload result…" : "Check upload result")}
         </button>
         {missingReceipt && <div>
@@ -583,16 +586,16 @@ function FilePickerSession({
             {!originalFile && <label className="field">
               <span>{tr("Choose the original file to retry this upload")}</span>
               <input type="file" accept={image ? imageFileAccept : documentFileAccept}
-                disabled={disabled || checking || retrying || checkingFile} onChange={chooseOriginalFile} />
+                disabled={disabled || checking || Boolean(retrying) || checkingFile} onChange={chooseOriginalFile} />
             </label>}
             <button className="button button-quiet button-small" type="button" onClick={retryOriginalUpload}
-              disabled={disabled || checking || retrying || checkingFile || !originalFile}>
+              disabled={disabled || checking || Boolean(retrying) || checkingFile || !originalFile}>
               {tr("Retry original upload (same reference)")}
             </button>
           </> : <p>{tr("This older upload record has no file fingerprint. Keep this reference and check again; do not upload a replacement.")}</p>}
         </div>}
         {checkingFile && <p role="status">{tr("Comparing the selected file with the original upload…")}</p>}
-        {retrying && <p role="status">{tr("Retrying the original upload…")}</p>}
+
       </div>}
       {entries.length > 3 && <p role="alert">{tr("Choose no more than three files.")}</p>}
       {message && <p className="notice notice-error" role="alert">{tr(message)}</p>}

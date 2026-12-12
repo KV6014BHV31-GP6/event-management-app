@@ -32,7 +32,7 @@ export function createManualSync({
     );
     throw error;
   }
-  async function uploadDocuments(verified, eventId, drafts) {
+  async function uploadDocuments(verified, eventId, drafts, onDocumentState) {
     const { actor, token } = verified;
     let firstFailure;
     for (const draft of drafts) {
@@ -45,28 +45,40 @@ export function createManualSync({
         const draftId = draft.client_submission_id;
         const operationId = document.operation_id;
         const request = { draftId, document };
+        // UI progress is advisory. It must never change the saved operation or its outcome.
+        const report = state => {
+          try { onDocumentState?.(operationId, state); } catch { /* A detached view cannot interrupt sync. */ }
+        };
+        let attempted = document.state !== "local";
         let reference;
         try {
           if (document.state !== "local") {
             try {
+              report("checking");
               reference = await api.offlineDocument(eventId, request, token, actor);
             } catch (error) {
               if (error.status !== 404) throw error;
             }
           }
           if (!reference) {
+            report("preparing");
             const bytes = await store.documentBytes(actor, draftId, operationId);
             await store.updateDocument(actor, draftId, operationId, "unknown");
+            attempted = true;
+            report("uploading");
             reference = await api.offlineDocument(eventId, { ...request, bytes }, token, actor);
           }
           await store.updateDocument(actor, draftId, operationId, "uploaded", reference);
+          report("uploaded");
         } catch (error) {
           if ([401, 403].includes(error.status)) {
             blockAuth(error.status);
             throw error;
           }
-          if ([413, 415, 422].includes(error.status))
+          if ([413, 415, 422].includes(error.status)) {
             await store.updateDocument(actor, draftId, operationId, "rejected");
+            report("rejected");
+          } else report(attempted ? "unknown" : "local");
           firstFailure ??= error;
           break;
         }
@@ -78,14 +90,14 @@ export function createManualSync({
     get busy() {
       return busy;
     },
-    sync(actor, eventId) {
+    sync(actor, eventId, { onDocumentState } = {}) {
       return guarded(async () => {
         const verified = await verifyIdentity(actor);
         const pending = (await store.drafts(verified.actor)).filter(row =>
           row.event_public_id === eventId && row.state === "pending_sync" && !row.batch_id);
         const eligible = pending.filter(row => !row.documents?.some(doc => doc.state === "rejected"));
         const drafts = selectBatchRows(eligible, eventId);
-        const documentFailure = await uploadDocuments(verified, eventId, drafts) ??
+        const documentFailure = await uploadDocuments(verified, eventId, drafts, onDocumentState) ??
           (eligible.length < pending.length ? new Error("Replace refused files before syncing those drafts again.") : null);
         let batch;
         try {
