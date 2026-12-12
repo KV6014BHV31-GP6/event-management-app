@@ -1,8 +1,8 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-12T11:51:10.503394+00:00",
-  "reason": "Verify the exact recovery storage allowlist with and without the synthetic presenter in the same account tests",
+  "reviewed_at": "2026-12-12T14:29:45.097724+00:00",
+  "reason": "Keep reviewed fixture text outside event photo frames in all aspect ratios",
   "document_count": 567,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
   "documents": [
@@ -15511,7 +15511,7 @@
     },
     {
       "path": "frontend/rose-pulse-react/src/discovery.css",
-      "revision": 4,
+      "revision": 5,
       "owner": "NUU05 candidate",
       "status": "draft",
       "revision_history": [
@@ -15535,12 +15535,19 @@
           "size_bytes": 12438,
           "superseded_at": "2026-12-12T11:14:11.380641+00:00",
           "reason": "U01 to U24 cross-page booking states, consent, update safety, file handling, responsive UI and bilingual regression coverage"
+        },
+        {
+          "revision": 4,
+          "sha256": "3c7b051b41e97be1769ef4fc7ad47ce6f99efdf43c8324cfa0b7764ed3b5ddc7",
+          "size_bytes": 19106,
+          "superseded_at": "2026-12-12T14:29:45.097724+00:00",
+          "reason": "Keep reviewed fixture text outside event photo frames in all aspect ratios"
         }
       ],
       "dependencies": [],
       "document_id": "NUU05-543",
-      "sha256": "3c7b051b41e97be1769ef4fc7ad47ce6f99efdf43c8324cfa0b7764ed3b5ddc7",
-      "size_bytes": 19106
+      "sha256": "04e6509755e20024076f4ff6c1f01e1b22c3cf6c55ace26ec7893bcbba6ac7a4",
+      "size_bytes": 19383
     },
     {
       "path": "frontend/rose-pulse-react/src/participant.css",

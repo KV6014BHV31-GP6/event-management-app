@@ -325,9 +325,17 @@ img[src$="movement-yoga-2020.jpg"] {object-position:50% 74%}
 
 /* Reframe just these reviewed wide originals so the event photo does not
    include the fixture placard at the lower edge. Keep the originals and credits. */
-:is(.card-image-link,.detail-photo,.gallery-thumbnails,.application-context) img:is(
+.app-shell :is(.card-image-link,.detail-photo,.gallery-thumbnails,.application-context) img:is(
   [src$="/01M9DASM9BS5NDV0NQPV0372BF/content"],
   [src$="/01M9DAV6DK5VZRAS69VWZJ2T13/content"],
   [src$="/01M9DAZNSX4BJ7YQ0T6WF89RV2/content"]
-) { transform:scale(1.21); transform-origin:50% 0%; }
+) {
+  object-fit:cover;
+  object-position:center top;
+  transform-origin:center top;
+  transform:scale(1.5);
+  /* Keep the enlarged photo inside its original box, including in the summary
+     where the location and capacity follow it without a separate wrapper. */
+  clip-path:inset(0 calc(100% / 6) calc(100% / 3));
+}
 .application-context:has(details) { overflow:hidden; }
