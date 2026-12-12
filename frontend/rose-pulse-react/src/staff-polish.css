@@ -104,3 +104,76 @@
   .guest-lookup .application-fields-group { grid-template-columns: minmax(0, 1fr); }
   .guest-lookup .journey-form { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* A one-line title and compact disclosure, aligned with the application fields. */
+.public-application > .journey-section:has(> .application-event-context) {
+  padding: 0;
+  margin: 0;
+}
+.journey-workspace.public-application .application-event-context {
+  border: 0;
+  padding: 0 var(--inset, 16px);
+}
+.public-application .application-event-context > details { margin: 0; }
+.public-application .application-event-context > details > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md, 12px);
+  padding-block: var(--space-md, 12px);
+  min-height: var(--tap-size, 44px);
+  color: var(--forest);
+  list-style: none;
+}
+.public-application .application-event-context summary::-webkit-details-marker { display: none; }
+.public-application .application-event-context summary::after {
+  content: "";
+  width: .5rem;
+  height: .5rem;
+  flex: none;
+  border-inline-end: 2px solid;
+  border-block-end: 2px solid;
+  transform: rotate(45deg);
+  margin-right: var(--space-xs, 4px);
+}
+.public-application .application-event-context > details[open] > summary::after { transform: rotate(225deg); }
+.public-application .application-context-title {
+  flex: 1;
+  min-width: 0;
+  gap: var(--space-xs, 4px) var(--space-sm, 8px);
+  overflow-wrap: anywhere;
+}
+.public-application .application-context-title strong { font-size: 1.0625rem; }
+.public-application .application-context-title .small { flex-basis: 100%; font-weight: 400; }
+.public-application .application-event-context details[open] { padding-bottom: var(--space-md, 12px); }
+.journey-workspace :is(.leader-assignment, .section-read) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-sm, 8px);
+  overflow-wrap: anywhere;
+}
+.journey-workspace .leader-assignment {
+  padding-block: var(--space-md, 12px);
+  border-bottom: 1px solid var(--line);
+}
+.leader-assignment p { margin: 0; }
+.journey-workspace .section-read .text-button, .waitlist-policy :is(summary,button,select),
+.journey-workspace .leader-assignment a {
+  min-height: var(--tap-size, 44px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.journey-workspace .leader-assignment a { display: inline-flex; align-items: center; }
+.waitlist-policy { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.waitlist-policy select { min-width: 0; width: 100%; font: inherit; border: 1px solid var(--line); background: white; }
+.waitlist-policy label { max-width: 28rem; }
+:is(.staff-workspace, .owned-events, .waitlist-policy, .analytics-workspace) :is(button, summary, select, a):focus-visible {
+  outline: 3px solid var(--forest);
+  outline-offset: 3px;
+}
+@media (max-width: 640px) {
+  .staff-workspace .application-primary .participant-fields { grid-template-columns: minmax(0,1fr); }
+  .staff-workspace .leader-assignment > .button { width: 100%; }
+  .journey-workspace .guest-lookup .journey-form :is(input,button) { min-width: 0; max-width: 100%; }
+}

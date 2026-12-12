@@ -27,7 +27,10 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import { safeImagePath } from "./service.js";
-import { applicationAvailability, EventCapacity, onlineFull, useAvailability } from "./EventCapacity.jsx";
+import { ActionBar } from "./ActionBar.jsx";
+import { IdentityRow } from "./IdentityRow.jsx";
+import { bookingLabel } from "./display-state.js";
+import { applicationAvailability, CapacitySummary, onlineFull, useAvailability } from "./EventCapacity.jsx";
 const OfflineWorkspace = React.lazy(() => import("./offline/OfflineWorkspace.jsx"));
 import { FilePicker, PrivateDocuments } from "./FilePicker.jsx";
 import { validateFileReference } from "./phase2-api.js";
@@ -240,6 +243,18 @@ function canOpenDrafts(auth) {
   return Boolean(auth.localDraftRecovery);
 }
 
+// Confirm before changing identity. Once logout starts its draft is cleared.
+function canLeaveApplication() {
+  const fields = document.querySelectorAll("main :is(.application-primary,.form-surface) :is(input:not([type=hidden]),select,textarea)");
+  const edited = Array.from(fields).some(field => {
+    if (field.type === "radio" || field.type === "checkbox") return field.checked !== field.defaultChecked;
+    if (field.tagName === "SELECT") return field.value !== (Array.from(field.options).find(o=>o.defaultSelected) || field.options[0])?.value;
+    return field.value !== field.defaultValue;
+  });
+  const pending = document.querySelector('main [data-update-pending="true"],main [data-pending="true"],main [data-update-dirty="true"],main form[aria-busy="true"]');
+  return !(edited || pending) || window.confirm(tr("Leave this application? Unsaved details will be lost."));
+}
+
 function Shell({ children }) {
   const { auth, route, runtime, navigate } = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -333,7 +348,7 @@ function Shell({ children }) {
       role: "user",
     },
     {view: "operations", icon: "users", label: "Event operations", role: "organizer"},
-    {view: "whatsapp", icon: "ticket", label: "WhatsApp", role: "user"},
+    {view: "whatsapp", icon: "ticket", label: "Booking updates", role: "user"},
     {
       view: "create",
       icon: "plus",
@@ -463,8 +478,9 @@ function Shell({ children }) {
               className="nav-item"
               aria-label={tr("Log out")}
               onClick={() => {
+                if (route.view === "apply" && !canLeaveApplication()) return;
                 runtime.logout();
-                navigate("login", /^[a-zA-Z0-9_-]{21}$/.test(route.event) ? {event: route.event} : {});
+                navigate("login", /^[a-zA-Z0-9_-]{21}$/.test(route.event) ? {event: route.event} : {}, {leavingApproved:true});
               }}
             >
               <Icon name="logout" />
@@ -609,9 +625,7 @@ function Shell({ children }) {
           <span>ROSE · PULSE</span>
           <details className="site-information">
             <summary>{tr("About these activities")}</summary>
-            <p>{tr("Independent educational project. All activities are fictional. No medical appointments are booked.")}</p>
-            <p>{tr("Pending means the organizer has received your application for review. No place is reserved.")}</p>
-            <p>{tr("Practice classifications")}</p>
+            <p>{tr("A community education project. No medical appointments are booked.")}</p>
             <p>{tr("Photo note")} <a href="/images/events/credits.html">{tr("Photo credits")}</a></p>
           </details>
           <Link view="help">
@@ -740,8 +754,8 @@ export function EventCard({ event }) {
         </div>
         <div className="card-tools">
           {availability === "Postponed" && <RegistrationWindow event={event}/>}
-          <EventCapacity event={event} compact/>
-          {capacity !== null && <p className={event.quota ? "sr-only" : "card-capacity"}>
+          <CapacitySummary event={event} view="public"/>
+          {capacity > 0 && <p className={event.quota ? "sr-only" : "card-capacity"}>
             {tr(capacity === 1 ? "{{count}} total place · Subject to approval" : "{{count}} total places · Subject to approval", {count:capacity})}
           </p>}
         </div>
@@ -796,14 +810,15 @@ function Events({ home = false }) {
   const restored = useRef(null);
   useEffect(() => {
     const location = window.history.state?.restoreCatalogue;
-    if (state.status !== "ready" || !location || restored.current === location.event) return;
+    if (!location) { restored.current = null; return; }
+    if (state.status !== "ready" || restored.current === location.event) return;
     const card = Array.from(document.querySelectorAll("article[data-event]")).find(el => el.dataset.event === location.event);
     if (card) {
       card.querySelector("h3 a")?.focus({preventScroll:true});
       window.scrollTo?.({top: location.y || 0, behavior:"instant"});
       restored.current = location.event;
     }
-  }, [state.status, route]);
+  }, [state.status, state.data, route]);
   const page = home ? 1 : route.page,
     pageSize = home ? 24 : route.pageSize,
     keyword = home ? "" : route.keyword;
@@ -839,7 +854,9 @@ function Events({ home = false }) {
       })
       .catch((error) => {
         if (!request.signal.aborted && error.kind !== "aborted") {
-          discoveryCache.delete(runtime.api);
+          // Keep the last good public list for back navigation, but never treat it as fresh.
+          const previous = discoveryCache.get(runtime.api);
+          if (previous) discoveryCache.set(runtime.api, {...previous, readAt:new Date(0)});
           setState(prev => prev.data
             ? {...prev, refreshing:false, error:"Showing the last event list. Refresh to try again."}
             : {status:"error", data:null, error:error.message});
@@ -898,7 +915,7 @@ function Events({ home = false }) {
           </form>
           <div className="home-next">
               <Link view={auth.user ? "registrations" : "operations"} params={auth.user ? undefined : {booking:"1"}}>{tr("Check my application")}</Link>
-              {auth.user?.role === "user" && <Link view="whatsapp">{tr("Booking updates")} · WhatsApp</Link>}
+              {auth.user?.role === "user" && <Link view="whatsapp">{tr("Booking updates")}</Link>}
 
           </div>
         </div>
@@ -947,7 +964,7 @@ function Events({ home = false }) {
             <p className="muted">
               <span role="status" aria-live="polite">{state.status === "ready" &&
                 tr(filteredEvents.length === 1 ? "{{count}} event" : "{{count}} events", { count: filteredEvents.length })}</span>
-              {keyword && state.status === "ready" && (
+              {keyword && state.status === "ready" && displayedEvents.length > 0 && (
                 <>
                   {" "}
                   · <Link view="events" params={{group, page: 1, pageSize}}>{tr("Clear search")}</Link>
@@ -986,7 +1003,7 @@ function Events({ home = false }) {
               className="text-button"
               onClick={() => setReload(reload + 1)}
             >
-              {tr("Try reading again")}
+              {tr("Retry")}
             </button>
           </Notice>
         )}
@@ -1000,23 +1017,12 @@ function Events({ home = false }) {
           ) : (
             <div className="empty-state">
               <Icon name="calendar" size={38} />
-              <h3>
-                {keyword
-                  ? tr("No events found")
-                  : tr("More moments are on their way")}
-              </h3>
-              <p>
-                {keyword
-                  ? tr("Try another word in the event title, overview or location.")
-                  : tr("There are no events on this page. Check back soon.")}
-              </p>
-              {keyword && <Link className="button button-quiet" view="events" params={{group, page: 1, pageSize}}>{tr("Clear search")}</Link>}
-              {group !== "all" && <Link className="text-link" view="events" params={{page: 1, pageSize}}>{tr("View all events")}</Link>}
-              {page > 1 && (
-                <button className="button" onClick={() => goPage(1)}>
-                  {tr("Back to first page")}
-                </button>
-              )}
+              <h3>{tr(keyword ? "No results" : group === "past" ? "No past events" : "No upcoming events")}</h3>
+              {keyword
+                ? <Link className="button button-quiet" view="events" params={{group, page:1, pageSize}}>{tr("Clear search")}</Link>
+                : group !== "all"
+                  ? <Link className="text-link" view="events" params={{page:1, pageSize}}>{tr("View all events")}</Link>
+                  : <button className="text-button" disabled={state.refreshing} onClick={() => setReload(v=>v+1)}>{tr("Retry")}</button>}
             </div>
           ))}
         {!home && state.data && totalPages > 1 && (
@@ -1026,14 +1032,6 @@ function Events({ home = false }) {
               {currentPage} {tr("of")} {totalPages}
             </span>
             <div>
-              <button
-                className="icon-button"
-                aria-label={tr("First page")}
-                disabled={currentPage === 1}
-                onClick={() => goPage(1)}
-              >
-                «
-              </button>
               <button
                 className="icon-button"
                 aria-label={tr("Previous page")}
@@ -1050,6 +1048,18 @@ function Events({ home = false }) {
               >
                 ›
               </button>
+            </div>
+            <details className="pagination-more">
+              <summary>{tr("Go to page")}</summary>
+              <div>
+              <button
+                className="icon-button"
+                aria-label={tr("First page")}
+                disabled={currentPage === 1}
+                onClick={() => goPage(1)}
+              >
+                «
+              </button>
               <button
                 className="icon-button"
                 aria-label={tr("Last page")}
@@ -1058,8 +1068,8 @@ function Events({ home = false }) {
               >
                 »
               </button>
-            </div>
-            <form
+              </div>
+            <form data-update-dirty="false"
               onSubmit={(event) => {
                 event.preventDefault();
                 const next = Number(jump);
@@ -1083,6 +1093,7 @@ function Events({ home = false }) {
               />
               <button className="text-button">{tr("Go")}</button>
             </form>
+            </details>
           </div>
         )}
       </section>
@@ -1124,62 +1135,91 @@ function useEvent(id) {
   useEffect(() => {
     if (state.event) document.title = [eventPresentation(state.event).title, tr(({apply:"Join an event",operations:"Event operations",edit:"Edit event"})[route.view] || "Event details"), "ROSE · PULSE"].join(" | ");
   }, [route.view, state.event, i18n.resolvedLanguage]);
-  return [state, () => setReload(value => value + 1)];
+  const visible = state.event && state.event.public_id !== id ? {status:"loading", event:null, error:""} : state;
+  return [visible, () => setReload(value => value + 1)];
 }
 // Private lookups live only for this verified identity and route. The public
 // discovery cache never receives a booking or application reference.
 function useMyApplication(event, readAt) {
   const {runtime, auth} = useApp();
   const [result, setResult] = useState(null);
-  const participant = auth.user?.role === "user" && !auth.identityBlocked;
+  const participant = auth.user?.role === "user" && !auth.identityBlocked && !auth.checking;
+  const userId = auth.user?.id, revision = auth.revision;
   const id = event?.id, publicId = event?.public_id;
+  const scope = JSON.stringify([userId, revision, id, publicId]);
   useEffect(() => {
-    if (!id || !participant) return;
+    if (!id || !participant) { setResult(null); return; }
     let current = true;
     runtime.withVerifiedAccount(token => runtime.api.getMyRegistrations(token), {roles:["user"]})
       .then(rows => {
         const match = rows.find(row => row.event_id === id && (!row.event_public_id || row.event_public_id === publicId));
-        if (current) setResult({readAt, registration:match?.id});
+        if (current) setResult({runtime, scope, readAt, registration:match?.id});
       })
-      .catch(() => { if (current) setResult({readAt, error:true}); });
+      .catch(error => {
+        if (!current) return;
+        // Never keep a private reference after access is refused.
+        const denied = [401,403].includes(error?.status) || ["identity","unauthorized","forbidden"].includes(error?.kind);
+        setResult(old => ({runtime, scope, readAt, error:true,
+          registration: !denied && old?.runtime === runtime && old.scope === scope ? old.registration : undefined}));
+      });
     return () => { current = false; };
-  }, [runtime, auth.revision, auth.user?.id, participant, id, publicId, readAt]);
-  if (!participant) return auth.hasToken && !auth.user ? {error:true} : {};
-  return result?.readAt === readAt && result ? result : {checking:true};
+  }, [runtime, scope, participant, id, publicId, readAt]);
+  if (auth.checking) return {checking:true};
+  if (!participant) return auth.identityBlocked || (auth.hasToken && !auth.user) ? {error:true} : {};
+  if (!result || result.runtime !== runtime || result.scope !== scope) return {checking:true};
+  return result.readAt === readAt ? result : {checking:true, registration:result.registration};
 }
 
 function ExistingApplication({mine, event}) {
-  if (mine.registration) return <Link view="registrations" params={{event:event.public_id, registration:mine.registration}} className="button">
+  if (mine.registration && !mine.checking && !mine.error) return <Link view="registrations" params={{event:event.public_id, registration:mine.registration}} className="button">
     {tr("View my application")}<Icon name="arrow" size={17}/>
   </Link>;
-  if (mine.checking) return <span role="status">{tr("Checking your application…")}</span>;
+  if (mine.checking) return <button className="button" disabled aria-busy="true">
+    {tr(mine.registration ? "View my application" : "Checking your application…")}
+  </button>;
   return <div>
     <p className="small">{tr("We couldn’t check your application.")}</p>
     <Link view="registrations" className="text-link">{tr("Check applications")}</Link>
   </div>;
 }
 
-function EventAction({event, availability, state}) {
+function EventAction({event, availability, state, reload}) {
   const {auth} = useApp();
   const mine = useMyApplication(event, state.readAt);
   const organizer = auth.user?.role === "organizer", leader = auth.user?.role === "leader";
   const params = {event:event.public_id};
   if (organizer || leader) {
     if (organizer && event.organizer_id !== auth.user.id)
-      return <Link view="organizer-events" className="button">{tr("Your events")}</Link>;
-    return (event.workflow || organizer) && <Link view={event.workflow ? "operations" : "manage"} params={params} className="button">
-      {tr(organizer ? "Review applications" : "Leader workspace")}
-    </Link>;
+      return <ActionBar><Link view="organizer-events" className="button">{tr("Your events")}</Link></ActionBar>;
+    return (event.workflow || organizer) && <ActionBar>
+      <Link view={event.workflow ? "operations" : "manage"} params={params} className="button">
+        {tr(organizer ? "Review applications" : "Leader workspace")}
+      </Link>
+    </ActionBar>;
   }
-  if (mine.registration || mine.checking || mine.error || auth.identityBlocked)
-    return <ExistingApplication mine={mine} event={event}/>;
-  if (availability !== "Applications open") return null;
-  if (state.status !== "ready") return <button className="button" disabled>
-    {tr(state.status === "loading" ? "Updating event…" : "Event details are unavailable.")}
-  </button>;
-  return <Link view="apply" params={params} className="button">
-    {tr(onlineFull(event) ? "Apply for waiting list" : "Apply for this event")}<Icon name="arrow" size={17}/>
-  </Link>;
+  const busy = state.status === "loading" || !!mine.checking;
+  const failed = !!mine.error || state.status === "error";
+  const open = availability === "Applications open";
+  const known = !!mine.registration;
+  if (!open && !known && !mine.checking && !mine.error) return null;
+  const label = known ? "View my application" : onlineFull(event) ? "Apply for waiting list" : "Apply for this event";
+  return <>
+    {failed && <div className="action-recovery">
+      {mine.error && <p role="alert">{tr("We couldn’t check your application.")}</p>}
+      <button className="text-button" type="button" disabled={busy} onClick={reload}>{tr("Retry")}</button>
+      {mine.error && auth.user && <Link view="registrations" className="text-link">{tr("Check applications")}</Link>}
+    </div>}
+    {open && !known && !failed && !mine.checking && onlineFull(event) &&
+      <p className="muted small">{tr("Approved applications join the waiting list automatically.")}</p>}
+    <ActionBar busy={busy}>
+      {busy || failed
+        ? <button type="button" className="button" disabled aria-busy={busy}>
+            {tr(known ? label : mine.checking ? "Checking your application…" : failed ? "Application unavailable" : "Updating event…")}
+          </button>
+        : known ? <ExistingApplication mine={mine} event={event}/>
+        : <Link view="apply" params={params} className="button">{tr(label)}<Icon name="arrow" size={17}/></Link>}
+    </ActionBar>
+  </>;
 }
 function EventDetail() {
   const { route, auth } = useApp();
@@ -1253,13 +1293,8 @@ function EventDetail() {
               <EventShare event={event} referralCode={route.ref}/>
             </div>
             <aside className="detail-action" aria-busy={state.status === "loading"}>
-              <EventCapacity event={event}/>
-              {availability === "Applications open" && onlineFull(event) && !leader && !organizer &&
-                <p className="muted small">{tr("Full online allocation")}</p>}
-              <div className="event-primary"><EventAction event={event} availability={availability} state={state}/></div>
-              {state.status === "ready" && availability === "Applications open" && !event.workflow && !organizer && !leader &&
-                <p className="muted small">{tr("An application does not confirm a place.")}</p>}
-              {!event.workflow && <p className="muted small">{tr("Legacy registration. Keep the reference and contact the organizer to check an uncertain submission.")}</p>}
+              <CapacitySummary event={event} view={organizer ? "organizer" : "detail"}/>
+              <EventAction event={event} availability={availability} state={state} reload={reload}/>
               {!auth.user && event.workflow && <Link view="operations" params={{booking:"1",event:event.public_id}} className="text-link">{tr("Check my application")}</Link>}
               {auth.user?.role === "organizer" &&
                 auth.user.id === event.organizer_id && (
@@ -1336,6 +1371,7 @@ function AuthForm({ signup = false }) {
       </div>
       <section className="auth-panel">
         <h1>{signup ? tr("Create your account") : tr("Welcome back")}</h1>
+        {signup && state.status !== "success" && <p className="small muted">{tr("Use sample details only. No medical appointment will be made.")}</p>}
         {route.event && (
           <Notice>{tr("Your selected event will be kept.")}</Notice>
         )}
@@ -1344,7 +1380,7 @@ function AuthForm({ signup = false }) {
             {tr("You are logged in as")}
             {auth.user.username}.{" "}
             <button className="text-button" onClick={() => runtime.logout()}>
-              {tr("Log out locally")}
+              {tr("Log out of this tab")}
             </button>
           </Notice>
         )}
@@ -1357,7 +1393,7 @@ function AuthForm({ signup = false }) {
             <span className="success-check">
               <Icon name="check" size={25} />
             </span>
-            <h3>{tr("You\u2019re ready to connect.")}</h3>
+            <h3>{tr("Account created")}</h3>
             <p>
               {tr("Account {{username}} was created. Log in to continue.", {
                 username: state.user.username,
@@ -1385,7 +1421,7 @@ function AuthForm({ signup = false }) {
             </button>
           </div>
         ) : (
-          <form method="dialog" onSubmit={submit}>
+          <form method="dialog" data-update-pending={state.status === "submitting" || state.status === "uncertain"} onSubmit={submit}>
             <fieldset disabled={locked(state)}>
               <legend className="sr-only">
                 {signup ? tr("Create account") : tr("Login")}
@@ -1880,7 +1916,7 @@ function OperationsEntry({children}) {
   const {route, auth} = useApp();
   const [state, reload] = useEvent(route.event);
   if (state.status === "loading") return <Notice>{tr("Loading current event…")}</Notice>;
-  if (!state.event) return <Notice error>{state.error}<button className="text-button" onClick={reload}>{tr("Try reading again")}</button></Notice>;
+  if (!state.event) return <Notice error>{state.error}<button className="text-button" onClick={reload}>{tr("Retry")}</button></Notice>;
   if (state.event.workflow) return children;
   return <section>
     <Back event={route.event}/>
@@ -1902,23 +1938,17 @@ function Apply() {
       <ExistingApplication mine={mine} event={state.event}/>
       {mine.error && <button className="text-button" onClick={reload}>{tr("Refresh")}</button>}
     </section>;
-  if(state.event?.workflow)return <JourneyWorkspace runtime={runtime} auth={auth} initialEvent={route.event} initialRef={route.ref} initialPublicEvent={eventPresentation(state.event)} navigate={navigate}/>;
+  if(state.event?.workflow)return <JourneyWorkspace identityGuarded runtime={runtime} auth={auth} initialEvent={route.event} initialRef={route.ref} initialPublicEvent={eventPresentation(state.event)} navigate={navigate}/>;
   return (
     <>
       <Back event={route.event} />
-      <p className="small muted">{tr("Sample details only.")}</p>
-      <Heading
-        title={tr(onlineFull(state.event) ? "Apply for waiting list" : "Join this event")}
-      >
-        {state.event
-          ? state.event.title
-          : tr("Loading your selected event\u2026")}
-      </Heading>
+
+      <Heading title={tr(onlineFull(state.event) ? "Apply for waiting list" : "Join this event")}/>
       {state.error && (
         <Notice error>
           {state.error}
           <button className="text-button" onClick={reload}>
-            {tr("Try reading again")}
+            {tr("Retry")}
           </button>
         </Notice>
       )}
@@ -2029,7 +2059,7 @@ function Application({ event }) {
     }
   };
   return (
-    <div className="editor-layout">
+    <div className="editor-layout application-layout">
       <section className="form-surface">
         {!active && (
           <Notice>{tr("This event is not accepting applications.")}</Notice>
@@ -2105,16 +2135,12 @@ function Application({ event }) {
           </Notice>
         ) : (
           <>
-            <Notice>
-              {guest
-                ? tr("You are applying as a guest, without an account.")
-                : tr(
-                    "Applying as {{username}}",
-                    {
-                      username: auth.user?.username,
-                    },
-                  )}
-            </Notice>
+            {state.status !== "success" && <>
+              <IdentityRow user={guest ? null : auth.user} action={guest
+                ? <Link view="login" params={{event:event.public_id}}>{tr("Log in")}</Link>
+                : <Link view="profile" params={{event:event.public_id}}>{tr("Profile")}</Link>}/>
+              <p className="small muted">{tr("Use sample details only. No medical appointment will be made.")}</p>
+            </>}
             <Notice error={["error", "uncertain"].includes(state.status)}>
               {state.message}
             </Notice>
@@ -2124,7 +2150,7 @@ function Application({ event }) {
                   <Icon name="check" size={25} />
                 </span>
                 <p className="eyebrow">{tr("APPLICATION RECEIVED")}</p>
-                <h2 tabIndex={-1} ref={receiptHeading}>{tr("Your application is pending.")}</h2>
+                <h2 tabIndex={-1} ref={receiptHeading}>{tr(bookingLabel(state.receipt.status))}</h2>
                 <p>
                   {tr(
                     "A place is not confirmed. Keep this reference and contact the organiser if you need help.",
@@ -2135,6 +2161,7 @@ function Application({ event }) {
                     eventTitle={event.title}
                     reference={state.receipt.id}
                     status={state.receipt.status}
+                    submittedAt={state.receipt.created_at}
                     participantName={[state.receipt.first_name, state.receipt.last_name].filter(Boolean).join(" ") || undefined}
                     submittedName={submittedName.current}
                     canViewDocuments={!guest && Boolean(state.receipt.supporting_documents?.length)}
@@ -2158,10 +2185,6 @@ function Application({ event }) {
                   <dd>{event.title}</dd>
                   <dt>{tr("Application reference")}</dt>
                   <dd>{state.receipt.id}</dd>
-                  <dt>{tr("Status")}</dt>
-                  <dd>
-                    <Status value={state.receipt.status} />
-                  </dd>
                 </dl>
                 {!guest && !applicationModal && (
                   <PrivateDocuments
@@ -2185,7 +2208,7 @@ function Application({ event }) {
                 )}
               </div>
             ) : (
-              <form method="dialog" autoComplete="off" ref={applicationForm} onSubmit={submit}
+              <form method="dialog" data-update-pending={["submitting","uncertain"].includes(state.status) || preparingDocuments} autoComplete="off" ref={applicationForm} onSubmit={submit}
                 onInput={e => saveDraft(e.currentTarget)} onChange={e => saveDraft(e.currentTarget)}>
                 {draft && <Notice>{tr("Your unsent application was restored for this account. Check the details and reselect any files that were not uploaded.")}</Notice>}
                 <fieldset disabled={!allowed || !active || locked(state) || preparingDocuments}>
@@ -2215,9 +2238,7 @@ function Application({ event }) {
                   )}
                   <ApplicationSummary requireComplete runtime={guest ? undefined : runtime} files={supportingFiles} />
                   <p className="form-disclaimer">
-                    {tr(
-                      "Submitting sends an application. A place is not confirmed.",
-                    )}
+                    {tr(onlineFull(event) ? "Approved applications join the waiting list automatically." : "Submitting sends an application. A place is not confirmed.")}
                   </p>
                   <button
                     className="button"
@@ -2234,21 +2255,16 @@ function Application({ event }) {
         )}
       </section>
       <aside className="application-context">
-        <EventImage event={event} />
-        <div>
+        <details>
+          <summary>{event.title} · {formatEventTime(event)}</summary>
+          <EventImage event={event} />
           <AvailabilityBadge event={event} availability={availability}/>
-          <h3>{event.title}</h3>
-          <p className="event-meta">
-            <Icon name="calendar" size={16} />
-            {formatEventTime(event)}
-          </p>
           <p className="event-meta">
             <Icon name="location" size={16} />
             {event.location}
           </p>
-          <EventCapacity event={event} />
-          <p className="small muted">{tr("Legacy registration. Keep the reference and contact the organizer to check an uncertain submission.")}</p>
-        </div>
+          <CapacitySummary event={event} />
+        </details>
       </aside>
     </div>
   );
@@ -2294,13 +2310,6 @@ function Profile() {
               ? tr("Participant")
               : titleCase(auth.user.role)}
           </p>
-          <p className="muted">
-            {auth.persistent
-              ? tr(
-                  "Your login is kept in this browser tab\u2019s session storage.",
-                )
-              : tr("Your login is kept only in memory for this page.")}
-          </p>
           <button
             className="button button-quiet"
             onClick={() => {
@@ -2309,18 +2318,13 @@ function Profile() {
             }}
           >
             <Icon name="logout" size={18} />
-            {tr("Log out locally")}
+            {tr("Log out of this tab")}
           </button>
-          <p className="small muted">
-            {tr(
-              "Local logout removes this tab\u2019s saved token. It does not revoke issued tokens on the server.",
-            )}
-          </p>
         </section>
       ) : (
         <div className="empty-state">
           <Icon name="user" size={38} />
-          <h2>{tr("Your community starts here")}</h2>
+
           <p>{tr("Log in to see your account and registrations.")}</p>
           <div className="form-actions">
             <Link view="login" className="button">
@@ -2439,6 +2443,8 @@ export default function App({ runtime }) {
   };
   const visibleLoginFeedback = isCurrentLogin(loginAttempt.current) ? loginFeedback : { status: "idle", message: "" };
   const navigate = (view, params = {}, historyState = {}) => {
+    if (route.view === "apply" && ["login", "signup", "profile"].includes(view) &&
+        !historyState.leavingApproved && !canLeaveApplication()) return;
     clearLoginFeedback();
     setSignedInAs(historyState.signedInAs || "");
     // Only public list coordinates go into navigation history.
@@ -2455,6 +2461,7 @@ export default function App({ runtime }) {
     if (view !== "login") loginUsername.current = "";
     const entryState = {...historyState};
     delete entryState.signedInAs;
+    delete entryState.leavingApproved;
     if(view !== "login" && route.ref&&params.event===route.event&&!params.ref)params={...params,ref:route.ref};
     window.history.pushState(entryState, "", hrefFor(view, params));
     setRoute(readLocation());
@@ -2499,7 +2506,7 @@ export default function App({ runtime }) {
         create: "Create event",
         edit: "Edit event",
         registrations: "My registrations",
-        whatsapp: "WhatsApp",
+        whatsapp: "Booking updates",
         manage: "Manage registrations",
         profile: "Profile",
         help: "Help",

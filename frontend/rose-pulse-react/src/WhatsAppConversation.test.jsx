@@ -9,6 +9,8 @@ const actor = {id:'person1',role:'user'};
 const auth = {user:actor,revision:1,checking:false};
 const runtime = {withVerifiedAccount: fn => fn('synthetic-token',actor)};
 const offer = {id:'notice1',kind:'waitlist_offer',message:'Exact payload\nVenue: Test hall',event_public_id:'event1',event_title:'Sample event',registration_id:'reg1',registration_status:'waiting',delivery_status:'dry_run',external_delivery:false,message_source:'adapter_argument',cta:{kind:'review_offer',href:'/?view=operations&event=event1&registration=reg1',offer_id:'offer1',offer_version:3,expires_at:'2030-01-01T00:00:00Z'}};
+const decisionResult = body => ({...body,outcome:'applied',kind:'offer_accept',resource_id:'offer1',
+  recorded_at:'2029-01-02T00:00:00Z',effects:{registration_id:'reg1',status:'approved'}});
 const reply = data => ({ok:true,json:async()=>data});
 function show() {return render(<I18nextProvider i18n={i18n}><WhatsAppConversation runtime={runtime} auth={auth} registrationId="reg1" navigate={vi.fn()}/></I18nextProvider>);}
 afterEach(async () => {cleanup();vi.useRealTimers();localStorage.clear();vi.restoreAllMocks();await i18n.changeLanguage('en');});
@@ -17,7 +19,7 @@ it('posts the active offer decision with its version and rereads booking message
   vi.spyOn(demoTransport,'fetch').mockImplementation(async (url, options) => {
     if (url.startsWith('/api/v2/notifications/')) {reads++; return reply({messages:[reads === 1 ? offer : {...offer,registration_status:'approved',cta:{kind:'view_booking',href:offer.cta.href}}]});}
     expect(url).toBe('/api/v2/waitlist/offers/offer1/accept');
-    expect(options.method).toBe('POST'); body=JSON.parse(options.body); return reply({...body,outcome:'applied'});
+    expect(options.method).toBe('POST'); body=JSON.parse(options.body); return reply(decisionResult(body));
   });
   show();
   expect(await screen.findByText('Exact payload', {exact:false})).toBeTruthy();
@@ -31,8 +33,10 @@ it('keeps cancelled reminders distinct and does not pretend they were delivered'
   vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[{...offer,id:'r',kind:'scheduled_reminder',delivery_status:'cancelled',message:'Reminder payload',cta:null,scheduled_at:'2030-01-01T00:00:00Z'}]}));
   show();
   expect(await screen.findByText('Cancelled reminder')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button',{name:/WhatsApp.*In app/}));
-  expect(screen.getByText(/does not send messages to your phone/)).toBeVisible();
+  expect(screen.getByRole('heading',{name:'Booking updates'})).toBeVisible();
+  expect(screen.queryByText(/WhatsApp/)).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'About booking updates'}));
+  expect(screen.getByText(/Replies update your booking here/)).toBeVisible();
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
 });
 it.each([['en','failed'],['en','scheduled'],['ms','failed'],['ms','scheduled']])('shows the recorded %s %s state without an uncertain-delivery banner', async (lang,status) => {
@@ -48,11 +52,11 @@ it('reconciles after an uncertain write without retrying the POST', async () => 
     if (url.startsWith('/api/v2/notifications/')) {reads++; return reply({messages:[{...offer,cta:reads > 1 ? null : offer.cta}]});}
     writes++; throw new TypeError('lost response');
   });
-  show(); await screen.findByRole('button',{name:'Decline offer'});
-  fireEvent.click(screen.getByRole('button',{name:'Decline offer'}));
+  show(); await screen.findByRole('button',{name:'Decline place'});
+  fireEvent.click(screen.getByRole('button',{name:'Decline place'}));
   await screen.findByRole('alert');
   await waitFor(()=>expect(reads).toBe(2)); expect(writes).toBe(1);
-  expect(screen.queryByRole('button',{name:'Decline offer'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Decline place'})).toBeNull();
 });
 
 it('uses BM for the offer and disclosure while preserving the exact backend payload', async () => {
@@ -61,8 +65,9 @@ it('uses BM for the offer and disclosure while preserving the exact backend payl
   show();
   expect(await screen.findByRole('button',{name:'Terima tempat'})).toBeVisible();
   expect(screen.getByText(/Tawaran tamat/)).toBeVisible();
-  expect(screen.getByText('Kemas kini dalam aplikasi sahaja.')).toBeVisible();
-  expect(screen.queryByText(/Status tempahan terkini/)).toBeNull();
+  expect(screen.getByRole('heading',{name:'Kemas kini tempahan'})).toBeVisible();
+  expect(screen.getByText(/Status tempahan terkini/)).toBeVisible();
+  expect(screen.queryByText(/WhatsApp/)).toBeNull();
   expect(screen.getAllByText('Exact payload', {exact:false})).toHaveLength(1);
 });
 
@@ -88,7 +93,7 @@ it('merges persisted replies into the timeline without duplicating the immediate
   const after = {...offer,id:'after',kind:'confirmation',created_at:'2029-01-03T00:00:00Z',registration_status:'approved',cta:{kind:'view_booking',href:offer.cta.href}};
   vi.spyOn(demoTransport,'fetch').mockImplementation(async (url, options) => {
     if (url.startsWith('/api/v2/notifications/')) { reads++; return reply({messages:reads === 1 ? [first] : [after,first], replies:reads === 1 ? [] : [saved]}); }
-    const body = JSON.parse(options.body); return reply({...body,outcome:'applied'});
+    const body = JSON.parse(options.body); return reply(decisionResult(body));
   });
   const {container}=show();
   fireEvent.click(await screen.findByRole('button',{name:'Accept place'}));
@@ -100,7 +105,7 @@ it('merges persisted replies into the timeline without duplicating the immediate
   expect(replyItem.querySelector('time')).toHaveAttribute('datetime', saved.at);
   expect(screen.getAllByRole('button',{name:/Open booking/})).toHaveLength(1);
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
-  expect(screen.queryByRole('button',{name:'Decline offer'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Decline place'})).toBeNull();
   expect(container.textContent).not.toContain('offer1');
   await act(async()=>{await i18n.changeLanguage('ms');});
   expect(screen.getByText(/Anda telah menerima tawaran ini/)).toBeTruthy();
@@ -137,7 +142,7 @@ it('never offers a decision for an expired or malformed hold', async () => {
   show();
   expect(await screen.findByText("This offer is no longer available. Refresh your booking.")).toBeTruthy();
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
-  expect(screen.queryByRole('button',{name:'Decline offer'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Decline place'})).toBeNull();
 });
 
 it('does not expose actions for an offer link pointing at another booking', async () => {
@@ -177,7 +182,7 @@ it('discards a pre-decision read and queues focus refresh until the decision fin
   const oldRead=deferred(), started=deferred(), post=deferred(); let reads=0,writes=0;
   vi.spyOn(demoTransport,'fetch').mockImplementation(async (url,options) => {
     if (url.startsWith('/api/v2/notifications/')) {reads++; if(reads===1)return reply({messages:[offer]}); if(reads===2)return oldRead.promise; return reply({messages:[{...offer,registration_status:'approved',cta:{kind:'view_booking',href:offer.cta.href}}]});}
-    writes++; const body=JSON.parse(options.body); started.resolve(); await post.promise; return reply({...body,outcome:'applied'});
+    writes++; const body=JSON.parse(options.body); started.resolve(); await post.promise; return reply(decisionResult(body));
   });
   vi.useFakeTimers(); show(); await act(async()=>{}); expect(screen.getByRole('button',{name:'Accept place'})).toBeTruthy();
   await act(async()=>{vi.advanceTimersByTime(20000);}); expect(reads).toBe(2);
@@ -253,12 +258,12 @@ it('makes no unverified delivery claim and identifies confirmed delivery in EN a
   const delivered={...offer,id:'delivered',registration_id:'reg2',event_title:'Delivered event',delivery_status:'delivered',external_delivery:true,cta:null};
   vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[offer,delivered]}));
   const {container}=render(<I18nextProvider i18n={i18n}><WhatsAppConversation runtime={runtime} auth={auth} navigate={vi.fn()}/></I18nextProvider>);
-  expect(await screen.findByText('Delivered')).toBeTruthy();
-  expect(screen.getByText(/Only updates marked Delivered/)).toBeTruthy();
+  expect(await screen.findByText('WhatsApp · Delivered')).toBeVisible();
+  expect(screen.getAllByText(/WhatsApp/)).toHaveLength(1);
   expect(container.textContent).not.toMatch(/Message source|Message payload|Provider request/);
   await act(async()=>{await i18n.changeLanguage('ms');});
-  expect(screen.getByText('Telah dihantar')).toBeTruthy();
-  expect(screen.getByText(/Hanya kemas kini bertanda/)).toBeTruthy();
+  expect(screen.getByText('WhatsApp · Telah dihantar')).toBeVisible();
+  expect(screen.getAllByText(/WhatsApp/)).toHaveLength(1);
 });
 it('exposes the complete selected title outside the native selector', async () => {
   const title='A very long synthetic event title for a narrow phone viewport';
@@ -274,12 +279,12 @@ it.each([['accept','approved','Confirmed'],['decline','cancelled','Cancelled']])
     if(url.startsWith('/api/v2/notifications/')) {reads++; return reply({messages:[reads===1 ? offer : {...offer,registration_status:status,cta:{kind:'view_booking',href:offer.cta.href}}]});}
     writes++; throw new TypeError('lost response');
   });
-  show(); await screen.findByRole('button',{name:choice==='accept'?'Accept place':'Decline offer'});
-  fireEvent.click(screen.getByRole('button',{name:choice==='accept'?'Accept place':'Decline offer'}));
-  expect(await screen.findByText(`Booking ${label.toLowerCase()}. Your reply result is unverified; check the booking receipt.`)).toBeTruthy();
+  show(); await screen.findByRole('button',{name:choice==='accept'?'Accept place':'Decline place'});
+  fireEvent.click(screen.getByRole('button',{name:choice==='accept'?'Accept place':'Decline place'}));
+  expect(await screen.findByText(`Booking ${label.toLowerCase()}. Check your booking receipt to verify your reply.`)).toBeTruthy();
   expect(screen.queryByText("Result unconfirmed. Refresh your booking before trying again.")).toBeNull();
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
-  expect(screen.queryByRole('button',{name:'Decline offer'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Decline place'})).toBeNull();
   expect(writes).toBe(1);
   expect(JSON.parse(localStorage.getItem('rose.demo.synthetic.operations.person1'))).toHaveLength(1);
 });
@@ -294,7 +299,7 @@ it('replaces uncertainty when a later read reveals the terminal status', async (
   fireEvent.click(screen.getByRole('button',{name:'Accept place'}));
   expect(await screen.findByText("Result unconfirmed. Refresh your booking before trying again.")).toBeTruthy();
   fireEvent.click(screen.getByRole('button',{name:'Refresh'}));
-  expect(await screen.findByText("Booking confirmed. Your reply result is unverified; check the booking receipt.")).toBeTruthy();
+  expect(await screen.findByText("Booking confirmed. Check your booking receipt to verify your reply.")).toBeTruthy();
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
 });
 
@@ -311,4 +316,117 @@ it('shows a terminal expiry without recommending a retry', async () => {
   expect(screen.queryByRole('button',{name:'Try again'})).toBeNull();
   expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
   expect(sent).toBe(1);
+});
+
+it.each([
+  {registration_status:'approved'}, {registration_status:'cancelled'}, {delivery_status:'cancelled'},
+  {delivery_status:'expired'}, {kind:'confirmation'}, {cta:{...offer.cta,offer_version:-1}},
+  {offer:{state:'accepted',registration_id:'reg1',id:'offer1'}},
+  {offer:{state:'offered',registration_id:'reg2',id:'offer1'}},
+])('does not infer a live invitation from a stale CTA %#', async extra => {
+  vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[{...offer,...extra}]}));
+  show();
+  await screen.findByRole('heading',{name:'Sample event'});
+  expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Decline place'})).toBeNull();
+});
+
+it('rejects responses outside the selected registration', async () => {
+  vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[{...offer,registration_id:'reg2'}]}));
+  show();
+  await screen.findByRole('alert');
+  expect(screen.queryByRole('heading',{name:'Sample event'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
+});
+
+it.each([['delivered',false,'Delivery unknown'],['delivered','true','Delivery unknown'],
+  ['accepted',true,'Delivery awaiting confirmation'],['processing',false,'Sending']])(
+  'does not claim external delivery without confirmed evidence %#', async (delivery_status,external_delivery,expected) => {
+    vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[{...offer,delivery_status,external_delivery}]}));
+    show();
+    expect(await screen.findByText('WhatsApp · ' + expected)).toBeVisible();
+    expect(screen.queryByText(/WhatsApp · Delivered/)).toBeNull();
+  }
+);
+
+it('keeps an operation unresolved if a decision receipt belongs to another booking', async () => {
+  let writes=0;
+  vi.spyOn(demoTransport,'fetch').mockImplementation(async (url,options) => {
+    if (url.startsWith('/api/v2/notifications/')) return reply({messages:[offer]});
+    writes++;
+    return reply({...decisionResult(JSON.parse(options.body)),effects:{registration_id:'reg2',status:'approved'}});
+  });
+  show();
+  fireEvent.click(await screen.findByRole('button',{name:'Accept place'}));
+  expect(await screen.findByText("Reply unconfirmed. Check your booking.")).toBeVisible();
+  expect(screen.queryByText('You accepted this offer.')).toBeNull();
+  expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
+  expect(writes).toBe(1);
+  expect(JSON.parse(localStorage.getItem('rose.demo.synthetic.operations.person1'))).toHaveLength(1);
+});
+
+it('keeps automatic confirmation separate from an old invitation without requiring a reply', async () => {
+  const previous={...offer,created_at:'2029-01-01T00:00:00Z',registration_status:'approved'};
+  const confirmed={...previous,id:'auto',kind:'waitlist_confirmed',template:'waitlist_confirmed',created_at:'2029-01-02T00:00:00Z',cta:null};
+  vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[previous,confirmed]}));
+  show();
+  expect(await screen.findByText('Current booking status: Confirmed')).toBeVisible();
+  expect(screen.getByText(/confirmed it automatically/)).toBeVisible();
+  expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
+});
+
+it("respects a narrowed set of allowed decisions when an action list accompanies the offer", async () => {
+  vi.spyOn(demoTransport,'fetch').mockResolvedValue(reply({messages:[{...offer, allowed_actions:['decline_offer']}]}));
+  show();
+  expect(await screen.findByRole('button',{name:'Decline place'})).toBeVisible();
+  expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
+});
+
+it("removes the reply action immediately at expiry even if the following read is slow", async () => {
+  const wait = deferred();
+  vi.useFakeTimers();
+  vi.spyOn(demoTransport,'fetch')
+    .mockResolvedValueOnce(reply({messages:[{...offer,cta:{...offer.cta,expires_at:new Date(Date.now()+1500).toISOString()}}]}))
+    .mockImplementation(()=>wait.promise);
+  show();
+  await act(async()=>{});
+  expect(screen.getByRole('button',{name:'Accept place'})).toBeVisible();
+  await act(async()=>{vi.advanceTimersByTime(1501);});
+  expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Decline place'})).toBeNull();
+  await act(async()=>{wait.resolve(reply({messages:[]}));});
+});
+
+it("removes all private history before the next identity has any results", async () => {
+  const wait = deferred();
+  vi.spyOn(demoTransport,'fetch').mockResolvedValueOnce(reply({messages:[offer]}))
+    .mockImplementation(()=>wait.promise);
+  const view=show();
+  expect(await screen.findByRole('heading',{name:'Sample event'})).toBeVisible();
+  const next={id:'other',role:'user'};
+  const otherRuntime={withVerifiedAccount:fn => fn('other-test-token',next)};
+  view.rerender(<I18nextProvider i18n={i18n}><WhatsAppConversation runtime={otherRuntime}
+    auth={{user:next,revision:2,checking:false}} navigate={vi.fn()}/></I18nextProvider>);
+  expect(screen.queryByRole('heading',{name:'Sample event'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
+  await act(async()=>{wait.resolve(reply({messages:[]}));});
+  expect(screen.getByText('No booking updates yet.')).toBeVisible();
+});
+
+it("blocks a replacement invitation while an earlier decision for this booking is still unresolved", async () => {
+  localStorage.setItem("rose.demo.synthetic.operations.person1", JSON.stringify([
+    {path:"/offers/previous-offer/accept", registration_id:"reg1", body:{operation_id:"receipt-to-read"}}
+  ]));
+  vi.spyOn(demoTransport,"fetch").mockResolvedValue(reply({messages:[offer]}));
+  show();
+  expect(await screen.findByText("Reply unconfirmed. Check your booking.")).toBeVisible();
+  expect(screen.queryByRole("button",{name:"Accept place"})).toBeNull();
+});
+
+it("requires an unambiguous invitation for the same registration", async () => {
+  const extra={...offer,id:"notice2",cta:{...offer.cta,offer_id:"second"}};
+  vi.spyOn(demoTransport,"fetch").mockResolvedValue(reply({messages:[offer,extra]}));
+  show();
+  await screen.findByRole("heading",{name:"Sample event"});
+  expect(screen.queryByRole("button",{name:"Accept place"})).toBeNull();
 });

@@ -21,27 +21,33 @@ export function onlineFull(event) {
     value.available === 0 : event?.online_quota === 0;
 }
 
-export function CapacityPool({pool, value, compact = false}) {
-  if (!validPool(value)) return null;
+// These are registration channels. The assisted pool includes walk-ins.
+export function CapacityPool({pool, value, compact = false, view = "organizer"}) {
+  const label = tr(pool === "online" ? "Online registration" : "Assisted registration");
+  if (!validPool(value)) return <div className="capacity-pool" role="group" aria-label={label}>
+    <span>{label}</span><span>{tr("Availability unknown")}</span>
+  </div>;
   const {approved, capacity, offer_holds: holds = 0, available, allocatable} = value;
   const remaining = capacity - approved - holds;
   const hasAvailable = count(available) && available <= remaining;
-  const hasAllocation = count(allocatable) && allocatable <= (hasAvailable ? available : remaining);
-  const label = tr(pool === "online" ? "Online places" : "Offline places");
+  const hasAllocation = view === "organizer" && count(allocatable) && allocatable <= (hasAvailable ? available : remaining);
   const confirmed = tr("{{count}} of {{total}} confirmed", {count:approved, total:capacity});
   const awaiting = holds ? tr("{{count}} awaiting reply", {count:holds}) : "";
-  const fraction = n => capacity ? (100 * n / capacity) + "%" : "0%";
+  const fraction = n => (100 * n / capacity) + "%";
   return <div className="capacity-pool" role="group" aria-label={label}>
     <div className="capacity-line">
-      <span>{compact ? tr(pool === "online" ? "Online" : "Offline") : label}</span>
-      <strong>{compact ? <><span className="sr-only">{confirmed}</span>
-        <span aria-hidden="true">{approved} / {capacity}</span></> : confirmed}</strong>
+      <span>{label}</span>
+      {!capacity ? <strong>{tr("No places")}</strong> :
+        <strong>{compact ? <><span className="sr-only">{confirmed}</span>
+          <span aria-hidden="true">{approved} / {capacity}</span></> : confirmed}</strong>}
     </div>
-    <div className="capacity-track" aria-hidden="true">
+    {capacity > 0 && <div className="capacity-track" role="meter" aria-label={label}
+        aria-valuemin={0} aria-valuemax={capacity} aria-valuenow={approved}
+        aria-valuetext={[confirmed, awaiting].filter(Boolean).join(", ")}>
       <span style={{width:fraction(approved)}} />
       {holds > 0 && <span className="capacity-held" style={{width:fraction(holds)}} />}
-    </div>
-    {(awaiting || hasAllocation || (!compact && hasAvailable)) &&
+    </div>}
+    {capacity > 0 && (awaiting || hasAllocation || (!compact && hasAvailable)) &&
       <div className="capacity-notes">
         {awaiting && <span className="capacity-hold-label">{awaiting}</span>}
         {!compact && hasAvailable && <span>{tr("{{count}} available", {count:available})}</span>}
@@ -50,18 +56,29 @@ export function CapacityPool({pool, value, compact = false}) {
   </div>;
 }
 
-export function EventCapacity({event, compact = false}) {
+export function CapacitySummary({event, view = "detail"}) {
+  const compact = view === "public" || view === "compact";
   const quota = eventQuota(event);
-  if (!quota) return compact ? null : <p className="muted">{tr("Current availability is unavailable.")}</p>;
+  if (!quota) {
+    // Legacy cards already show a validated total when the breakdown is absent.
+    const hasTotal = count(event?.online_quota) && count(event?.offline_quota) &&
+      event.online_quota + event.offline_quota > 0;
+    if (compact && !event?.quota && hasTotal) return null;
+    return <p className="muted">{tr("Availability unknown")}</p>;
+  }
+  const waiting = <span className="waiting-count">{tr("Waiting")} <b>{quota.waitingCount}</b></span>;
   return <div className={compact ? "event-capacity compact" : "event-capacity"}>
-    <div className="capacity-header">
-      {compact ? <span>{tr("Confirmed")}</span> : <h3>{tr("Registration availability")}</h3>}
-      {(!compact || quota.waitingCount > 0) &&
-        <span className="waiting-count">{tr("Waiting")} <b>{quota.waitingCount}</b></span>}
-    </div>
+    {!compact && <div className="capacity-header">
+      <h3>{tr("Registration availability")}</h3>{waiting}
+    </div>}
     {["online","offline"].map(pool =>
-      <CapacityPool key={pool} pool={pool} value={quota[pool]} compact={compact}/>)}
+      <CapacityPool key={pool} pool={pool} value={quota[pool]} compact={compact} view={view}/>)}
+    {compact && quota.waitingCount > 0 && <div className="capacity-header">{waiting}</div>}
   </div>;
+}
+
+export function EventCapacity({event, compact = false}) {
+  return <CapacitySummary event={event} view={compact ? "public" : "detail"}/>;
 }
 
 export function applicationAvailability(event, now) {

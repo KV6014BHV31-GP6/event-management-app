@@ -1,6 +1,7 @@
 import React, { useEffect, useImperativeHandle, useState } from "react";
 import { documentFileAccept, uploadFileProblem } from "../phase2-api.js";
 import { tr } from "../i18n/index.js";
+import { FileRow } from "../FileRow.jsx";
 
 export function LocalDocumentPreview({ name, mime, load }) {
   const [open, setOpen] = useState(false);
@@ -61,7 +62,7 @@ export function OfflineDocuments({ ref }) {
     setError(problems);
     setDocuments([...documents, ...accepted]);
   }
-  return <fieldset>
+  return <fieldset data-pending={documents.length > 0} data-update-dirty={documents.length > 0}>
     <legend>{tr("Supporting documents (optional)")}</legend>
     <label className="field">
       <span>{tr("Choose synthetic files to save with this draft")}</span>
@@ -69,11 +70,13 @@ export function OfflineDocuments({ ref }) {
       <small>{tr("Up to 3 PNG, JPEG, GIF, WebP or PDF files, 8 MiB each.")}</small>
     </label>
     {documents.map(({ file, operation_id }) => <div key={operation_id} className="offline-document-row">
-      <strong>{file.name}</strong>
-      <LocalDocumentPreview name={file.name} mime={file.type} load={async () => file} />
-      <button type="button" className="text-button" onClick={() => setDocuments(documents.filter(doc => doc.operation_id !== operation_id))}>
-        {tr("Remove this selection")} {file.name}
-      </button>
+      <FileRow name={file.name} mime={file.type} size={file.size} status="offline">
+        <LocalDocumentPreview name={file.name} mime={file.type} load={async () => file} />
+        <button type="button" className="text-button" aria-label={tr("Remove this selection") + " " + file.name}
+          onClick={() => setDocuments(current => current.filter(doc => doc.operation_id !== operation_id))}>
+          {tr("Remove")}
+        </button>
+      </FileRow>
     </div>)}
     {error.length > 0 && <ul role="alert">{error.map(({ name, problem }, index) =>
       <li key={index}>{name} · {tr(problem)}</li>)}</ul>}

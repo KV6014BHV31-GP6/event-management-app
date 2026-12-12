@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import OrganizerWaitlistPolicy from "./OrganizerWaitlistPolicy.jsx";
 import { tr, locale } from "./i18n/index.js";
-import { EventCapacity } from "./EventCapacity.jsx";
+import { bookingLabel } from "./display-state.js";
+import { CapacitySummary } from "./EventCapacity.jsx";
 import { formatEventTime } from "./shell-event-time.js";
 import "./organizer.css";
 import "./staff-polish.css";
@@ -161,7 +162,7 @@ function OwnedEventList({ runtime, auth, navigate, home, selectedEvent }) {
             className="text-button"
             onClick={() => setReload((value) => value + 1)}
           >
-            {tr("Try reading again")}
+            {tr("Retry")}
           </button>
         </div>
       )}
@@ -172,7 +173,7 @@ function OwnedEventList({ runtime, auth, navigate, home, selectedEvent }) {
         </div>
         {pendingError ? <p role="status">{tr("Pending applications could not be read.")}{" "}
           <button className="text-button" type="button" onClick={() => setReload(value => value + 1)}>
-            {tr("Try reading again")}
+            {tr("Retry")}
           </button>
         </p> : reviewable ? <div className="pending-shortcut">
           <div><strong>{reviewable.row.first_name} {reviewable.row.last_name}</strong><br/>{reviewable.event.title}</div>
@@ -200,7 +201,7 @@ function OwnedEventList({ runtime, auth, navigate, home, selectedEvent }) {
               {home && pendingByEvent.has(event.id) && <p className="small">{tr("Applications awaiting review: {{count}}", {
                 count: pendingByEvent.get(event.id),
               })}</p>}
-              <EventCapacity event={event}/>
+              <CapacitySummary event={event} view="organizer"/>
             </div>
             {!home && !event.workflow && <OrganizerWaitlistPolicy key={auth.user.id + event.public_id} runtime={runtime} user={auth.user} eventId={event.public_id} />}
             <div className="record-actions">
@@ -228,7 +229,7 @@ function OwnedEventList({ runtime, auth, navigate, home, selectedEvent }) {
           <h2>{tr("No events found")}</h2>
         </div>
       )}
-      {state.data && (
+      {state.data?.total_pages > 1 && (
         <div className="pagination">
           <span>
             {tr("Page")} {page} {tr("of")} {state.data.total_pages}
@@ -260,11 +261,7 @@ export function OrganizerAnalytics({ runtime, auth, navigate }) {
       <div className="page-heading">
         <div>
           <h1>{tr("Registration overview")}</h1>
-          <p className="muted">
-            {tr(
-              "Recorded registrations for your own events. These are not attendance, outreach or conversion statistics.",
-            )}
-          </p>
+          <p className="muted">{tr("Registration totals by booking status and registration channel.")}</p>
         </div>
       </div>
       <Gate auth={auth} navigate={navigate}>
@@ -320,7 +317,7 @@ function Analytics({ runtime }) {
         aria-busy={state.loading}
         onClick={() => setReload((value) => value + 1)}
       >
-        {tr("Refresh")}
+        {tr(state.error ? "Retry" : "Refresh")}
       </button>
       {state.loading && (
         <div className={data ? "sr-only" : "loading-state"} role="status">
@@ -361,7 +358,9 @@ function Analytics({ runtime }) {
                 {Object.entries(data[key]).map(([name, value]) => (
                   <div className="analytics-bar" key={name}>
                     <span>
-                      {tr(name.charAt(0).toUpperCase() + name.slice(1))}
+                      {tr(key === "by_status" ? bookingLabel(name)
+                        : name === "online" ? "Online registration"
+                        : name === "offline" ? "Assisted registration" : "Unavailable")}
                     </span>
                     <div>
                       <i
@@ -389,11 +388,7 @@ function Analytics({ runtime }) {
             <summary>{tr("Source")}</summary>
             <strong>{data.source}</strong>
             <p>{tr(data.definition)}</p>
-            <p className="small">
-              {tr(
-                "Counts are read from the server for the currently verified organizer. No sample data replaces a failed read.",
-              )}
-            </p>
+
           </details>
         </>
       )}

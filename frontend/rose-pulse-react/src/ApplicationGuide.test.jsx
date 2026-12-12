@@ -25,6 +25,8 @@ it('opens review deliberately and returns focus when native validity changes or 
   const last = screen.getByRole('textbox', { name: 'Last name' });
   const phone = screen.getByRole('textbox', { name: 'Phone' });
   expect(details).not.toBeVisible();
+  expect(screen.queryByRole('button', {name:'Next required field'})).toBeNull();
+  fireEvent.invalid(first);
   expect(screen.queryByRole('button', { name: 'Check application' })).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Next required field' }));
   expect(first).toHaveFocus();

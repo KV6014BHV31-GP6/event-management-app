@@ -151,9 +151,7 @@ it('refreshes assignment and quota after revocation and retries a failed stats r
   const summary = await screen.findByText('Leader assignments and referral', {selector: 'summary'});
   await userEvent.click(summary);
   const panel = within(summary.parentElement);
-  const readAssignments = panel.getByRole('button', {name: 'Read assignments'});
-  await waitFor(() => expect(readAssignments).toBeEnabled());
-  await userEvent.click(readAssignments);
+  await panel.findByText(/Assigned leader/, {selector:'article p'});
   vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
   await userEvent.click(await panel.findByRole('button', {name: 'Revoke assignment'}));
   const retry = await screen.findByRole('button', {name: 'Refresh saved information'});
@@ -191,6 +189,7 @@ it.each(['event', 'account'])('locks the submitted %s form and keeps saving feed
         : json({detail: {code: 'INVALID_INPUT', message: 'Synthetic account refused'}}, 422);
     }
     if (path === eventPath) return json(managed);
+    if (path === '/accounts') return json({accounts:[]});
     throw new Error('Unexpected request ' + path);
   }, kind === 'event' ? {createOnly: true} : {});
   if (kind === 'account') await userEvent.click(screen.getByText('Manage accounts', {selector: 'summary'}));
@@ -251,7 +250,8 @@ it('reopens the authorized registration receipt with readback name and current s
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('Demo Guest');
     expect(dialog).toHaveTextContent(regId);
-    expect(dialog).toHaveTextContent(/approved/i);
+    expect(dialog).toHaveTextContent(/Current status/);
+    expect(dialog).toHaveTextContent(/Confirmed/i);
     await userEvent.click(within(dialog).getByRole('button', {name: 'Close'}));
   }
   expect(calls.map(({method, path}) => [method, path])).toEqual([['GET', registrationPath]]);
@@ -289,11 +289,11 @@ it('reads the approved booking and shows both server pool snapshots after review
   await userEvent.click(summary);
   expect(summary.closest('details')).toHaveAttribute('open');
   const [online, offline] = summary.closest('details').querySelectorAll('p');
-  expect(online).toHaveTextContent(/Approved: 2 \u2192 4.*Offer holds: 1 \u2192 2.*Total places: 12 \u2192 14.*Available: 9 \u2192 8/i);
+  expect(online).toHaveTextContent(/Confirmed: 2 \u2192 4.*Offer holds: 1 \u2192 2.*Total places: 12 \u2192 14.*Available: 9 \u2192 8/i);
   expect(offline).toHaveTextContent(/Total places: 8 \u2192 7.*Available: 7 \u2192 6/i);
-  expect(screen.getByText(/^Changes saved\./)).toHaveTextContent(/Approved.*Details updated/i);
+  expect(screen.getByText(/^Changes saved\./)).toHaveTextContent(/Confirmed.*Details updated/i);
   const booking = screen.getByRole('region', {name: 'Booking updates'});
-  expect(booking.querySelector('[aria-current="step"] .status')).toHaveTextContent(/^Approved$/i);
+  expect(booking.querySelector('[aria-current="step"] .status')).toHaveTextContent(/^Confirmed$/i);
   expect(calls.filter(call => call.path === registrationPath && call.method === 'GET')).toHaveLength(2);
 });
 
@@ -303,15 +303,21 @@ it('displays an offered place expiry in its event zone and requests refresh at t
     vi.setSystemTime(new Date('2027-01-10T01:00:00Z'));
     const record = detail([]);
     record.event_timezone = 'Asia/Kuala_Lumpur';
-    record.offer = {id: 'synthetic-offer', state: 'offered', expires_at: '2027-01-10T01:02:00Z', version: 1};
+    record.registration.status = 'waiting';
+    record.booking_state = 'offered';
+    record.review = {state:'eligible'};
+    record.allowed_actions = ['accept_offer', 'decline_offer'];
+    record.offer = {id: 'synthetic-offer', state: 'offered', registration_id: regId, expires_at: '2027-01-10T01:02:00Z', version: 1};
     const {calls} = mount(() => json(record), {initialRegistration: regId}, {id: 'synthetic-user', role: 'user'});
     await act(async () => {});
     const expiry = screen.getByText(/Offer expires:/i);
+    expect(screen.getByRole('button',{name:'Accept place'})).toBeEnabled();
     expect(expiry).toHaveTextContent(/9:02.*MYT.*2 minutes remaining/i);
     act(() => vi.advanceTimersByTime(60_000));
     expect(expiry).toHaveTextContent(/1 minutes? remaining/i);
     act(() => vi.advanceTimersByTime(60_000));
     expect(expiry).toHaveTextContent('Refresh this booking to check the offer.');
+    expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
     expect(calls.map(({method, path}) => [method, path])).toEqual([['GET', registrationPath]]);
   } finally {
     vi.useRealTimers();
@@ -377,4 +383,51 @@ it('returns the assigned leader from the exact application to its own event work
   expect(navigate).toHaveBeenCalledWith('leader', {event: eventId});
   expect(calls.filter(call => call.method === 'POST')).toHaveLength(0);
   expect(calls.some(call => call.path === registrationPath && call.method === 'GET')).toBe(true);
+});
+
+it.each(['different registration', 'expired', 'unreadable expiry', 'no permission', 'auto-confirmed', 'wrong account'])(
+  'never exposes an active decision for an invalid or superseded offer (%s)', async scenario => {
+    const record = detail(['accept_offer','decline_offer']);
+    record.registration.status = 'waiting';
+    record.booking_state = 'offered';
+    record.review = {state:'eligible'};
+    record.offer = {id:'test-offer',state:'offered',registration_id:regId,expires_at:'2099-07-01T12:00:00Z',version:3};
+    if (scenario === 'different registration') record.offer.registration_id = regId + '2';
+    if (scenario === 'expired') record.offer.expires_at = '2020-07-01T12:00:00Z';
+    if (scenario === 'unreadable expiry') delete record.offer.expires_at;
+    if (scenario === 'no permission') record.allowed_actions = [];
+    if (scenario === 'wrong account') record.registration.participant_user_id = 'other-user';
+    if (scenario === 'auto-confirmed') {
+      record.registration.status = 'approved';
+      record.registration.confirmation_method = 'automatic';
+      record.booking_state = 'confirmed';
+    }
+    const {calls} = mount(() => json(record), {initialRegistration:regId}, {id:'synthetic-user',role:'user'});
+    await screen.findByRole('heading',{name:'Demo Guest'});
+    expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
+    expect(screen.queryByRole('button',{name:'Decline place'})).toBeNull();
+    if (scenario === 'auto-confirmed') expect(screen.getByText('Automatically confirmed')).toBeVisible();
+    expect(calls.map(({method,path}) => [method,path])).toEqual([['GET',registrationPath]]);
+  },
+);
+
+it('loads assignment records only when expanded and retries a failed lookup without a write', async () => {
+  let reads = 0;
+  const {calls} = mount(({path}) => {
+    if (path === eventPath + '/leaders') {
+      if (++reads === 1) return json({detail:{message:'Service unavailable'}},503);
+      return json({leaders:[]});
+    }
+    if (path.includes('accounts?scope=assignable_leaders')) return json({accounts:[]});
+    throw new Error('Unexpected request');
+  }, {initialEvent:eventId});
+  const panel = screen.getByText('Leader assignments and referral', {selector:'summary'});
+  expect(calls).toHaveLength(0);
+  await userEvent.click(panel);
+  const section = within(panel.closest('details'));
+  await userEvent.click(await section.findByRole('button',{name:'Retry'}));
+  await section.findByText('No leader assignments yet.');
+  expect(reads).toBe(2);
+  expect(calls.every(call=>call.method === 'GET')).toBe(true);
+  expect(calls).toHaveLength(3);
 });

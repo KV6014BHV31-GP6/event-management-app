@@ -116,11 +116,11 @@ it('keeps held seats distinct and preserves the current list only for the same o
     },
   };
   const view = render(<OrganizerEvents runtime={runtime} auth={auth} navigate={vi.fn()} />);
-  const online = await screen.findByRole('group', {name: 'Online places'});
+  const online = await screen.findByRole('group', {name: 'Online registration'});
   expect(online).toHaveTextContent('9 of 10 confirmed');
   expect(online).toHaveTextContent('1 awaiting reply');
   expect(online).toHaveTextContent('0 available');
-  expect(screen.getByRole('group', {name: 'Offline places'})).toHaveTextContent('2 available');
+  expect(screen.getByRole('group', {name: 'Assisted registration'})).toHaveTextContent('2 available');
   fireEvent.click(screen.getByRole('button', {name: 'Refresh event list'}));
   expect(screen.getByRole('button', {name: 'Refresh event list'})).toBeDisabled();
   expect(online).toBeVisible();
@@ -147,6 +147,9 @@ it('keeps the last statistics visible while refreshing and replaces them on succ
   };
   render(<OrganizerAnalytics runtime={runtime} auth={auth} navigate={vi.fn()}/>);
   const title = await screen.findByText(event.title);
+  expect(screen.getByText('Confirmed')).toBeVisible();
+  expect(screen.getByText('Pending review')).toBeVisible();
+  expect(screen.getByText('Online registration')).toBeVisible();
   const refresh = screen.getByRole('button', {name: 'Refresh'});
   fireEvent.click(refresh);
   expect(title).toBeVisible();

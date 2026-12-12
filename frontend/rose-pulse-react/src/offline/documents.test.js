@@ -161,14 +161,21 @@ it("retains successful and unknown uploads across reopen, then reconciles the sa
     }),
   };
   const manual = () => createManualSync({ store, api, verifyIdentity: async () => ({ actor, token: "test" }) });
-  await expect(manual().sync(actor,event.public_id)).rejects.toThrow("Lost after commit");
+  const progress = vi.fn();
+  await expect(manual().sync(actor, event.public_id, {onDocumentState:progress})).rejects.toThrow("Lost after commit");
+  expect(progress.mock.calls).toEqual([
+    [a.operation_id, "preparing"], [a.operation_id, "uploading"], [a.operation_id, "uploaded"],
+    [b.operation_id, "preparing"], [b.operation_id, "uploading"], [b.operation_id, "unknown"],
+  ]);
   expect(api.submitOfflineBatch).not.toHaveBeenCalled();
   await store.close();
   store = createOfflineStore({ name, now: () => now });
   expect((await store.drafts(actor))[0].documents.map(doc => doc.state)).toEqual(["uploaded", "unknown"]);
   expect(new TextDecoder().decode(await store.documentBytes(actor, id, b.operation_id))).toEqual("%PDF-1.4 Synthetic B");
   await expect(store.documentBytes({ ...actor, id: "other" }, id, a.operation_id)).rejects.toThrow();
-  await manual().sync(actor,event.public_id);
+  progress.mockClear();
+  await manual().sync(actor, event.public_id, {onDocumentState:progress});
+  expect(progress.mock.calls).toEqual([[b.operation_id, "checking"], [b.operation_id, "uploaded"]]);
   expect(puts).toEqual([a.operation_id,b.operation_id]);
   expect(reads).toEqual([b.operation_id]);
   expect((await store.drafts(actor))[0].state).toEqual("synced");

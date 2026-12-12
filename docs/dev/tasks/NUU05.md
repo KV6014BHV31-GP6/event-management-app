@@ -40,3 +40,11 @@ Base dev_demo at 869992af30825cdad5bfef92c3426f1389ea9e18. The request covers th
 * Consolidate the recorded booking status and known milestones. A preference switch still requires an explicit save. Preserve the existing policy, pending invitations, automatic confirmations and role boundaries.
 
 LOCAL_VERIFIED on the candidate. All 732 React cases passed across 46 suites, plus 25 account cases in the synthetic profile, 293 Node cases including the Railway gateway and five launcher tests. The staging-profile web build passed. Regression coverage includes both languages, zero capacity, held places, closed windows, refresh failures, role filtering, existing applications, consent and document viewer focus. A foreground decision test now synchronizes with the actual request after hashing. Hosted CI, merged identity and public readback are separate release checks. No claim of external SMS or WhatsApp delivery.
+
+## Cross-page release, 2026-12-12
+
+Start from PR #82 at 71a1536e346503a1d4a08d0bb50066944f55e1c2. Preserve the current booking rules, server scope and write reconciliation. Online registration and assisted registration are application channels. An invitation hold is separate from both a waiting entry and a confirmed place. The consent switch now saves immediately and reconciles ambiguous results. The guest lookup does not prove possession of a phone.
+
+Keep a stable action during a private refresh. Protect unsaved forms and pending uploads during shell changes. File uploads show observed phases and confirmed file counts. The transport does not expose byte progress. Only the reviewed exercise record is grouped outside ordinary discovery and the three reviewed banners are reframed without changing their source files.
+
+Run the frontend, synthetic account, legacy, Railway and isolated booking checks. Compare EN and MS across 320, 390, 430, 768 and 1440 CSS pixels. Record lab traces and live public readback against the deployed SHA. Keep physical device and field results distinct from Chromium tests. No invitation, registration, external delivery, cancellation or quota change should be made on staging for acceptance.

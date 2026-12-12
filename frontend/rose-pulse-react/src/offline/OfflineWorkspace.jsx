@@ -7,6 +7,9 @@ import { createJourneyClient } from "../journey-api.js";
 import { minimumRegistrationPayload } from "../minimum-registration.js";
 import { LocalDocumentPreview, OfflineDocuments } from "./OfflineDocuments.jsx";
 import { documentFileAccept } from "../phase2-api.js";
+import { bookingLabel } from "../display-state.js";
+import { FileRow } from "../FileRow.jsx";
+import { IdentityRow } from "../IdentityRow.jsx";
 import { createAttendanceStore } from "./attendance.js";
 import { savedRegistrationOptions } from "./options.js";
 import "./ux.css";
@@ -35,10 +38,19 @@ const stateLabels = {
   draft: "Draft",
   pending_sync: "Queued to send",
   syncing: "Syncing",
-  synced: "Application received — pending at submission",
+  synced: "Synced",
   failed: "Failed",
   needs_review: "Needs review / reconcile",
   reviewed: "Receipt reviewed",
+};
+const fileStates = {
+  local: "savedLocal",
+  unknown: "unresolved",
+  rejected: "rejected",
+  uploaded: "offlineReceived",
+  checking: "checking",
+  preparing: "preparing",
+  uploading: "uploading",
 };
 const guidance = {
   EVENT_CLOSED: "Registration has closed. Ask the organizer about other events.",
@@ -53,9 +65,10 @@ const canEdit = (draft) => draft.state === "draft" && !draft.batch_id;
 const canDelete = (draft) => !draft.batch_id && ["draft", "pending_sync"].includes(draft.state) &&
   !draft.documents?.some(doc => doc.state === "unknown");
 const timeLabel = (value) => new Date(value).toLocaleString(locale());
+const scopedDraft = (draft, actor) => actor && draft?.synthetic_only === true &&
+  draft.actor_id === actor.id && draft.actor_role === actor.role;
 function participantName(draft, actor) {
-  if (!actor || draft?.synthetic_only !== true || draft.actor_id !== actor.id || draft.actor_role !== actor.role)
-    return null;
+  if (!scopedDraft(draft, actor)) return null;
   return [draft.application?.first_name, draft.application?.last_name]
     .filter(value => typeof value === "string")
     .map(value => value.trim()).filter(Boolean).join(" ");
@@ -81,6 +94,7 @@ function ActorWorkspace({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [transfers, setTransfers] = useState({});
   const [physicalOnline, setOnline] = useState(navigator.onLine);
   const simulation = useSyncExternalStore(demoTransport.subscribe,demoTransport.getSnapshot);
   const online = physicalOnline && !(DEMO_PROFILE && simulation.mode === "offline");
@@ -220,6 +234,7 @@ function ActorWorkspace({
       );
     });
   const syncEvent = async (targetEventId) => {
+    if (lock.current) return;
     setSyncing(true);
     try {
       await operate(async () => {
@@ -246,13 +261,16 @@ function ActorWorkspace({
             }
           }
         }
-        const result = await runtime.manualSync.sync(actor, targetEventId);
+        const result = await runtime.manualSync.sync(actor, targetEventId, {
+          onDocumentState: (id, state) => setTransfers(current => ({ ...current, [id]: state })),
+        });
         const items = result.receipt.items;
         setMessage({accepted: items.filter(row => row.outcome === "accepted").length, total: items.length});
         if (result?.documentFailure) setError(result.documentFailure);
       });
     } finally {
       setSyncing(false);
+      setTransfers({});
     }
   };
   const save = (event) => {
@@ -293,14 +311,14 @@ function ActorWorkspace({
       const event = await runtime.api.getEvent(draft.event_public_id);
       checkWorkspaceActor();
       const id = draft.receipt.registration_id;
-      const registration = event.workflow
-        ? (await client.get(`/registrations/${id}`)).registration
-        : await runtime.api.getRegistration(id, verified.token);
+      const detail = event.workflow ? await client.get(`/registrations/${id}`) : null;
+      const registration = event.workflow ? detail.registration : await runtime.api.getRegistration(id, verified.token);
       checkWorkspaceActor();
       if (event.public_id !== draft.event_public_id || registration?.id !== id || registration.event_id !== event.id ||
           !["pending", "approved", "waiting", "cancelled", "rejected"].includes(registration.status))
         throw new Error("The current server application could not be verified.");
-      setServerRead({ id: draft.client_submission_id, status: registration.status, at: Date.now(), managed: Boolean(event.workflow) });
+      setServerRead({ id: draft.client_submission_id, at: Date.now(), managed: Boolean(event.workflow),
+        label: bookingLabel(registration, { review: detail?.review, offer: detail?.offer }) });
     }, { refreshAfter: false });
   };
   const readSavedScopes = async () => {
@@ -337,6 +355,8 @@ function ActorWorkspace({
   const selected = selectedRow?.event;
   const options = savedRegistrationOptions(selectedRow?.registration_options);
   const selectedDrafts = drafts.filter(draft => draft.event_public_id === eventId);
+  const blockedDocument = selectedDrafts.some(draft => draft.state === "pending_sync" &&
+    draft.documents?.some(doc => doc.state === "rejected"));
   const queuedCount = selectedDrafts.filter(row => row.state === "pending_sync" && !row.batch_id).length;
   const retentionDate = draft => draft.expires_at;
   const expiredRetained = drafts.filter(row => retentionDate(row) <= Date.now()).length;
@@ -345,22 +365,23 @@ function ActorWorkspace({
     selectedDrafts.some(draft => draft.documents?.some(doc => doc.state === "unknown"));
   const unqueuedCount = selectedDrafts.filter(canEdit).length;
   const nextStep = needsReconciliation ? ["Check the saved result before sending again.", "Review recovery", "offline-queue"]
+    : blockedDocument ? ["Replace refused files before syncing those drafts again.", "Review saved drafts", "offline-queue"]
     : unqueuedCount ? ["Review your saved drafts and queue them when ready.", "Review saved drafts", "offline-queue"]
     : queuedCount ? ["Your queued drafts are ready for manual sync when connected.", "Go to sync", "offline-queue"]
     : selected ? ["Event details are saved. You can capture an application on this device.", "Capture an application", "offline-capture"]
     : ["Download event details while connected before capturing an application.", "Choose an event", "offline-download"];
   return (
-    <section className="offline-workspace">
+    <section className="offline-workspace" data-update-pending={busy}>
       {document.documentElement.dataset.shellUnavailable === "true" &&
         <p className="notice" role="status">{tr("The server was unavailable. This page opened from the device cache. Sync manually when service returns.")}</p>}
       <div className="page-heading">
         <div>
           <h1>{tr("Offline registration drafts")}</h1>
-          {actor && <p className="muted">
-            {auth.user?.username || actor.username || tr(actor.role === "leader" ? "Leader" : "Organizer")}
-            {selected && <> · {selected.title}</>}
-          </p>}
-          <p className="muted">{tr("Save on this device, queue, then sync manually.")}</p>
+          {actor && <IdentityRow name={auth.user?.username || actor.username ||
+            tr(actor.role === "leader" ? "Leader" : "Organizer")}
+            action={<button type="button" className="text-button" disabled={busy} onClick={() => {
+              if (allowSwitch()) navigate(auth.user ? "profile" : "login");
+            }}>{tr(auth.user ? "Profile" : "Log in online")}</button>} />}
         </div>
         <span
           className={`status ${online ? "status-active" : "status-pending"}`}
@@ -382,7 +403,7 @@ function ActorWorkspace({
             <>
               <p>
                 {tr(
-                  "A previously verified local actor is available for synthetic capture only. This is not current server authentication and does not protect data from another person using this device.",
+                  "Unlock saved drafts on this device. Log in online to send them.",
                 )}
               </p>
               <label className="checkbox-label">
@@ -414,7 +435,7 @@ function ActorWorkspace({
           )}
           <p>
             {tr(
-              "Log in as the same leader or organizer that captured them. Logout retains drafts but locks access. A different account cannot open that queue through this app.",
+              "Use the account that saved these drafts.",
             )}
           </p>
           <button className="button" onClick={() => navigate("login")}>
@@ -446,11 +467,6 @@ function ActorWorkspace({
           )}
           <section className="form-surface offline-download" id="offline-download">
             <h2>{tr("1. Download public event details")}</h2>
-            <p className="small muted">
-              {tr(
-                "Download the event details and registration options before going offline.",
-              )}
-            </p>
             <div className="offline-download-controls">
               <button className="button button-quiet" disabled={busy||!online} onClick={()=>loadPage(1)}>{tr("Load available events")}</button>
               {pages.total > 1 && <div className="form-actions">
@@ -458,7 +474,7 @@ function ActorWorkspace({
                 <span role="status">{pages.current} / {pages.total}</span>
                 <button className="text-button" disabled={busy || !online || pages.current >= pages.total} onClick={() => loadPage(pages.current + 1)}>{tr("Next page")}</button>
               </div>}
-              <label className="field"><span>{tr("Online event")}</span><select value={downloadId} disabled={busy||!online} onChange={event=>setDownloadId(event.target.value)}><option value="">{tr("Choose an event")}</option>{downloadId&&!onlineEvents.some(event=>event.public_id===downloadId)&&<option value={downloadId}>{events.find(row=>row.event.public_id===downloadId)?.event.title||tr("Selected event")}</option>}{onlineEvents.map(event=><option key={event.public_id} value={event.public_id}>{event.title}</option>)}</select></label>
+              <label className="field"><span>{tr("Online event catalogue")}</span><select value={downloadId} disabled={busy||!online} onChange={event=>setDownloadId(event.target.value)}><option value="">{tr("Choose an event")}</option>{downloadId&&!onlineEvents.some(event=>event.public_id===downloadId)&&<option value={downloadId}>{events.find(row=>row.event.public_id===downloadId)?.event.title||tr("Selected event")}</option>}{onlineEvents.map(event=><option key={event.public_id} value={event.public_id}>{event.title}</option>)}</select></label>
               <details><summary>{tr("Advanced event reference")}</summary>
               <label className="field">
                 <span>{tr("Event public reference")}</span>
@@ -662,13 +678,23 @@ function ActorWorkspace({
                 })}</p>
               </details>}
               {queuedCount > 0 && <p>{tr("This sends up to 25 queued drafts for this event per batch. Drafts waiting for files stay on this device.")}</p>}
-              <button className="button" disabled={busy || !online || !queuedCount} onClick={() => syncEvent(eventId)}>
+              {selectedDrafts.length > 0 && <button className="button" disabled={busy || !online || !queuedCount} onClick={() => syncEvent(eventId)}>
                 {tr(syncing ? "Syncing queued drafts…" : "Manually sync selected event")}
-              </button>
+              </button>}
             </div>}
             <div className="registration-list">
-              {lastLocalRead > 0 && selected && selectedDrafts.length === 0 && <p className="muted">{tr("No saved drafts for this event yet.")}</p>}
-              {selectedDrafts.map((draft) => (
+              {lastLocalRead > 0 && selected && selectedDrafts.length === 0 && <div className="offline-queue-empty">
+                <p className="muted">{tr("No saved drafts for this event yet.")}</p>
+                <a className="text-link" href={options?.age_groups.length ? "#offline-capture" : "#offline-download"}>
+                  {tr(options?.age_groups.length ? "Create a draft" : "Choose an event")}
+                </a>
+              </div>}
+              {selectedDrafts.map((draft) => !scopedDraft(draft, actor) ? (
+                <p key={draft.client_submission_id} role="alert">
+                  {tr("Draft {{reference}}", { reference: shortId(draft.client_submission_id) })}
+                  <span> · {tr("Unavailable")}</span>
+                </p>
+              ) : (
                 <article
                   className="registration-row"
                   key={draft.client_submission_id}
@@ -683,6 +709,11 @@ function ActorWorkspace({
                     <details>
                       <summary>{tr("View details")}</summary>
                       <p>{tr("Draft {{reference}}", { reference: shortId(draft.client_submission_id) })}</p>
+                      {draft.receipt?.registration_status_at_recording && <p className="offline-receipt">
+                        {tr("At submission")} · {tr(bookingLabel(draft.receipt.registration_status_at_recording))}
+                      </p>}
+                      {draft.receipt?.recorded_at && Number.isFinite(Date.parse(draft.receipt.recorded_at)) &&
+                        <time dateTime={draft.receipt.recorded_at}>{timeLabel(draft.receipt.recorded_at)}</time>}
                       {draft.receipt?.outcome === "accepted" && draft.receipt.registration_id && <p className="offline-receipt">
                         {tr("Application reference")} <strong>{draft.receipt.registration_id}</strong>
                       </p>}
@@ -690,7 +721,7 @@ function ActorWorkspace({
                     {serverRead?.id === draft.client_submission_id && <p role="status">
                       {tr("Server read at {{time}} · {{status}}", {
                         time: timeLabel(serverRead.at),
-                        status: tr(serverRead.status[0].toUpperCase() + serverRead.status.slice(1)),
+                        status: tr(serverRead.label),
                       })}
                     </p>}
                     {draft.reason_code && draft.receipt?.outcome !== "accepted" && (
@@ -709,12 +740,8 @@ function ActorWorkspace({
                       {tr("Contact details require review. Confirm the participant's identity with the organizer before trying again.")}
                     </p>}
                     {draft.documents?.map(doc => <div key={doc.operation_id} className="offline-document-row">
-                      {doc.name} · {tr({
-                        local: "Saved on this device",
-                        unknown: "Upload outcome unknown. Sync this event to check the original receipt.",
-                        rejected: "Upload refused. Replace this file before syncing again.",
-                        uploaded: "File received by server",
-                      }[doc.state])}
+                      <FileRow name={doc.name} size={doc.size} mime={doc.mime_type}
+                        status={fileStates[transfers[doc.operation_id] || doc.state]}>
                       <LocalDocumentPreview
                         name={doc.name}
                         mime={doc.mime_type}
@@ -730,6 +757,7 @@ function ActorWorkspace({
                           if (file) operate(() => runtime.offline.replaceRejectedDocument(actor, draft.client_submission_id, doc.operation_id, file));
                         }} />
                       </label>}
+                      </FileRow>
                     </div>)}
                   </div>
                   <span className="status">{tr(stateLabels[draft.state])}</span>

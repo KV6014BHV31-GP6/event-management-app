@@ -22,21 +22,39 @@ export async function registerPublicShell({
 export function watchPublicShell(registration, serviceWorker, onUpdate) {
   let installing;
   let waiting;
+  let revision;
+  let stopRevision;
   let controlled = Boolean(serviceWorker.controller);
   const checkWaiting = () => {
     const worker = registration.waiting;
     // A first install can briefly wait before claiming this uncontrolled page.
     if (!controlled || !worker || worker === serviceWorker.controller || waiting === worker) return;
+    stopRevision?.();
     waiting = worker;
-    onUpdate({ state: "waiting", worker });
-    if (typeof MessageChannel === "undefined") return;
-    const channel = new MessageChannel();
-    channel.port1.onmessage = ({ data }) => {
-      if (waiting === worker && /^[a-f0-9]{16}$/.test(data?.revision))
-        onUpdate({ state: "waiting", worker, revision: data.revision });
-      channel.port1.close();
+    revision = undefined;
+    // Resolve the public revision before rendering a notice deferred on this tab.
+    // Old workers and unavailable message ports still get a usable update action.
+    let channel, timer, closed = false;
+    stopRevision = () => {
+      closed = true;
+      clearTimeout(timer);
+      channel?.port1.close();
+      channel?.port2.close();
     };
-    worker.postMessage({ type: "PUBLIC_SHELL_REVISION" }, [channel.port2]);
+    const announce = value => {
+      if (closed || waiting !== worker) return;
+      stopRevision();
+      if (typeof value === "string" && /^[a-f0-9]{16}$/.test(value)) revision = value;
+      onUpdate({state: "waiting", worker, ...(revision ? {revision} : {})});
+    };
+    try {
+      channel = new MessageChannel();
+      channel.port1.onmessage = ({ data }) => announce(data?.revision);
+      timer = setTimeout(announce, 1500);
+      worker.postMessage({ type: "PUBLIC_SHELL_REVISION" }, [channel.port2]);
+    } catch {
+      announce();
+    }
   };
   const checkInstalling = () => {
     installing?.removeEventListener("statechange", checkWaiting);
@@ -46,7 +64,10 @@ export function watchPublicShell(registration, serviceWorker, onUpdate) {
   };
   const controllerChanged = () => {
     if (!serviceWorker.controller) return;
-    if (controlled) onUpdate({ state: "active", revision: undefined });
+    stopRevision?.();
+    const matches = serviceWorker.controller === waiting;
+    if (controlled) onUpdate({ state: "active", revision: matches ? revision : undefined,
+      worker: serviceWorker.controller });
     controlled = true;
     waiting = null;
   };
@@ -54,6 +75,7 @@ export function watchPublicShell(registration, serviceWorker, onUpdate) {
   serviceWorker.addEventListener("controllerchange", controllerChanged);
   checkInstalling();
   return () => {
+    stopRevision?.();
     waiting = null;
     installing?.removeEventListener("statechange", checkWaiting);
     registration.removeEventListener("updatefound", checkInstalling);

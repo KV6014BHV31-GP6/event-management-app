@@ -78,7 +78,7 @@ it("keeps the online identity blocked on warm offline reload and shows the saved
     await user.click(screen.getByRole("button", { name: "Manually sync selected event" }));
     expect(api.submitOfflineBatch).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Manually sync selected event" }));
-    await screen.findByText("Application received — pending at submission");
+    await screen.findByText("Synced");
     expect(api.getMe).toHaveBeenCalledTimes(6);
     expect(api.submitOfflineBatch).toHaveBeenCalledTimes(1);
     expect(warm.getSnapshot()).toMatchObject({ user: null, identityBlocked: true });

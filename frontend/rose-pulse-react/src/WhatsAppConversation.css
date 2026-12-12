@@ -1,16 +1,16 @@
-.nu-wa { --ink:#203e33; --green:#205c46; --muted:#516d5e; height:100dvh; min-height:400px; display:flex; flex-direction:column; background:#e8eee5; color:var(--ink); font:15px/1.5 Inter, "Segoe UI", sans-serif; }
+.nu-wa { --ink:#203e33; --green:#205c46; --muted:#516d5e; height:100dvh; min-height:400px; display:flex; flex-direction:column; background:#e8eee5; color:var(--ink); font:15px/1.5 system-ui, "Segoe UI", sans-serif; }
 .nu-wa *, .nu-wa *::before, .nu-wa *::after {box-sizing:border-box}
 .nu-wa button, .nu-wa select {font:inherit; cursor:pointer}
 .nu-wa button:focus-visible, .nu-wa select:focus-visible {outline:3px solid #f1c86d; outline-offset:3px}
 .nu-wa button:disabled {opacity:.55; cursor:wait}
 .nu-wa-header {display:flex; align-items:center; gap:12px; padding:13px max(20px,calc((100vw - 960px)/2)); background:#16543e; color:white; flex:none}
 .nu-wa-header h1,.nu-wa-header p {margin:0}
-.nu-wa-header h1 {font-size:17px; line-height:1.25}
+.nu-wa-header h1 {font-size:17px; line-height:1.25; overflow-wrap:anywhere}
 .nu-wa-header p {font-size:12px; color:#e0efe7; margin-top:2px}
 .nu-wa-back {min-width:44px; min-height:44px; border:0; background:transparent; color:white; font-size:32px!important; line-height:1; padding:4px 8px}
 .nu-wa-avatar {display:grid; place-items:center; flex:none; width:43px; height:43px; background:#f4f4e9; border-radius:50%; color:#16543e; font-family:Georgia,serif; font-size:23px}
 .nu-wa-identity {flex:1; min-width:0}
-.nu-wa-refresh,.nu-wa-language select {min-height:44px; background:transparent; border:1px solid #d2e8d7; border-radius:9px; color:white; padding:8px 10px; font-size:12px!important; font-weight:700}
+.nu-wa-refresh,.nu-wa-language select {min-height:44px; background:transparent; border:1px solid #d2e8d7; border-radius:var(--control-radius, 12px); color:white; padding:8px 10px; font-size:14px!important; font-weight:700}
 .nu-wa-language option {color:#203e33}
 .nu-wa-notice {display:flex; gap:8px; justify-content:center; align-items:center; padding:9px 20px; color:#564b2e; background:#fbf2d9; font-size:12px; text-align:center}
 .nu-wa-notice strong {white-space:nowrap}
@@ -32,7 +32,7 @@
 .nu-wa-offer-note {font-size:13px; color:#74511c; margin:12px 0 0}
 .nu-wa-deadline {font-size:13px; font-weight:700; color:#684b13; background:#fbf3dc; padding:10px 12px; border-radius:8px; margin:15px 0 0}
 .nu-wa-actions {display:flex; gap:8px; flex-wrap:wrap; border-top:1px solid #e4ece4; padding-top:12px; margin-top:14px}
-.nu-wa-actions button,.nu-wa-state button {min-height:44px; border:1px solid var(--green); border-radius:9px; background:var(--green); color:white; padding:9px 16px; font-size:13px; font-weight:700}
+.nu-wa-actions button,.nu-wa-state button {min-height:44px; border:1px solid var(--green); border-radius:var(--control-radius, 12px); background:var(--green); color:white; padding:9px 16px; font-size:13px; font-weight:700}
 .nu-wa-actions .nu-wa-secondary {background:white; color:var(--green)}
 .nu-wa-actions .nu-wa-link {border-color:transparent; background:transparent; color:var(--green); margin-left:auto}
 .nu-wa-state {text-align:center; max-width:500px; padding:16px; margin:15px auto; color:#405c4c}
@@ -42,15 +42,15 @@
 .nu-wa-reply-item {display:flex; justify-content:flex-end}
 .nu-wa-reply-time {display:block; margin-top:7px; color:#4d6255; font-size:11px; text-align:right}
 .nu-wa-sr {position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0)}
-@media(max-width:600px) { .nu-wa-header {padding:10px 12px; gap:5px} .nu-wa-header h1 {font-size:15px} .nu-wa-avatar {width:38px;height:38px} .nu-wa-back {min-width:38px;padding:4px} .nu-wa-refresh,.nu-wa-language select {padding-inline:7px;font-size:11px!important} .nu-wa-notice {display:block; padding:8px 16px} .nu-wa-notice strong {margin-right:6px} .nu-wa-filter {justify-content:space-between} .nu-wa-filter select {max-width:60%} .nu-wa-thread-inner {padding:20px 15px 35px} .nu-wa-bubble {padding:15px 16px 12px} .nu-wa-bubble h2 {font-size:19px} .nu-wa-actions .nu-wa-link {width:100%; text-align:left; margin-left:0; padding-left:0} }
+@media(max-width:600px) { .nu-wa-header {padding:10px 12px; gap:5px} .nu-wa-header h1 {font-size:15px} .nu-wa-avatar {width:38px;height:38px} .nu-wa-back {min-width:44px;padding:4px} .nu-wa-refresh,.nu-wa-language select {padding-inline:7px;font-size:13px!important} .nu-wa-notice {display:block; padding:8px 16px} .nu-wa-notice strong {margin-right:6px} .nu-wa-filter {justify-content:space-between} .nu-wa-filter select {max-width:60%} .nu-wa-thread-inner {padding:20px 15px 35px} .nu-wa-bubble {padding:15px 16px 12px} .nu-wa-bubble h2 {font-size:19px} .nu-wa-actions .nu-wa-link {width:100%; text-align:left; margin-left:0; padding-left:0} }
 
 .nu-wa {position:relative}
 .nu-wa .nu-wa-notice {background:#eff4e5;color:#385443;padding:6px 12px}
 .nu-wa .nu-wa-thread-inner {max-width:660px;padding:16px 12px max(18px,env(safe-area-inset-bottom));}
 .nu-wa-item {margin:0 0 6px}
 .nu-wa .nu-wa-bubble {width:fit-content;max-width:min(92%,440px);min-width:150px;padding:10px 12px 6px;border-radius:3px 14px 14px;box-shadow:0 1px 2px #183f3220;}
-.nu-wa .nu-wa-bubble h2 {font:700 14px/1.28 "Segoe UI",sans-serif;margin:0 0 5px;color:#146955}
-.nu-wa .nu-wa-message {font:400 16px/1.43 "Segoe UI",sans-serif;margin:0;color:#192c26;}
+.nu-wa .nu-wa-bubble h2 {font:700 14px/1.28 system-ui, "Segoe UI",sans-serif;margin:0 0 5px;color:#146955}
+.nu-wa .nu-wa-message {font:400 16px/1.43 system-ui, "Segoe UI",sans-serif;margin:0;color:#192c26;}
 .nu-wa .nu-wa-date {margin:8px auto 16px;background:white;font-size:12px;}
 .nu-wa-facts {padding-left:8px;border-left:3px solid #408670;font-size:14px;margin:10px 0;}
 .nu-wa .nu-wa-small {font-size:13px;margin:6px 0 0;}
@@ -64,7 +64,7 @@
 .nu-wa-response {width:fit-content;max-width:86%;margin:9px 0 9px auto;background:#d4f5cb;border-radius:15px 4px 15px 15px;box-shadow:0 1px 2px #183f3220}
 .nu-wa .nu-wa-active {border-top:3px solid #276e56}
 .nu-wa-active .nu-wa-deadline {margin-top:9px;padding:6px 10px}
-.nu-wa-jump {position:absolute;bottom:15px;right:max(8px,calc(50% - 310px));border-radius:50%;width:44px;height:44px;background:white;color:#13513c;box-shadow:0 2px 12px #163f3520;border:1px solid #94ae9b;}
+.nu-wa-jump {position:absolute;bottom:max(16px,env(safe-area-inset-bottom));right:max(8px,calc(50% - 310px));border-radius:50%;width:44px;height:44px;background:white;color:#13513c;box-shadow:0 2px 12px #163f3520;border:1px solid #94ae9b;}
 @media(max-width:430px){
  .nu-wa-header {padding:6px 5px;}
  .nu-wa-header p {line-height:1.2;}
@@ -74,14 +74,19 @@
  .nu-wa-filter-selected span {position:absolute;clip-path:inset(100%);}
  .nu-wa .nu-wa-filter-selected {font-size:12px;}
 }
-@media(max-width:355px){.nu-wa .nu-wa-avatar{display:none}}
+@media(max-width:430px) {
+  .nu-wa .nu-wa-avatar {display:none}
+  .nu-wa .nu-wa-header {gap:4px;flex-wrap:wrap}
+  .nu-wa .nu-wa-identity {flex:1 1 7ch}
+  .nu-wa .nu-wa-actions button {min-inline-size:7.5rem;max-inline-size:100%;overflow-wrap:anywhere}
+}
 @media(prefers-reduced-motion:no-preference){
  @keyframes nu-arrive {from {opacity:.35;transform:translateY(4px)}}
  .nu-wa-item:last-child,.nu-wa-reply-item:last-child {animation:nu-arrive .18s ease-out;}
 }
 
-.nu-wa .nu-wa-channel {display:block;background:none;border:0;color:#e2efe9;font:inherit;font-size:12px;padding:2px 0;min-height:24px;text-align:left;line-height:1.3}
-.nu-wa .nu-wa-channel:hover {text-decoration:underline}
+.nu-wa .nu-wa-channel {display:grid;place-items:center;background:none;border:0;color:white;font-size:21px;padding:0;min-width:44px;min-height:44px;border-radius:var(--control-radius, 12px)}
+.nu-wa .nu-wa-channel:is(:hover,[aria-expanded=true]) {background:#ffffff1f}
 .nu-wa .nu-wa-notice {display:block; margin:0; line-height:1.45}
 .nu-wa .nu-wa-thread:focus-visible {outline:3px solid var(--green); outline-offset:-3px}
 .nu-wa :is(button,select):focus-visible {outline-color:var(--green)}

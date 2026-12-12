@@ -122,7 +122,7 @@ function ProfileSession({ runtime, auth }) {
   }, failed);
   return <section className="account-section" aria-labelledby="account-profile-title">
     <h2 id="account-profile-title">{tr('Personal profile')}</h2>
-    <p>{tr('Display name and language belong to your account. Your username, role and existing registrations stay separate.')}</p>
+
     <Notice error={['error', 'stale', 'unknown', 'read_error', 'blocked'].includes(status)}>{message}</Notice>
     {pending && <button className="button button-quiet" disabled={busy} onClick={reconcile}>{tr('Check profile save result')}</button>}
     {pending?.legacy && <Notice error>{ACCOUNT_MESSAGES.LEGACY}</Notice>}
@@ -131,7 +131,9 @@ function ProfileSession({ runtime, auth }) {
       <p>{tr('This saved request is separate from the current profile below. Its values cannot be changed during recovery.')}</p>
     </div>}
     {pending && !pending.legacy && <button className="button button-quiet" disabled={busy || !canRetry || !original} onClick={retry}>{tr('Retry original profile save')}</button>}
-    <form method="dialog" aria-label={tr('Personal profile')} onSubmit={save}>
+    <form method="dialog" aria-label={tr('Personal profile')} onSubmit={save}
+      data-update-dirty={!!profile && (values.display_name !== profile.display_name || values.preferred_language !== profile.preferred_language)}
+      data-update-pending={!!pending || (busy && status !== 'loading')}>
       <fieldset disabled={busy || !profile || pending || !['ready', 'saved', 'error'].includes(status)}>
         <legend className="sr-only">{tr('Personal profile')}</legend>
         <div className="field"><label htmlFor="account-display-name">{tr('Display name')}</label>
@@ -242,7 +244,7 @@ function AssistedSession({ runtime, auth }) {
     </div>}
     {pending && !pending.legacy && <button className="button button-quiet" disabled={busy || !canRetry || !original || !eligible.some(account => account.id === original.data.account_id)} onClick={retry}>{tr('Retry original assistance request')}</button>}
     <button className="button button-quiet" disabled={busy} onClick={load}>{tr('Load recovery accounts')}</button>
-    {accounts && <form method="dialog" aria-label={tr('Participant recovery assistance')} onSubmit={issue}>
+    {accounts && <form method="dialog" aria-label={tr('Participant recovery assistance')} data-update-pending={busy || !!pending} onSubmit={issue}>
       <div className="field"><label htmlFor="recovery-participant">{tr('Participant account')}</label>
         <select id="recovery-participant" required disabled={busy || !!pending} value={selected} onChange={event => {
           clearDelivery(); setSelected(event.target.value); setMessage(''); setError(false);
@@ -322,7 +324,7 @@ function RecoverySession({ runtime, auth, navigate }) {
     {signedIn && <Notice error>{'Sign out on this device to continue.'}</Notice>}
     {signedIn && <button className="button button-quiet" onClick={() => runtime.logout()}>{tr('Sign out on this device')}</button>}
     {status === 'success' ? <button className="button" onClick={() => navigate('login')}>{tr('Log in with your new password')}</button> : <>
-      <form method="dialog" aria-label={tr('Recover account access')} onSubmit={reset}>
+      <form method="dialog" aria-label={tr('Recover account access')} data-update-pending={busy || !!pending} onSubmit={reset}>
         <fieldset disabled={busy || !!signedIn || status === 'blocked'}>
           <legend className="sr-only">{tr('Recovery details')}</legend>
           <div className="field"><label htmlFor="account-recovery-code">{tr('Recovery code')}</label>

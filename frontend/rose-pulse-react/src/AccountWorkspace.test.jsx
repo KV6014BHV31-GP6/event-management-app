@@ -74,7 +74,7 @@ it('retains edits on stale409 and requires explicit fresh read before another sa
   expect(await screen.findByRole('alert')).toHaveTextContent('Your profile changed.');
   expect(screen.getByLabelText('Display name')).toHaveValue('Local edit');
   expect(screen.getByRole('button', { name: 'Save profile' })).toBeDisabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Read current profile' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh profile' }));
   await screen.findByDisplayValue('Server changed');
   expect(screen.getByRole('button', { name: 'Save profile' })).toBeEnabled();
   expect(body.expected_version).toBe(0);
@@ -123,7 +123,7 @@ it.each([401, 403])('clears own protected profile when the current server refuse
   vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ++reads === 1 ? reply(profile()) : denied(status === 401 ? 'AUTH_REQUIRED' : 'FORBIDDEN', status));
   render(<ProfileEditor runtime={runtimeFor()} auth={authFor()} />);
   await screen.findByDisplayValue('Synthetic profile');
-  fireEvent.click(screen.getByRole('button', { name: 'Read current profile' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh profile' }));
   await screen.findByRole('alert');
   expect(screen.queryByDisplayValue('Synthetic profile')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Save profile' })).toBeDisabled();

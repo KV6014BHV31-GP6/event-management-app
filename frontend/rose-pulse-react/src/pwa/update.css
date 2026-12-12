@@ -1,0 +1,45 @@
+.workspace .shell-update, .workspace .shell-update-reopen {
+  margin: 4px var(--inset, 16px) 0;
+  font-size: .875rem;
+  color: var(--forest);
+}
+.shell-update {
+  position: relative;
+  border-radius: var(--control-radius, 12px);
+  background: var(--soft);
+  padding: 4px 8px 4px 44px;
+  overflow-wrap: anywhere;
+}
+.update-row, .update-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  line-height: 1.4;
+}
+.update-row > span { flex: 1 1 9rem; font-weight: 600; }
+.update-actions { margin-inline-start: auto; }
+.update-actions .text-button { min-height: 44px; padding: 0 4px; }
+.shell-update summary {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--control-radius, 12px);
+}
+.shell-update summary::-webkit-details-marker { display: none; }
+.shell-update summary:focus-visible { outline: 3px solid var(--green); }
+.shell-update p { margin: 4px 0 8px; line-height: 1.45; }
+.shell-update code { overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .workspace .shell-update { margin-inline: 8px; }
+  .update-row { column-gap: 4px; }
+  .update-row > span { flex-basis: 5rem; }
+  .update-actions { column-gap: 8px; }
+  .workspace .update-actions .button { padding-inline: 12px; font-size: .875rem; }
+}

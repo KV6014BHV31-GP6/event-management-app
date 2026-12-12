@@ -91,7 +91,7 @@ describe("production public AppShell boundary", () => {
       expect(worker.postMessage).not.toHaveBeenCalled();
       registration.waiting = null;
       events.dispatchEvent(new Event("controllerchange"));
-      expect(updates).toHaveBeenLastCalledWith({ state: "active", revision: undefined });
+      expect(updates).toHaveBeenLastCalledWith({ state: "active", revision: undefined, worker: events.controller });
       stop();
       events.dispatchEvent(new Event("controllerchange"));
       expect(updates).toHaveBeenCalledTimes(2);
@@ -132,7 +132,7 @@ describe("production public AppShell boundary", () => {
       events.controller = nextWorker;
       registration.waiting = null;
       events.dispatchEvent(new Event("controllerchange"));
-      expect(updates).toHaveBeenLastCalledWith({ state: "active", revision: undefined });
+      expect(updates).toHaveBeenLastCalledWith({ state: "active", revision: undefined, worker: events.controller });
       expect(updates).toHaveBeenCalledTimes(2);
     } finally {
       stop();
@@ -314,4 +314,45 @@ describe("explicit multi-window update guard", () => {
       expect(respondWith).not.toHaveBeenCalled();
     }
   });
+});
+
+it("uses a verified asset revision once, with no provisional flash, and propagates it only to that controller", () => {
+  const events = new EventTarget();
+  const registration = new EventTarget();
+  events.controller = {};
+  registration.waiting = {postMessage:vi.fn()};
+  const updates = vi.fn();
+  vi.stubGlobal("MessageChannel", class {
+    constructor() {
+      this.port1 = {close:vi.fn()};
+      this.port2 = {close:vi.fn(), reply:data => this.port1.onmessage({data})};
+    }
+  });
+  const stop = watchPublicShell(registration, events, updates);
+  try {
+    expect(updates).not.toHaveBeenCalled();
+    const [query, ports] = registration.waiting.postMessage.mock.calls[0];
+    expect(query).toEqual({type:"PUBLIC_SHELL_REVISION"});
+    ports[0].reply({revision:"abcdef0123456789"});
+    expect(updates).toHaveBeenCalledExactlyOnceWith({
+      state:"waiting", revision:"abcdef0123456789", worker:registration.waiting,
+    });
+    events.controller = registration.waiting;
+    events.dispatchEvent(new Event("controllerchange"));
+    expect(updates).toHaveBeenLastCalledWith({
+      state:"active", revision:"abcdef0123456789", worker:registration.waiting,
+    });
+  } finally { stop(); }
+});
+
+it("does not lose the update action if reading a waiting worker revision fails", () => {
+  const events = new EventTarget();
+  const registration = new EventTarget();
+  events.controller = {};
+  registration.waiting = {postMessage:vi.fn(() => {throw new Error("port closed");})};
+  const updates = vi.fn();
+  const stop = watchPublicShell(registration, events, updates);
+  try {
+    expect(updates).toHaveBeenCalledExactlyOnceWith({state:"waiting", worker:registration.waiting});
+  } finally { stop(); }
 });

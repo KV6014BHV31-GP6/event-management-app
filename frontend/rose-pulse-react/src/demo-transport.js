@@ -14,7 +14,8 @@ export function createDemoTransport({
   let mode = 'connected',
     loseAck = false,
     requests = 0,
-    blocked = 0;
+    blocked = 0,
+    pendingWrites = 0;
   const listeners = new Set();
   try {
     if (enabled && storage?.getItem('rose.demo.synthetic.network') === 'offline') mode = 'offline';
@@ -45,6 +46,8 @@ export function createDemoTransport({
       return () => listeners.delete(fn);
     },
     getSnapshot: () => snapshot,
+    // Per-tab count only. Never retain request bodies, identities or URLs.
+    hasPendingWrite: () => pendingWrites > 0,
     offline() {
       if (enabled) {
         mode = 'offline';
@@ -78,14 +81,20 @@ export function createDemoTransport({
       }
       requests++;
       publish();
-      const response = await fetchImpl(input, options);
-      if (enabled && loseAck && response.ok && options.method === 'POST' && /\/offline-batches$/.test(path)) {
-        loseAck = false;
-        publish();
-        await response.arrayBuffer?.();
-        throw new TypeError('Demo: successful sync acknowledgement deliberately lost. Reconcile the saved batch.');
+      const isWrite = protectedPath && !/^(GET|HEAD|OPTIONS)$/i.test(options.method || input.method || 'GET');
+      if (isWrite) pendingWrites++;
+      try {
+        const response = await fetchImpl(input, options);
+        if (enabled && loseAck && response.ok && options.method === 'POST' && /\/offline-batches$/.test(path)) {
+          loseAck = false;
+          publish();
+          await response.arrayBuffer?.();
+          throw new TypeError('Demo: successful sync acknowledgement deliberately lost. Reconcile the saved batch.');
+        }
+        return response;
+      } finally {
+        if (isWrite) pendingWrites--;
       }
-      return response;
     }
   };
   return api;

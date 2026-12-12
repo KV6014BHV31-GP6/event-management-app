@@ -1,3 +1,7 @@
+# ROSE PULSE cross-page refinement, 2026-12-12
+
+The [NUU05 task](tasks/NUU05.md) continues from dev_demo at 71a1536e346503a1d4a08d0bb50066944f55e1c2. The U01 to U24 scope covers consistent booking decisions and receipt history, consent, compact updates, file progress and recovery, public discovery, account and staff workflows. The deployment target remains the existing Railway staging service. Record the merge commit, isolated checks, deployment receipt and browser measurements separately. Physical iPhone Safari and field data require separate evidence.
+
 # ROSE PULSE event and registration experience, 2026-12-12
 
 The [NUU05 task](tasks/NUU05.md) records the UI candidate based on dev_demo at 869992af30825cdad5bfef92c3426f1389ea9e18. Public cards, the event page and applications now distinguish full pools, invitation holds and confirmed places. Participant and staff views share booking milestones. The existing synthetic Railway service is the only deployment target. Local verification and hosted deployment evidence are tracked separately.
