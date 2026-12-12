@@ -175,8 +175,9 @@ function DocumentViewer({
     }
   };
   const navigate = next => {
+    // Keep Escape in the viewer when the navigation button becomes disabled.
+    title.current?.focus();
     onNavigate(next);
-    requestAnimationFrame(() => title.current?.focus());
   };
   return createPortal(<div className="document-backdrop"><section ref={panel} className="document-viewer" role="dialog" aria-modal="true" aria-label={shownName(file)} onKeyDown={keyboard}>
  <h2 ref={title} tabIndex={-1} className="document-file-name" title={file.name}>{shownName(file)}</h2>

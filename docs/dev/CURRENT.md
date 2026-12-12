@@ -1,3 +1,7 @@
+# ROSE PULSE event and registration experience, 2026-12-12
+
+The [NUU05 task](tasks/NUU05.md) records the UI candidate based on dev_demo at 869992af30825cdad5bfef92c3426f1389ea9e18. Public cards, the event page and applications now distinguish full pools, invitation holds and confirmed places. Participant and staff views share booking milestones. The existing synthetic Railway service is the only deployment target. Local verification and hosted deployment evidence are tracked separately.
+
 # ROSE PULSE UI/UX refinement candidate, 2026-12-07
 
 This scoped candidate continues from dev_demo 38c4d0465ec9cd1cca1fd9ac44325f2da8c2c798. The public, application, sharing, staff, booking conversation, account, offline and bilingual experiences have been reviewed and refined. Existing data, images, policies, database and backend contracts remain unchanged. The task and source-bound evidence are described in [NUU05](tasks/NUU05.md). Local React tests pass 686/686. Hosted CI, merge and the existing synthetic staging deployment must be verified separately; do not read this candidate note as a deployment or UAT receipt.

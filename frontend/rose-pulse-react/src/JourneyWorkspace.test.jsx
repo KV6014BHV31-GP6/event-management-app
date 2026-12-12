@@ -814,7 +814,7 @@ it('allows a guest booking mutation after OTP request and verification succeed i
   await waitFor(() => expect(fetch.mock.calls.some(([path, request]) =>
     path.endsWith('/registrations/' + ref + '/cancel') && request.method === 'POST')).toBe(true));
   expect(await screen.findByText(/Changes saved\./)).toBeInTheDocument();
-  expect(screen.getByText('cancelled', {exact:true})).toBeInTheDocument();
+  expect(screen.getByRole('region',{name:'Booking updates'}).querySelector('[aria-current="step"] .status')).toHaveTextContent('Cancelled');
   expect(screen.queryByText('Save or discard the unsaved form before another action.')).not.toBeInTheDocument();
 });
 
@@ -863,7 +863,8 @@ it.each(['accept','decline'])('S1 recovers a consumed guest %s using the origina
   const saved=journal()[0];
   expect(saved.body).toEqual(intent);
   await user.click(screen.getByRole('button',{name:'Refresh booking'}));
-  await screen.findByText(decision==='accept'?'confirmed':'cancelled',{exact:true});
+  await waitFor(() => expect(screen.getByRole('region',{name:'Booking updates'}).querySelector('[aria-current="step"] .status'))
+    .toHaveTextContent(decision === 'accept' ? 'Confirmed' : 'Cancelled'));
   expect(screen.queryByRole('button',{name:'Retry exact saved action'})).not.toBeInTheDocument();
   expect(screen.getByRole('button',{name:'Check result'})).toBeVisible();
   expect(saved.guest_registration_id).toBe(a);
@@ -956,7 +957,7 @@ it('warns before guest form loss and carries the referral to login', async () =>
   vi.spyOn(globalThis, 'fetch').mockImplementation(async () => response({event_public_id:'123456789012345678901',active:true,attribution_kind:'leader_referral',leader_display_name:'Synthetic Leader'}));
   render(<JourneyWorkspace runtime={{}} auth={{user:null,revision:1}} initialEvent="123456789012345678901" initialPublicEvent={publicEvent} initialRef="opaque-ref" navigate={navigate}/>);
   await screen.findByText(/Referred by.*Synthetic Leader/);
-  expect(screen.getByText('Fictional event. Sample details only.', {selector:'p.small.muted'})).toBeInTheDocument();
+  expect(screen.getByText('Sample details only.', {selector:'p.small.muted'})).toBeInTheDocument();
   expect(screen.queryByText('Educational project. Fictional events; sample details only. No medical appointments.')).not.toBeInTheDocument();
   expect(screen.queryByText('Awaiting review. No place is reserved.')).not.toBeInTheDocument();
   expect(screen.getByText('Already have an account?')).toBeInTheDocument();
@@ -1147,13 +1148,62 @@ it('lets a verified guest save automatic confirmation for an offline waiting app
   });
   render(<JourneyWorkspace runtime={{}} auth={{user:null,revision:1}} initialEvent={publicEvent.public_id}
     initialPublicEvent={publicEvent} initialGuestLookup navigate={vi.fn()}/>);
-  expect(screen.queryByRole('checkbox', {name:'Confirm my place automatically when allowed'})).toBeNull();
+  expect(screen.queryByRole('switch', {name:'Confirm my place automatically when allowed'})).toBeNull();
   const user = userEvent.setup();
   await readGuest(user, ref, 'First');
-  await user.click(await screen.findByRole('checkbox', {name:'Confirm my place automatically when allowed'}));
+  await user.click(await screen.findByRole('switch', {name:'Confirm my place automatically when allowed'}));
   await user.click(screen.getByRole('button', {name:'Save preference'}));
   await screen.findByText('Preference saved.');
   expect(fetch.mock.calls.filter(([path, request]) =>
     path.startsWith('/api/v2/waitlist/') && request.method === 'PUT')).toHaveLength(1);
-  expect(screen.getByRole('checkbox', {name:'Confirm my place automatically when allowed'})).toBeChecked();
+  expect(screen.getByRole('switch', {name:'Confirm my place automatically when allowed'})).toBeChecked();
+});
+
+it.each([
+  ['en', 1, 'published', 'Apply for waiting list', true],
+  ['ms', 1, 'published', 'Mohon senarai menunggu', true],
+  ['en', 0, 'published', 'Submit application', true],
+  ['en', 1, 'postponed', 'Postponed', false],
+])('uses online places and the registration window for managed guests (%s, holds %d, %s)', async (language, holds, state, label, enabled) => {
+  await changeLanguage(language);
+  const event = {
+    ...publicEvent, status: 'active', workflow: {state},
+    start_time: '2099-07-20T01:00:00Z', end_time: '2099-07-20T02:00:00Z',
+    quota: {
+      online: {approved: 9, capacity: 10, offer_holds: holds, available: 1 - holds},
+      offline: {approved: 0, capacity: 10, offer_holds: 0, available: 10},
+      total: {approved: 9, capacity: 20, offer_holds: holds, available: 11 - holds}, waitingCount: 2,
+    },
+  };
+  try {
+    render(<JourneyWorkspace runtime={{}} auth={{user:null,revision:1}}
+      initialEvent={event.public_id} initialPublicEvent={event} navigate={vi.fn()}/>);
+    const action = screen.getByRole('button', {name: label});
+    const title = !enabled || holds ? label : tr('Apply for this event');
+    expect(screen.getByRole('heading', {name: title, level: 1})).toBeVisible();
+    if (enabled) expect(action).toBeEnabled();
+    else expect(action).toBeDisabled();
+    const badge = screen.queryByText(tr('Waiting list open'));
+    if (holds && enabled) expect(badge).toBeVisible();
+    else expect(badge).toBeNull();
+  } finally { await changeLanguage('en'); }
+});
+
+it('explains guest access and hides the local code without sending another request', async () => {
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (path, request) => {
+    if (path.endsWith('/guest-access/challenges')) return response({challenge_id:'local-challenge',demo_access_token:'synthetic'});
+    expect(path).toMatch(/local-challenge\/demo-message$/);
+    expect(request.headers['X-Demo-Challenge']).toBe('synthetic');
+    return response({code:'123456'});
+  });
+  render(<JourneyWorkspace runtime={{}} auth={{user:null,revision:1}} initialGuestLookup navigate={vi.fn()}/>);
+  expect(screen.getByText(/No SMS is sent and phone ownership is not verified/)).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Registration reference'), {target: {value: applicationReference}});
+  fireEvent.change(screen.getByLabelText('Phone'), {target: {value:'0000000001'}});
+  fireEvent.click(screen.getByRole('button', {name:'Request verification code'}));
+  fireEvent.click(await screen.findByRole('button', {name:'View local code'}));
+  expect(await screen.findByText('123456')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', {name:'Hide code'}));
+  expect(screen.queryByText('123456')).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(2);
 });

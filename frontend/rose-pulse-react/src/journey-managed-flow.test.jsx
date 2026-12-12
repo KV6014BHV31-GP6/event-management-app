@@ -292,8 +292,8 @@ it('reads the approved booking and shows both server pool snapshots after review
   expect(online).toHaveTextContent(/Approved: 2 \u2192 4.*Offer holds: 1 \u2192 2.*Total places: 12 \u2192 14.*Available: 9 \u2192 8/i);
   expect(offline).toHaveTextContent(/Total places: 8 \u2192 7.*Available: 7 \u2192 6/i);
   expect(screen.getByText(/^Changes saved\./)).toHaveTextContent(/Approved.*Details updated/i);
-  const booking = screen.getByText('Booking', {selector: 'dt'});
-  expect(booking.nextElementSibling).toHaveTextContent(/^Approved$/i);
+  const booking = screen.getByRole('region', {name: 'Booking updates'});
+  expect(booking.querySelector('[aria-current="step"] .status')).toHaveTextContent(/^Approved$/i);
   expect(calls.filter(call => call.path === registrationPath && call.method === 'GET')).toHaveLength(2);
 });
 

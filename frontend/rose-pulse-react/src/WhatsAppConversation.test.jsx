@@ -174,16 +174,17 @@ it('polls without blanking, coalesces focus reads and preserves selected booking
   expect(document.activeElement).toBe(selector);
 });
 it('discards a pre-decision read and queues focus refresh until the decision finishes', async () => {
-  const oldRead=deferred(), post=deferred(); let reads=0,writes=0;
+  const oldRead=deferred(), started=deferred(), post=deferred(); let reads=0,writes=0;
   vi.spyOn(demoTransport,'fetch').mockImplementation(async (url,options) => {
     if (url.startsWith('/api/v2/notifications/')) {reads++; if(reads===1)return reply({messages:[offer]}); if(reads===2)return oldRead.promise; return reply({messages:[{...offer,registration_status:'approved',cta:{kind:'view_booking',href:offer.cta.href}}]});}
-    writes++; const body=JSON.parse(options.body); await post.promise; return reply({...body,outcome:'applied'});
+    writes++; const body=JSON.parse(options.body); started.resolve(); await post.promise; return reply({...body,outcome:'applied'});
   });
   vi.useFakeTimers(); show(); await act(async()=>{}); expect(screen.getByRole('button',{name:'Accept place'})).toBeTruthy();
   await act(async()=>{vi.advanceTimersByTime(20000);}); expect(reads).toBe(2);
   fireEvent.click(screen.getByRole('button',{name:'Accept place'}));
   await act(async()=>{fireEvent(window,new Event('focus'));}); expect(reads).toBe(2);
-  await act(async()=>{post.resolve();});
+  // Web Crypto completes independently of fake timers. Release only an in-flight write.
+  await act(async()=>{await started.promise; post.resolve();});
   expect(writes).toBe(1); expect(reads).toBeGreaterThanOrEqual(3);
   expect(screen.getByText('Current booking status: Confirmed')).toBeTruthy();
   await act(async()=>{oldRead.resolve(reply({messages:[offer]}));});

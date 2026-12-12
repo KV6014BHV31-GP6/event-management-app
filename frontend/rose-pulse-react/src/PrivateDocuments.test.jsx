@@ -124,6 +124,7 @@ it('changes the active authorized PDF within one viewer and revokes the previous
     expect(dialog.querySelector('object')).toHaveAttribute('data', 'blob:second');
     await user.click(within(dialog).getByRole('button', { name: 'Previous document' }));
     expect(dialog).toHaveAccessibleName('proof-of-address.pdf');
+    expect(within(dialog).getByRole('heading', {name:'proof-of-address.pdf'})).toHaveFocus();
     expect(within(dialog).getByText('Document 1 of 2')).toBeVisible();
     expect(await within(dialog).findByRole('link', { name: 'Open original' })).toHaveAttribute('href', 'blob:first');
     expect(revoke).toHaveBeenCalledWith('blob:second');

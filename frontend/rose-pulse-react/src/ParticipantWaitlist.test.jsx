@@ -17,14 +17,19 @@ it('saves explicit participant consent with the version read from the server', a
  expect(screen.getByText(/automatically confirmed place needs no reply/)).toBeVisible();
  expect(screen.getByText(/accept it before the deadline/)).toBeVisible();
  expect(screen.getByText('Your choice applies to this application once saved.')).toBeVisible();
- const checkbox = screen.getByRole('checkbox',{name:'Confirm my place automatically when allowed'});
+ const toggle = screen.getByRole('switch',{name:'Confirm my place automatically when allowed'});
  const save = screen.getByRole('button',{name:'Save preference'});
- expect(checkbox).not.toBeChecked();
+ expect(toggle).not.toBeChecked();
  expect(save).toBeDisabled();
- fireEvent.click(checkbox);
+ expect(toggle).toHaveAccessibleDescription(/Your queue position stays the same/);
+ fireEvent.click(toggle);
+ expect(screen.getByText('Save to apply this change.')).toBeVisible();
  expect(fetch.mock.calls.some(([,options]) => options.method === 'PUT')).toBe(false);
  fireEvent.click(save);
  expect(await screen.findByText('Preference saved.')).toBeVisible();
+ fireEvent.click(toggle);
+ expect(screen.queryByText('Preference saved.')).toBeNull();
+ expect(screen.getByText('Save to apply this change.')).toBeVisible();
  expect(JSON.parse(fetch.mock.calls.find(([,options]) => options.method === 'PUT')[1].body)).toEqual({expected_version:2,auto_confirm:true});
 });
 it('shows expired offers and does not offer decisions',async()=>{
@@ -61,4 +66,35 @@ it('updates a compact offer to expired when its deadline passes without a refres
     expect(screen.getByText(/Your offer has expired/)).toBeVisible();
     expect(screen.queryByRole('button',{name:'Accept place'})).toBeNull();
   } finally {vi.useRealTimers();}
+});
+
+it.each([
+  {...data, auto_confirm:true},
+  {...data, version:3, auto_confirm:false},
+  {version:3, auto_confirm:true}
+])('never reports a mismatched or incomplete consent response as saved', async result => {
+  vi.spyOn(demoTransport,'fetch').mockResolvedValueOnce(response(data)).mockResolvedValueOnce(response(result));
+  render(<ParticipantWaitlist runtime={runtime} auth={{user,revision:1}} registrationId={registrationId}/>);
+  fireEvent.click(await screen.findByRole('switch'));
+  fireEvent.click(screen.getByRole('button',{name:'Save preference'}));
+  expect(await screen.findByRole('alert')).toBeVisible();
+  expect(screen.queryByText('Preference saved.')).toBeNull();
+  expect(screen.queryByRole('switch')).toBeNull();
+});
+
+it('ignores the previous booking’s delayed save after changing registration', async () => {
+  let finish;
+  vi.spyOn(demoTransport,'fetch').mockResolvedValueOnce(response(data))
+    .mockImplementationOnce(() => new Promise(resolve => {finish=resolve;}))
+    .mockResolvedValueOnce(response(data));
+  const args = {runtime, auth:{user, revision:1}};
+  const view = render(<ParticipantWaitlist {...args} registrationId={registrationId}/>);
+  fireEvent.click(await screen.findByRole('switch'));
+  fireEvent.click(screen.getByRole('button',{name:'Save preference'}));
+  expect(screen.getByRole('button',{name:'Saving…'})).toBeDisabled();
+  view.rerender(<ParticipantWaitlist {...args} registrationId="01K00000000000000000000002"/>);
+  expect(await screen.findByRole('switch')).not.toBeChecked();
+  await act(async () => finish(response({...data,version:3,auto_confirm:true})));
+  expect(screen.getByRole('switch')).not.toBeChecked();
+  expect(screen.queryByText('Preference saved.')).toBeNull();
 });

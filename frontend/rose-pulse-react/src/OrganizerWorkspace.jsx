@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
 import OrganizerWaitlistPolicy from "./OrganizerWaitlistPolicy.jsx";
 import { tr, locale } from "./i18n/index.js";
-import { validatedQuota } from "../../live/api.mjs";
+import { EventCapacity } from "./EventCapacity.jsx";
 import { formatEventTime } from "./shell-event-time.js";
 import "./organizer.css";
+import "./staff-polish.css";
 
 const selectedEventKey = "rose.organizer.selected-event";
 function rememberedEvent() {
@@ -30,19 +31,13 @@ export function OrganizerEvents({ runtime, auth, navigate, home = false, selecte
   return (
     <>
       <div className="page-heading">
-        <div>
-          {!home && <p className="eyebrow">{tr("ORGANIZER WORKSPACE")}</p>}
-          <h1>{tr(home ? "Organizer home" : "Your events")}</h1>
-          {!home && <p className="muted">
-            {tr("Only events owned by your current organizer account are returned by the server.")}
-          </p>}
-        </div>
+        <h1>{tr(home ? "Organizer home" : "Your events")}</h1>
         <button className={home ? "button button-quiet" : "button"} onClick={() => navigate("create")}>
           {tr("Create event")}
         </button>
       </div>
       <Gate auth={auth} navigate={navigate}>
-        <OwnedEventList runtime={runtime} auth={auth} navigate={navigate} home={home} selectedEvent={selectedEvent} />
+        <OwnedEventList key={`${auth.user?.id}:${auth.revision}:${home}`} runtime={runtime} auth={auth} navigate={navigate} home={home} selectedEvent={selectedEvent} />
       </Gate>
     </>
   );
@@ -57,11 +52,13 @@ function OwnedEventList({ runtime, auth, navigate, home, selectedEvent }) {
   });
   const [pending, setPending] = useState(null);
   const [pendingError, setPendingError] = useState(false);
+  const [pendingLoading, setPendingLoading] = useState(home);
+  const refreshing = state.loading || pendingLoading;
   const selected = selectedEvent || rememberedEvent();
   useEffect(() => {
     if (!home) return;
     let current = true;
-    setPending(null);
+    setPendingLoading(true);
     setPendingError(false);
     runtime.withVerifiedAccount(
       (token) => runtime.api.getOrganizerRegistrations(token, { status: "pending" }),
@@ -69,17 +66,18 @@ function OwnedEventList({ runtime, auth, navigate, home, selectedEvent }) {
     ).then(rows => {
       if (current) setPending(rows);
     }).catch(() => {
-      if (current) setPendingError(true);
-    });
+      if (current) { setPending(null); setPendingError(true); }
+    }).finally(() => { if (current) setPendingLoading(false); });
     return () => { current = false; };
   }, [runtime, home, reload]);
   useEffect(() => {
     let current = true;
-    setState({
+    setState(previous => ({
       loading: true,
-      data: null,
+      page,
+      data: previous.page === page ? previous.data : null,
       error: "",
-    });
+    }));
     runtime
       .withVerifiedAccount(
         async (token, actor) => {
@@ -100,6 +98,7 @@ function OwnedEventList({ runtime, auth, navigate, home, selectedEvent }) {
         if (current)
           setState({
             loading: false,
+            page,
             data,
             error: "",
           });
@@ -124,7 +123,7 @@ function OwnedEventList({ runtime, auth, navigate, home, selectedEvent }) {
     (pendingByEvent.get(b.id) || 0) - (pendingByEvent.get(a.id) || 0)) : events;
   // Private preview is always re-fetched at the destination. Match only this
   // owner's visible managed events, never undefined internal IDs.
-  const reviewable = home && !state.loading && !state.error && !pendingError
+  const reviewable = home && !state.error && !pendingError
     ? (pending || []).filter(r => r.status === "pending" && /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/.test(r.id))
       .map(row => ({row, event: events.find(e => e.workflow && (row.event_public_id
         ? row.event_public_id === e.public_id : e.id != null && row.event_id === e.id))}))
@@ -139,9 +138,18 @@ function OwnedEventList({ runtime, auth, navigate, home, selectedEvent }) {
     }
     navigate(view, { event: event.public_id, ...(registration ? {registration} : {}) });
   };
+  const refresh = (
+    <button className="button button-quiet button-small" type="button"
+      disabled={refreshing} aria-busy={refreshing}
+      onClick={() => setReload(value => value + 1)}>
+      {tr("Refresh event list")}
+    </button>
+  );
   return (
-    <section>
-      {state.loading && (
+    <section className="owned-events">
+      {!home && <div className="owned-events-toolbar">{refresh}</div>}
+      {refreshing && state.data && <span className="sr-only" role="status">{tr("Updating events…")}</span>}
+      {state.loading && !state.data && (
         <div className="loading-state" role="status">
           {tr("Loading your events…")}
         </div>
@@ -158,14 +166,17 @@ function OwnedEventList({ runtime, auth, navigate, home, selectedEvent }) {
         </div>
       )}
       {home && <div className="notice organizer-home-pending">
-        <h2>{tr("Pending applications")}</h2>
+        <div className="owned-events-toolbar">
+          <h2>{tr("Pending applications")}{reviewable && <span className="owned-count">{pending.length}</span>}</h2>
+          {refresh}
+        </div>
         {pendingError ? <p role="status">{tr("Pending applications could not be read.")}{" "}
           <button className="text-button" type="button" onClick={() => setReload(value => value + 1)}>
             {tr("Try reading again")}
           </button>
         </p> : reviewable ? <div className="pending-shortcut">
           <div><strong>{reviewable.row.first_name} {reviewable.row.last_name}</strong><br/>{reviewable.event.title}</div>
-          <button className="button" onClick={() => openEvent("operations",reviewable.event,reviewable.row.id)}>
+          <button className="button" disabled={refreshing} onClick={() => openEvent("operations",reviewable.event,reviewable.row.id)}>
             {tr("Open pending application")}
           </button>
         </div> : pending ? <p>{pending.length
@@ -173,61 +184,44 @@ function OwnedEventList({ runtime, auth, navigate, home, selectedEvent }) {
           : tr("No applications are awaiting review.")}</p>
           : <p role="status">{tr("Loading pending applications…")}</p>}
       </div>}
-      <div className={home ? "registration-list organizer-home-events" : "registration-list"}>
-        {ordered.map((event) => {
-          const quota = validatedQuota(event.quota);
-          return (
-            <article className="registration-row" key={event.public_id}>
-              <div className="record-main">
+      <div className={home ? "registration-list organizer-home-events" : "registration-list"} aria-busy={state.loading}>
+        {ordered.map((event) => (
+          <article className="registration-row" key={event.public_id}>
+            <div className="record-main">
+              <div className="owned-event-heading">
                 <h2>{event.title}</h2>
-                <p className="small muted">
-                  {event.location} ·{" "}
-                  {formatEventTime(event)}
-                </p>
-                {home && event.public_id === selected && <p className="small">{tr("Selected event")}</p>}
-                {home && pendingByEvent.has(event.id) && <p className="small">{tr("Applications awaiting review: {{count}}", {
-                  count: pendingByEvent.get(event.id),
-                })}</p>}
-                <p className="small muted">
-                  {tr("Status")}:{" "}
-                  {tr(
-                    event.status.charAt(0).toUpperCase() +
-                      event.status.slice(1),
-                  )}
-                </p>
-                {quota ? (
-                  <p className="small">
-                    {tr("Approved")}: {quota.total.approved}/
-                    {quota.total.capacity} · {tr("Waiting")}:{" "}
-                    {quota.waitingCount}
-                  </p>
-                ) : (
-                  <p className="small muted">
-                    {tr("Current availability is unavailable.")}
-                  </p>
-                )}
+                <span className="status">{tr(event.status.charAt(0).toUpperCase() + event.status.slice(1))}</span>
               </div>
-              {!home && !event.workflow && <OrganizerWaitlistPolicy key={auth.user.id + event.public_id} runtime={runtime} user={auth.user} eventId={event.public_id} />}
-              <div className="record-actions">
-                <button className="button button-small" onClick={() => openEvent(event.workflow ? "operations" : "manage", event)}>
-                  {tr("Review event applications")}
-                </button>
-                <button
-                  className="button button-quiet button-small"
-                  onClick={() => openEvent("event", event)}
-                >
-                  {tr("View event")}
-                </button>
-                <button
-                  className="button button-small"
-                  onClick={() => openEvent("edit", event)}
-                >
-                  {tr("Edit event")}
-                </button>
-              </div>
-            </article>
-          );
-        })}
+              <p className="small muted">
+                {event.location} ·{" "}
+                {formatEventTime(event)}
+              </p>
+              {home && event.public_id === selected && <p className="small">{tr("Selected event")}</p>}
+              {home && pendingByEvent.has(event.id) && <p className="small">{tr("Applications awaiting review: {{count}}", {
+                count: pendingByEvent.get(event.id),
+              })}</p>}
+              <EventCapacity event={event}/>
+            </div>
+            {!home && !event.workflow && <OrganizerWaitlistPolicy key={auth.user.id + event.public_id} runtime={runtime} user={auth.user} eventId={event.public_id} />}
+            <div className="record-actions">
+              <button className="button button-small" onClick={() => openEvent(event.workflow ? "operations" : "manage", event)}>
+                {tr("Review event applications")}
+              </button>
+              <button
+                className="button button-quiet button-small"
+                onClick={() => openEvent("event", event)}
+              >
+                {tr("View event")}
+              </button>
+              <button
+                className="button button-quiet button-small"
+                onClick={() => openEvent("edit", event)}
+              >
+                {tr("Edit event")}
+              </button>
+            </div>
+          </article>
+        ))}
       </div>
       {state.data && !state.data.data.length && (
         <div className="empty-state">
@@ -242,14 +236,14 @@ function OwnedEventList({ runtime, auth, navigate, home, selectedEvent }) {
           <div>
             <button
               className="button button-quiet button-small"
-              disabled={page === 1}
+              disabled={state.loading || page === 1}
               onClick={() => setPage((value) => value - 1)}
             >
               {tr("Previous page")}
             </button>
             <button
               className="button button-quiet button-small"
-              disabled={page >= state.data.total_pages}
+              disabled={state.loading || page >= state.data.total_pages}
               onClick={() => setPage((value) => value + 1)}
             >
               {tr("Next page")}
@@ -265,7 +259,6 @@ export function OrganizerAnalytics({ runtime, auth, navigate }) {
     <>
       <div className="page-heading">
         <div>
-          <p className="eyebrow">{tr("ORGANIZER WORKSPACE")}</p>
           <h1>{tr("Registration overview")}</h1>
           <p className="muted">
             {tr(
@@ -275,7 +268,7 @@ export function OrganizerAnalytics({ runtime, auth, navigate }) {
         </div>
       </div>
       <Gate auth={auth} navigate={navigate}>
-        <Analytics runtime={runtime} />
+        <Analytics key={`${auth.user?.id}:${auth.revision}`} runtime={runtime} />
       </Gate>
     </>
   );
@@ -289,11 +282,7 @@ function Analytics({ runtime }) {
   const [reload, setReload] = useState(0);
   useEffect(() => {
     let current = true;
-    setState({
-      loading: true,
-      data: null,
-      error: "",
-    });
+    setState(previous => ({ ...previous, loading: true, error: "" }));
     runtime
       .withVerifiedAccount(
         (token, actor) => runtime.api.getAnalytics(token, actor),
@@ -327,12 +316,14 @@ function Analytics({ runtime }) {
     <section className="analytics-workspace">
       <button
         className="button button-quiet button-small"
+        disabled={state.loading}
+        aria-busy={state.loading}
         onClick={() => setReload((value) => value + 1)}
       >
         {tr("Refresh")}
       </button>
       {state.loading && (
-        <div className="loading-state" role="status">
+        <div className={data ? "sr-only" : "loading-state"} role="status">
           {tr("Reading recorded statistics…")}
         </div>
       )}
@@ -394,17 +385,16 @@ function Analytics({ runtime }) {
               </div>
             ))}
           </section>
-          <div className="notice">
-            <strong>
-              {tr("Source")}: {data.source}
-            </strong>
+          <details className="organizer-diagnostics">
+            <summary>{tr("Source")}</summary>
+            <strong>{data.source}</strong>
             <p>{tr(data.definition)}</p>
             <p className="small">
               {tr(
                 "Counts are read from the server for the currently verified organizer. No sample data replaces a failed read.",
               )}
             </p>
-          </div>
+          </details>
         </>
       )}
     </section>

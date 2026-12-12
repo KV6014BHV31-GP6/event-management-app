@@ -1,9 +1,9 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-09T12:49:08.066928+00:00",
-  "reason": "Reviewed Offline guest consent and public invitation hold repair with scoped regression evidence",
-  "document_count": 557,
+  "reviewed_at": "2026-12-12T09:36:01.686223+00:00",
+  "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage",
+  "document_count": 560,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
   "documents": [
     {
@@ -337,7 +337,7 @@
     {
       "document_id": "DOC-01",
       "path": "docs/dev/CURRENT.md",
-      "revision": 65,
+      "revision": 66,
       "owner": "Benjamin Dev workflow",
       "status": "working-baseline",
       "revision_history": [
@@ -758,6 +758,13 @@
           "size_bytes": 56623,
           "superseded_at": "2026-12-06T19:50:24.424386+00:00",
           "reason": "2026-12-07 source-bound UI/UX refinement and regression verification"
+        },
+        {
+          "revision": 65,
+          "sha256": "e954f15756acc57d4ab92d7b897107b08270556431b2a929e257e12d32d80bb2",
+          "size_bytes": 57250,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ],
       "import_lineage": {
@@ -770,8 +777,8 @@
         "USER-NATIVE-ACCEPTANCE-20261014",
         "USER-PR3-MERGE-20261014"
       ],
-      "sha256": "e954f15756acc57d4ab92d7b897107b08270556431b2a929e257e12d32d80bb2",
-      "size_bytes": 57250,
+      "sha256": "a2dd8a80ecb4b1adde87a7f632e23285c9f878d1aa033b98ce947942d21946f0",
+      "size_bytes": 57743,
       "upstream_revision_lineage": {
         "source_commit": "46e77c023d72426859e587aff7afa4db8b4c0027",
         "entry": {
@@ -5581,7 +5588,7 @@
     {
       "document_id": "ROSE-V2-7bae697b5dd8",
       "path": "frontend/rose-pulse-react/src/App.jsx",
-      "revision": 27,
+      "revision": 28,
       "owner": "NU ROSE PULSE V2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -5766,18 +5773,25 @@
           "size_bytes": 102452,
           "superseded_at": "2026-12-09T12:49:08.066928+00:00",
           "reason": "Reviewed Offline guest consent and public invitation hold repair with scoped regression evidence"
+        },
+        {
+          "revision": 27,
+          "sha256": "856a222b56fd65e16eb012302c1cfe86eb18572075c98e8f55fb3649122a17c1",
+          "size_bytes": 102718,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ],
       "dependencies": [
         "USER-ROSE-PULSE-V2-20261102"
       ],
-      "sha256": "856a222b56fd65e16eb012302c1cfe86eb18572075c98e8f55fb3649122a17c1",
-      "size_bytes": 102718
+      "sha256": "2a80b9e5b925e6d442901945eac73c98b6e6642d9972d76cfef21948be431ec0",
+      "size_bytes": 104198
     },
     {
       "document_id": "ROSE-V2-9d5b331fb52d",
       "path": "frontend/rose-pulse-react/src/App.test.jsx",
-      "revision": 23,
+      "revision": 24,
       "owner": "NU ROSE PULSE V2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -5934,13 +5948,20 @@
           "size_bytes": 68414,
           "superseded_at": "2026-12-09T12:49:08.066928+00:00",
           "reason": "Reviewed Offline guest consent and public invitation hold repair with scoped regression evidence"
+        },
+        {
+          "revision": 23,
+          "sha256": "bd54eaf3a5e7a3a997556356aebf53551f611395edc06b55e4e43b0d28f91412",
+          "size_bytes": 70977,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ],
       "dependencies": [
         "USER-ROSE-PULSE-V2-20261102"
       ],
-      "sha256": "bd54eaf3a5e7a3a997556356aebf53551f611395edc06b55e4e43b0d28f91412",
-      "size_bytes": 70977
+      "sha256": "b9b72565fe60201d54074207b25dd70e4db66ea53725628a97389d41d6f33ad7",
+      "size_bytes": 77995
     },
     {
       "document_id": "ROSE-V2-180cd65ab8ee",
@@ -6085,7 +6106,7 @@
     {
       "document_id": "ROSE-V2-592e6fa111ee",
       "path": "frontend/rose-pulse-react/src/styles.css",
-      "revision": 16,
+      "revision": 17,
       "owner": "NU ROSE PULSE V2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -6193,13 +6214,20 @@
           "size_bytes": 74870,
           "superseded_at": "2026-12-06T19:50:24.424386+00:00",
           "reason": "2026-12-07 source-bound UI/UX refinement and regression verification"
+        },
+        {
+          "revision": 16,
+          "sha256": "fd8430f36dd9f44bcfffbefd074b18dc8b4ad167ea8e754dccb9cb77dfefc77c",
+          "size_bytes": 74995,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ],
       "dependencies": [
         "USER-ROSE-PULSE-V2-20261102"
       ],
-      "sha256": "fd8430f36dd9f44bcfffbefd074b18dc8b4ad167ea8e754dccb9cb77dfefc77c",
-      "size_bytes": 74995
+      "sha256": "57a232a3f8194bc398eff836f333db6660f6c7fc5fedf2e2752ad7fe4f0e7829",
+      "size_bytes": 75007
     },
     {
       "document_id": "ROSE-V2-227b578be09b",
@@ -7221,7 +7249,7 @@
     {
       "document_id": "ROSE-P2-370e9c1895ba",
       "path": "frontend/rose-pulse-react/src/EventShare.jsx",
-      "revision": 9,
+      "revision": 10,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7280,18 +7308,25 @@
           "size_bytes": 9277,
           "superseded_at": "2026-12-06T19:50:24.424386+00:00",
           "reason": "2026-12-07 source-bound UI/UX refinement and regression verification"
+        },
+        {
+          "revision": 9,
+          "sha256": "2691c689b28d2bcbc0c1ac38b698151275288dba46937408940702baf3a442a2",
+          "size_bytes": 10229,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "2691c689b28d2bcbc0c1ac38b698151275288dba46937408940702baf3a442a2",
-      "size_bytes": 10229
+      "sha256": "a2ac153f58cd23123d52d2bb547aad84acd07dbbea698428b98d99eca70e0a18",
+      "size_bytes": 10602
     },
     {
       "document_id": "ROSE-P2-8d511394a1a5",
       "path": "frontend/rose-pulse-react/src/EventShare.test.jsx",
-      "revision": 10,
+      "revision": 11,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7357,13 +7392,20 @@
           "size_bytes": 10621,
           "superseded_at": "2026-12-06T19:50:24.424386+00:00",
           "reason": "2026-12-07 source-bound UI/UX refinement and regression verification"
+        },
+        {
+          "revision": 10,
+          "sha256": "adda8d34db9e40abee014968a0ee41fd2ae9354083af82c853391aaacb8275eb",
+          "size_bytes": 13349,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "adda8d34db9e40abee014968a0ee41fd2ae9354083af82c853391aaacb8275eb",
-      "size_bytes": 13349
+      "sha256": "cb02795cb633dd868cffff42cb4bf5e5eacbb41a65aa008acf742a9822a6516f",
+      "size_bytes": 13329
     },
     {
       "document_id": "ROSE-P2-650d560abc95",
@@ -7529,7 +7571,7 @@
     {
       "document_id": "ROSE-P2-28e512608732",
       "path": "frontend/rose-pulse-react/src/OrganizerWorkspace.jsx",
-      "revision": 7,
+      "revision": 8,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7574,13 +7616,20 @@
           "size_bytes": 14385,
           "superseded_at": "2026-12-06T19:50:24.424386+00:00",
           "reason": "2026-12-07 source-bound UI/UX refinement and regression verification"
+        },
+        {
+          "revision": 7,
+          "sha256": "60e78d224349e62f93ec6d86540528d098a3d061c9cf4e2dc19604768a0b93d3",
+          "size_bytes": 14503,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "60e78d224349e62f93ec6d86540528d098a3d061c9cf4e2dc19604768a0b93d3",
-      "size_bytes": 14503
+      "sha256": "88b064f095a7e65cdf1eec02cc7e5c0b0d6c9cf6608a84b901d5b30d8005e356",
+      "size_bytes": 14785
     },
     {
       "document_id": "ROSE-P2-3f53d6ed49f4",
@@ -7598,7 +7647,7 @@
     {
       "document_id": "ROSE-P2-7132da30064e",
       "path": "frontend/rose-pulse-react/src/i18n/en.json",
-      "revision": 36,
+      "revision": 37,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7846,13 +7895,20 @@
           "size_bytes": 119562,
           "superseded_at": "2026-12-09T12:49:08.066928+00:00",
           "reason": "Reviewed Offline guest consent and public invitation hold repair with scoped regression evidence"
+        },
+        {
+          "revision": 36,
+          "sha256": "b93e9ddba056cf9f9beb2c211ef454b5c49895a6e13f1d1c1abdd1482c2db80a",
+          "size_bytes": 119692,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "b93e9ddba056cf9f9beb2c211ef454b5c49895a6e13f1d1c1abdd1482c2db80a",
-      "size_bytes": 119692
+      "sha256": "dee83edb63dd7442c8faa9813c969237e1940103a65919a6f9778722af8fada6",
+      "size_bytes": 121266
     },
     {
       "document_id": "ROSE-P2-79c57f8a6fe4",
@@ -7920,7 +7976,7 @@
     {
       "document_id": "ROSE-P2-c434e275cd26",
       "path": "frontend/rose-pulse-react/src/i18n/ms.json",
-      "revision": 36,
+      "revision": 37,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -8168,13 +8224,20 @@
           "size_bytes": 125025,
           "superseded_at": "2026-12-09T12:49:08.066928+00:00",
           "reason": "Reviewed Offline guest consent and public invitation hold repair with scoped regression evidence"
+        },
+        {
+          "revision": 36,
+          "sha256": "3a28e23b7b4826178f2c43fcd5fc19d4089c248f0a4e0a1e1bd82408a5f41bf8",
+          "size_bytes": 125168,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "3a28e23b7b4826178f2c43fcd5fc19d4089c248f0a4e0a1e1bd82408a5f41bf8",
-      "size_bytes": 125168
+      "sha256": "6a6bbb57ce1ed5f1cda2a4735414f0d30724bcdfbbec2171e543d4f503e8abd6",
+      "size_bytes": 126862
     },
     {
       "document_id": "ROSE-P2-cc4c1302c538",
@@ -9662,7 +9725,7 @@
     {
       "document_id": "DEMO-DOC-8E02567F21C1D730",
       "path": "frontend/rose-pulse-react/src/JourneyWorkspace.jsx",
-      "revision": 28,
+      "revision": 29,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -9854,18 +9917,25 @@
           "size_bytes": 98016,
           "superseded_at": "2026-12-09T12:49:08.066928+00:00",
           "reason": "Reviewed Offline guest consent and public invitation hold repair with scoped regression evidence"
+        },
+        {
+          "revision": 28,
+          "sha256": "91ea61dad9d922fa32ea0e3588db87c9cc73580f7c20839129f18194addc6d44",
+          "size_bytes": 98305,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "91ea61dad9d922fa32ea0e3588db87c9cc73580f7c20839129f18194addc6d44",
-      "size_bytes": 98305
+      "sha256": "5625a7849f8f702b0ae059bd64ea3ece26683b50bd533f4c76d66174e5338d98",
+      "size_bytes": 100717
     },
     {
       "document_id": "DEMO-DOC-8067F1FBADF70CC3",
       "path": "frontend/rose-pulse-react/src/JourneyWorkspace.test.jsx",
-      "revision": 25,
+      "revision": 26,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -10036,18 +10106,25 @@
           "size_bytes": 69051,
           "superseded_at": "2026-12-09T12:49:08.066928+00:00",
           "reason": "Reviewed Offline guest consent and public invitation hold repair with scoped regression evidence"
+        },
+        {
+          "revision": 25,
+          "sha256": "e09793a6afb9bf841a2daf1729162cccfa6b0d9b12ac635d4575862f133e3df4",
+          "size_bytes": 71285,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "e09793a6afb9bf841a2daf1729162cccfa6b0d9b12ac635d4575862f133e3df4",
-      "size_bytes": 71285
+      "sha256": "98320152eaa978ae46efbb6ce7284994cd6f4e1fd7492d6c402b502908aa6c2d",
+      "size_bytes": 74242
     },
     {
       "document_id": "DEMO-DOC-0BE31B8D84278C30",
       "path": "frontend/rose-pulse-react/src/PrivateDocuments.jsx",
-      "revision": 8,
+      "revision": 9,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -10099,18 +10176,25 @@
           "size_bytes": 10347,
           "superseded_at": "2026-12-06T19:50:24.424386+00:00",
           "reason": "2026-12-07 source-bound UI/UX refinement and regression verification"
+        },
+        {
+          "revision": 8,
+          "sha256": "0d2fe927446f8f101606853541b905773de4655de8118acc883ea8d09447d047",
+          "size_bytes": 10422,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "0d2fe927446f8f101606853541b905773de4655de8118acc883ea8d09447d047",
-      "size_bytes": 10422
+      "sha256": "79f75707745625e087eb7b0c2897875774e36666dbc3a3643f5ae53bf260da45",
+      "size_bytes": 10471
     },
     {
       "document_id": "DEMO-DOC-84C1EC662C97296B",
       "path": "frontend/rose-pulse-react/src/PrivateDocuments.test.jsx",
-      "revision": 3,
+      "revision": 4,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -10127,13 +10211,20 @@
           "size_bytes": 6747,
           "superseded_at": "2026-12-01T16:44:40.904495+00:00",
           "reason": "Register Demo repair source, native committed deliveries and root integration fixes; preserve draft status and acceptance boundaries"
+        },
+        {
+          "revision": 3,
+          "sha256": "36995cfeac5d8af10b7f82ff63c386ce4903db2b53724249d440faac4af35716",
+          "size_bytes": 10283,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "36995cfeac5d8af10b7f82ff63c386ce4903db2b53724249d440faac4af35716",
-      "size_bytes": 10283
+      "sha256": "cb2ace93f3c6f20de80358629095797cb8eebdb4f6ed13195c72874904b0ebb0",
+      "size_bytes": 10377
     },
     {
       "document_id": "DEMO-DOC-278A3947E34F49D9",
@@ -10229,7 +10320,7 @@
     {
       "document_id": "DEMO-DOC-D40313D98FE269E8",
       "path": "frontend/rose-pulse-react/src/flyer.test.js",
-      "revision": 3,
+      "revision": 4,
       "owner": "Astra Demo integration",
       "status": "draft",
       "revision_history": [
@@ -10246,13 +10337,20 @@
           "size_bytes": 936,
           "superseded_at": "2026-12-06T19:50:24.424386+00:00",
           "reason": "2026-12-07 source-bound UI/UX refinement and regression verification"
+        },
+        {
+          "revision": 3,
+          "sha256": "8e4d0e65c7fdd95d3aad1d0a5797ad2807936fe0834254f85ac71d8ed04e1db1",
+          "size_bytes": 2338,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "8e4d0e65c7fdd95d3aad1d0a5797ad2807936fe0834254f85ac71d8ed04e1db1",
-      "size_bytes": 2338
+      "sha256": "3aa8a427b15b08369aba0e1bfbe197785810f003f34608996e928cc93c2eff09",
+      "size_bytes": 2340
     },
     {
       "document_id": "DEMO-DOC-5A1D8022DD23E165",
@@ -12951,7 +13049,7 @@
     {
       "document_id": "ROSE-EVENT-CALENDAR-TEST",
       "path": "frontend/rose-pulse-react/src/event-calendar.test.js",
-      "revision": 5,
+      "revision": 6,
       "owner": "Sol / NU frontend author",
       "status": "working-baseline",
       "revision_history": [
@@ -12982,13 +13080,20 @@
           "size_bytes": 1426,
           "superseded_at": "2026-12-06T19:50:24.424386+00:00",
           "reason": "2026-12-07 source-bound UI/UX refinement and regression verification"
+        },
+        {
+          "revision": 5,
+          "sha256": "caca5a2d0f5a5548ef304097730a3c4824f33de1f5dfce65e0ae6b2caf81660a",
+          "size_bytes": 1957,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ],
       "dependencies": [
         "SP-FEATURES-20261012"
       ],
-      "sha256": "caca5a2d0f5a5548ef304097730a3c4824f33de1f5dfce65e0ae6b2caf81660a",
-      "size_bytes": 1957
+      "sha256": "2f334ed39c625fa52cc18c56170171a780df8ad32e8b9f420ebaa1d759318833",
+      "size_bytes": 1947
     },
     {
       "document_id": "NU-BEN-20261129-5f02e7a109fc",
@@ -13741,14 +13846,14 @@
     {
       "document_id": "NU-DEMO-20261201-SHELL-ORGANIZER-TEST",
       "path": "frontend/rose-pulse-react/src/OrganizerWorkspace.test.jsx",
-      "revision": 3,
+      "revision": 4,
       "owner": "Benjamin Dev workflow",
       "status": "draft",
       "dependencies": [
         "USER-DEMO-REPAIR-20261201"
       ],
-      "sha256": "a0de8cccc5b14c452f551dd0741b79582562e564167c2d8afe4278d4b71f1507",
-      "size_bytes": 5191,
+      "sha256": "3a2b511fb61f290212bbd609c278856cc3bb6acf9c3a66938c4d30c5765c6117",
+      "size_bytes": 8331,
       "revision_history": [
         {
           "revision": 1,
@@ -13763,20 +13868,27 @@
           "size_bytes": 3806,
           "superseded_at": "2026-12-06T19:50:24.424386+00:00",
           "reason": "2026-12-07 source-bound UI/UX refinement and regression verification"
+        },
+        {
+          "revision": 3,
+          "sha256": "a0de8cccc5b14c452f551dd0741b79582562e564167c2d8afe4278d4b71f1507",
+          "size_bytes": 5191,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ]
     },
     {
       "document_id": "NU-DEMO-20261201-SHELL-REGISTRATION-LIST",
       "path": "frontend/rose-pulse-react/src/ShellRegistrationList.jsx",
-      "revision": 7,
+      "revision": 8,
       "owner": "Benjamin Dev workflow",
       "status": "draft",
       "dependencies": [
         "USER-DEMO-REPAIR-20261201"
       ],
-      "sha256": "00f15f5b5bc9711572f862453238765c5b463d2874ee46d83ca0c9b4e0a9c327",
-      "size_bytes": 32036,
+      "sha256": "09770994198844b3dc7570c998c280d4c881494ac01984a7468aa2b70997e2bc",
+      "size_bytes": 36809,
       "revision_history": [
         {
           "revision": 1,
@@ -13819,20 +13931,27 @@
           "size_bytes": 31950,
           "superseded_at": "2026-12-06T19:50:24.424386+00:00",
           "reason": "2026-12-07 source-bound UI/UX refinement and regression verification"
+        },
+        {
+          "revision": 7,
+          "sha256": "00f15f5b5bc9711572f862453238765c5b463d2874ee46d83ca0c9b4e0a9c327",
+          "size_bytes": 32036,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ]
     },
     {
       "document_id": "NU-DEMO-20261201-SHELL-REGISTRATION-LIST-TEST",
       "path": "frontend/rose-pulse-react/src/ShellRegistrationList.test.jsx",
-      "revision": 5,
+      "revision": 6,
       "owner": "Benjamin Dev workflow",
       "status": "draft",
       "dependencies": [
         "USER-DEMO-REPAIR-20261201"
       ],
-      "sha256": "45d08262e6ea829a9f72db62bcc487e61f493470de92381cb46026a23ee5dca6",
-      "size_bytes": 17502,
+      "sha256": "e32982634230c3dc2cbec4010cd31dfab4f6126a7f7cdd56b6c5b749c20aa78e",
+      "size_bytes": 22059,
       "revision_history": [
         {
           "revision": 1,
@@ -13861,6 +13980,13 @@
           "size_bytes": 16583,
           "superseded_at": "2026-12-06T06:13:41.075179+00:00",
           "reason": "Isolated adaptive booking, alerts, four-role UX and offline recovery candidate"
+        },
+        {
+          "revision": 5,
+          "sha256": "45d08262e6ea829a9f72db62bcc487e61f493470de92381cb46026a23ee5dca6",
+          "size_bytes": 17502,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ]
     },
@@ -13927,14 +14053,14 @@
     {
       "document_id": "NU-DEMO-20261201-JOURNEY-FLOW-TEST",
       "path": "frontend/rose-pulse-react/src/journey-managed-flow.test.jsx",
-      "revision": 6,
+      "revision": 7,
       "owner": "Benjamin Dev workflow",
       "status": "draft",
       "dependencies": [
         "USER-DEMO-REPAIR-20261201"
       ],
-      "sha256": "14eacc355f6ecf14474493e70d765f9c6aebcff1a1ec208de251fda14d284526",
-      "size_bytes": 23421,
+      "sha256": "3ad2f7130434fc3a37164a5aebbeb1b45c681cf6cbeaad0d277355f349e25917",
+      "size_bytes": 23457,
       "revision_history": [
         {
           "revision": 1,
@@ -13970,6 +14096,13 @@
           "size_bytes": 23316,
           "superseded_at": "2026-12-06T19:50:24.424386+00:00",
           "reason": "2026-12-07 source-bound UI/UX refinement and regression verification"
+        },
+        {
+          "revision": 6,
+          "sha256": "14eacc355f6ecf14474493e70d765f9c6aebcff1a1ec208de251fda14d284526",
+          "size_bytes": 23421,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ]
     },
@@ -14248,7 +14381,7 @@
     },
     {
       "path": "docs/dev/tasks/NUU05.md",
-      "revision": 8,
+      "revision": 9,
       "owner": "NUU05 candidate",
       "status": "draft",
       "revision_history": [
@@ -14300,12 +14433,19 @@
           "size_bytes": 4558,
           "superseded_at": "2026-12-09T12:49:08.066928+00:00",
           "reason": "Reviewed Offline guest consent and public invitation hold repair with scoped regression evidence"
+        },
+        {
+          "revision": 8,
+          "sha256": "80d416ae6085cd6e4718c91e2331778faaef7d6cdc89be00324bc449c96e7620",
+          "size_bytes": 5966,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ],
       "dependencies": [],
       "document_id": "NUU05-525",
-      "sha256": "80d416ae6085cd6e4718c91e2331778faaef7d6cdc89be00324bc449c96e7620",
-      "size_bytes": 5966
+      "sha256": "62270d218b5fe48c939270116b9785819db5e95f1ff08ca27233e561c6ca0a7c",
+      "size_bytes": 7852
     },
     {
       "path": "frontend/rose-pulse-react/src/OrganizerWaitlistPolicy.jsx",
@@ -14331,7 +14471,7 @@
     },
     {
       "path": "frontend/rose-pulse-react/src/ParticipantWaitlist.jsx",
-      "revision": 5,
+      "revision": 6,
       "owner": "NUU05 candidate",
       "status": "draft",
       "revision_history": [
@@ -14362,16 +14502,23 @@
           "size_bytes": 10193,
           "superseded_at": "2026-12-06T19:50:24.424386+00:00",
           "reason": "2026-12-07 source-bound UI/UX refinement and regression verification"
+        },
+        {
+          "revision": 5,
+          "sha256": "c4e26ab3c69545f19cd637d48dd2d9d4081949d9e44c9b9a73c3a13f3b5465af",
+          "size_bytes": 10120,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ],
       "dependencies": [],
       "document_id": "NUU05-528",
-      "sha256": "c4e26ab3c69545f19cd637d48dd2d9d4081949d9e44c9b9a73c3a13f3b5465af",
-      "size_bytes": 10120
+      "sha256": "114507d1627166b45f8673453dd66b66e246eae679032ad5dafd30178f6553be",
+      "size_bytes": 11622
     },
     {
       "path": "frontend/rose-pulse-react/src/ParticipantWaitlist.test.jsx",
-      "revision": 4,
+      "revision": 5,
       "owner": "NUU05 candidate",
       "status": "draft",
       "revision_history": [
@@ -14395,12 +14542,19 @@
           "size_bytes": 4177,
           "superseded_at": "2026-12-06T19:50:24.424386+00:00",
           "reason": "2026-12-07 source-bound UI/UX refinement and regression verification"
+        },
+        {
+          "revision": 4,
+          "sha256": "59a75ac7153ce49b6b342f0937f3ea921791bdceacf1b849c47ebacfe22109c1",
+          "size_bytes": 4601,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ],
       "dependencies": [],
       "document_id": "NUU05-529",
-      "sha256": "59a75ac7153ce49b6b342f0937f3ea921791bdceacf1b849c47ebacfe22109c1",
-      "size_bytes": 4601
+      "sha256": "00a74e7cd4071be634c0d6f9d45cb6bc66107a053206b5e6c647695a32e953e9",
+      "size_bytes": 6641
     },
     {
       "path": "frontend/rose-pulse-react/src/WhatsAppConversation.css",
@@ -14533,7 +14687,7 @@
     },
     {
       "path": "frontend/rose-pulse-react/src/WhatsAppConversation.test.jsx",
-      "revision": 10,
+      "revision": 11,
       "owner": "NUU05 candidate",
       "status": "draft",
       "revision_history": [
@@ -14599,12 +14753,19 @@
           "size_bytes": 22064,
           "superseded_at": "2026-12-06T19:50:24.424386+00:00",
           "reason": "2026-12-07 source-bound UI/UX refinement and regression verification"
+        },
+        {
+          "revision": 10,
+          "sha256": "7c3b3a5a043d6cc8146483764b0ccc620986a7bacc5023c13c43e12edea988ef",
+          "size_bytes": 23352,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ],
       "dependencies": [],
       "document_id": "NUU05-532",
-      "sha256": "7c3b3a5a043d6cc8146483764b0ccc620986a7bacc5023c13c43e12edea988ef",
-      "size_bytes": 23352
+      "sha256": "f8f0c0fef1db337887e29e9072fe0bef2d2237237622b4165ed658c1d96374e8",
+      "size_bytes": 23503
     },
     {
       "path": "frontend/rose-pulse-react/src/offline/README.md",
@@ -14882,7 +15043,7 @@
     },
     {
       "path": "frontend/rose-pulse-react/src/discovery.css",
-      "revision": 2,
+      "revision": 3,
       "owner": "NUU05 candidate",
       "status": "draft",
       "revision_history": [
@@ -14892,12 +15053,19 @@
           "size_bytes": 3051,
           "superseded_at": "2026-12-06T06:42:25.839711+00:00",
           "reason": "Licensed event images, user-facing booking decisions and practice disclosures"
+        },
+        {
+          "revision": 2,
+          "sha256": "4c9e0ff2d12e243681f359456ac9c28e682c20a60a3a30976a70def570664468",
+          "size_bytes": 3113,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
         }
       ],
       "dependencies": [],
       "document_id": "NUU05-543",
-      "sha256": "4c9e0ff2d12e243681f359456ac9c28e682c20a60a3a30976a70def570664468",
-      "size_bytes": 3113
+      "sha256": "10aaa0a4273403aebfc80ec5f55a1f14d20f58b42fca08def4a3cee8b7739466",
+      "size_bytes": 12438
     },
     {
       "path": "frontend/rose-pulse-react/src/participant.css",
@@ -15035,28 +15203,74 @@
     {
       "document_id": "NUU05-GUEST-PREFERENCE-20261209",
       "path": "frontend/rose-pulse-react/src/GuestWaitlistPreference.jsx",
-      "revision": 1,
+      "revision": 2,
       "owner": "Benjamin NU waitlist repair",
       "status": "draft",
-      "revision_history": [],
+      "revision_history": [
+        {
+          "revision": 1,
+          "sha256": "c83f16eae45e574ed6c5baee8123ee134d3c7c1874b66a5eef4e80344760e02f",
+          "size_bytes": 4265,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
+        }
+      ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "c83f16eae45e574ed6c5baee8123ee134d3c7c1874b66a5eef4e80344760e02f",
-      "size_bytes": 4265
+      "sha256": "c36a7d5db6f4cbb475d0c53b3d35bc51a1823b7495efc41b11d2bcfa3a3f6337",
+      "size_bytes": 3975
     },
     {
       "document_id": "NUU05-GUEST-PREFERENCE-TEST-20261209",
       "path": "frontend/rose-pulse-react/src/GuestWaitlistPreference.test.jsx",
-      "revision": 1,
+      "revision": 2,
       "owner": "Benjamin NU waitlist repair",
       "status": "draft",
-      "revision_history": [],
+      "revision_history": [
+        {
+          "revision": 1,
+          "sha256": "a02efd3b2060856dcc4615d79e313313b049699129aa7f7f3a2d2dfd626e0594",
+          "size_bytes": 6674,
+          "superseded_at": "2026-12-12T09:36:01.686223+00:00",
+          "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
+        }
+      ],
       "dependencies": [
         "USER-PR-SCOPE"
       ],
-      "sha256": "a02efd3b2060856dcc4615d79e313313b049699129aa7f7f3a2d2dfd626e0594",
-      "size_bytes": 6674
+      "sha256": "5d1efd7df904240df83fc496fc66d73fa43eed9a84264ef7b7b67ce7a44076a2",
+      "size_bytes": 7515
+    },
+    {
+      "document_id": "NUU05-1212-CAPACITY",
+      "path": "frontend/rose-pulse-react/src/EventCapacity.jsx",
+      "owner": "NUU05 candidate",
+      "revision": 1,
+      "status": "draft",
+      "dependencies": [],
+      "sha256": "fd5c1ba7bd1a5b5267ed1b3345bdef5da795c757fe2182dd5016b7852c1fb81f",
+      "size_bytes": 5115
+    },
+    {
+      "document_id": "NUU05-1212-BOOKING-STYLE",
+      "path": "frontend/rose-pulse-react/src/booking-polish.css",
+      "owner": "NUU05 candidate",
+      "revision": 1,
+      "status": "draft",
+      "dependencies": [],
+      "sha256": "c15536b0ce645abff2a790d7b55fbde2cefdf35a71ce695abfbb5bfc65b2b3a2",
+      "size_bytes": 6065
+    },
+    {
+      "document_id": "NUU05-1212-STAFF-STYLE",
+      "path": "frontend/rose-pulse-react/src/staff-polish.css",
+      "owner": "NUU05 candidate",
+      "revision": 1,
+      "status": "draft",
+      "dependencies": [],
+      "sha256": "4a2416f3fe7b59f7cd94e0f8ad47c4d29c9ed3b22cb0cc1e6a8f665c2b44ed75",
+      "size_bytes": 4337
     }
   ]
 }

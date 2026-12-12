@@ -15,7 +15,7 @@ it('exports real event times in UTC with safely escaped text and UTF-8 folding',
   expect(unfolded).toContain('DTSTART:20270315T020000Z\r\nDTEND:20270315T040000Z');
   expect(unfolded).toContain('SUMMARY:Community session\\, ');
   expect(unfolded).toContain('\\nEND:VEVENT\r\nLOCATION:Hall\\; West Wing');
-  expect(unfolded).toContain('DESCRIPTION:Fictional educational activity. No medical appointment is booked.');
+  expect(unfolded).toContain('DESCRIPTION:Educational activity. No medical appointment is booked.');
   expect(unfolded.match(/\r\nEND:VEVENT/g)).toHaveLength(1);
 });
 
