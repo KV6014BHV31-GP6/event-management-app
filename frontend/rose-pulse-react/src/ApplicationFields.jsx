@@ -101,7 +101,10 @@ export function ParticipantFields({ preserveNationalId = false, account }) {
           const limitHint = tr("Use up to {{limit}} characters, with at least one non-space character.", { limit: maxLength });
           return (
             <div className="field" key={name}>
-              <label htmlFor={id}>{tr(label)}</label>
+              <div className="application-field-heading">
+                <label htmlFor={id}>{tr(label)}</label>
+                <small aria-hidden="true">{tr("Up to {{number}} characters", { number: maxLength })}</small>
+              </div>
               <input
                 id={id}
                 name={name}
@@ -109,10 +112,11 @@ export function ParticipantFields({ preserveNationalId = false, account }) {
                 aria-label={tr(label)}
                 autoComplete={autoComplete || "off"}
                 aria-describedby={id + "-limit"}
+                placeholder={type === "tel" ? tr("Synthetic example: 000012345678") : undefined}
                 pattern={`(?=.*\\S).{1,${maxLength}}`}
                 required
               />
-              <small className="application-field-hint" id={id + "-limit"}>
+              <small className="sr-only" id={id + "-limit"}>
                 {limitHint}
                 {type === "tel" && <> {tr("Synthetic example: 000012345678")}</>}
               </small>

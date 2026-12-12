@@ -7,7 +7,9 @@
     .application-success textarea):focus-visible {outline:3px solid #956511; outline-offset:2px}
 .application-primary .application-entry {min-width:0}
 .application-participant-note {grid-column:1/-1; margin-block:0 4px}
-.field:not(:focus-within):not(:has(:user-invalid)) > .application-field-hint {display:none}
+/* A hint that collapses on blur moves the next control between pointerdown and click. */
+.application-field-heading {display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 8px}
+.application-field-heading small {line-height:1.4}
 .application-summary[hidden] {display:none}
 .application-primary .application-summary {align-self:start; margin:0; padding:1rem; background:#f3f7f2; border-radius:12px}
 .application-primary .application-summary > summary {min-height:44px; box-sizing:border-box; padding-block:10px; cursor:pointer}
