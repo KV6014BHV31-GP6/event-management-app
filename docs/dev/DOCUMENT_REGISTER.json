@@ -1,8 +1,8 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-12T14:49:00.232047+00:00",
-  "reason": "Keep field guidance stable during input and verify focus after an application refusal",
+  "reviewed_at": "2026-12-14T16:38:16.573322+00:00",
+  "reason": "Record the scoped WhatsApp icon shortcut candidate and its verification limits",
   "document_count": 567,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
   "documents": [
@@ -6134,7 +6134,7 @@
     {
       "document_id": "ROSE-V2-592e6fa111ee",
       "path": "frontend/rose-pulse-react/src/styles.css",
-      "revision": 17,
+      "revision": 18,
       "owner": "NU ROSE PULSE V2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -6249,13 +6249,20 @@
           "size_bytes": 74995,
           "superseded_at": "2026-12-12T09:36:01.686223+00:00",
           "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
+        },
+        {
+          "revision": 17,
+          "sha256": "57a232a3f8194bc398eff836f333db6660f6c7fc5fedf2e2752ad7fe4f0e7829",
+          "size_bytes": 75007,
+          "superseded_at": "2026-12-14T16:38:16.573322+00:00",
+          "reason": "Record the scoped WhatsApp icon shortcut candidate and its verification limits"
         }
       ],
       "dependencies": [
         "USER-ROSE-PULSE-V2-20261102"
       ],
-      "sha256": "57a232a3f8194bc398eff836f333db6660f6c7fc5fedf2e2752ad7fe4f0e7829",
-      "size_bytes": 75007
+      "sha256": "4366881756a1c360665da9829ed62efb94011a1bdb788b883077c10caa9c0bea",
+      "size_bytes": 75215
     },
     {
       "document_id": "ROSE-V2-227b578be09b",
@@ -7277,7 +7284,7 @@
     {
       "document_id": "ROSE-P2-370e9c1895ba",
       "path": "frontend/rose-pulse-react/src/EventShare.jsx",
-      "revision": 10,
+      "revision": 11,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7343,18 +7350,25 @@
           "size_bytes": 10229,
           "superseded_at": "2026-12-12T09:36:01.686223+00:00",
           "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
+        },
+        {
+          "revision": 10,
+          "sha256": "a2ac153f58cd23123d52d2bb547aad84acd07dbbea698428b98d99eca70e0a18",
+          "size_bytes": 10602,
+          "superseded_at": "2026-12-14T16:38:16.573322+00:00",
+          "reason": "Record the scoped WhatsApp icon shortcut candidate and its verification limits"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "a2ac153f58cd23123d52d2bb547aad84acd07dbbea698428b98d99eca70e0a18",
-      "size_bytes": 10602
+      "sha256": "e4ec2d467e5ee999dcb9c4fc206eecd43536832fc1761602d3666c0fc8b9f8c1",
+      "size_bytes": 12266
     },
     {
       "document_id": "ROSE-P2-8d511394a1a5",
       "path": "frontend/rose-pulse-react/src/EventShare.test.jsx",
-      "revision": 11,
+      "revision": 12,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -7427,13 +7441,20 @@
           "size_bytes": 13349,
           "superseded_at": "2026-12-12T09:36:01.686223+00:00",
           "reason": "Reviewed bilingual event capacity, application decisions, booking views and frontend regression coverage"
+        },
+        {
+          "revision": 11,
+          "sha256": "cb02795cb633dd868cffff42cb4bf5e5eacbb41a65aa008acf742a9822a6516f",
+          "size_bytes": 13329,
+          "superseded_at": "2026-12-14T16:38:16.573322+00:00",
+          "reason": "Record the scoped WhatsApp icon shortcut candidate and its verification limits"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "cb02795cb633dd868cffff42cb4bf5e5eacbb41a65aa008acf742a9822a6516f",
-      "size_bytes": 13329
+      "sha256": "446e1f23f0120730f699a39a640df9165c5f39a881b762a19f14a88df0df92de",
+      "size_bytes": 14864
     },
     {
       "document_id": "ROSE-P2-650d560abc95",
@@ -14777,7 +14798,7 @@
     },
     {
       "path": "docs/dev/tasks/NUU05.md",
-      "revision": 10,
+      "revision": 11,
       "owner": "NUU05 candidate",
       "status": "draft",
       "revision_history": [
@@ -14843,12 +14864,19 @@
           "size_bytes": 7852,
           "superseded_at": "2026-12-12T11:14:11.380641+00:00",
           "reason": "U01 to U24 cross-page booking states, consent, update safety, file handling, responsive UI and bilingual regression coverage"
+        },
+        {
+          "revision": 10,
+          "sha256": "7227a1323a86522f0b5506cf5e740b6b56f9d19351564b1b6cc4275151f4f12d",
+          "size_bytes": 9084,
+          "superseded_at": "2026-12-14T16:38:16.573322+00:00",
+          "reason": "Record the scoped WhatsApp icon shortcut candidate and its verification limits"
         }
       ],
       "dependencies": [],
       "document_id": "NUU05-525",
-      "sha256": "7227a1323a86522f0b5506cf5e740b6b56f9d19351564b1b6cc4275151f4f12d",
-      "size_bytes": 9084
+      "sha256": "f954dd8f2ceb2e0c7787535c9308aaf51d0a8a484702e41fbcba08770cb6c97a",
+      "size_bytes": 10494
     },
     {
       "path": "frontend/rose-pulse-react/src/OrganizerWaitlistPolicy.jsx",

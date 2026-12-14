@@ -153,7 +153,7 @@ describe("user-triggered public sharing", () => {
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
     render(<EventShare event={event} />);
     expect(screen.getByRole("button", { name: "Add to Calendar" })).toBeVisible();
-    expect(screen.queryByRole("link", { name: "Share on WhatsApp" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Share on WhatsApp" })).toBeVisible();
     expect(screen.queryByLabelText("Event share message")).toBeNull();
     const show = screen.getByRole("button", { name: "Show", exact: true });
     const preview = document.getElementById(show.getAttribute("aria-controls"));
@@ -164,8 +164,11 @@ describe("user-triggered public sharing", () => {
     expect(preview).toBeVisible();
     expect(show).toHaveFocus();
     expect(show).toHaveAttribute("aria-expanded", "true");
-    await user.click(screen.getByRole("button", { name: "Share", exact: true }));
-    const link = screen.getByRole("link", { name: "Share on WhatsApp" });
+    const shareButton = screen.getByRole("button", { name: "Share", exact: true });
+    const menu = document.getElementById(shareButton.getAttribute("aria-controls"));
+    expect(menu).not.toBeVisible();
+    await user.click(shareButton);
+    const link = within(menu).getByRole("link", { name: "Share on WhatsApp" });
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
     expect(new URL(link.href).searchParams.get("text")).toBe(screen.getByLabelText("Event share message").value);
     expect(link.href).not.toContain("must-not-share");
@@ -191,7 +194,31 @@ describe("user-triggered public sharing", () => {
     });
     await Promise.resolve();
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
-    expect(screen.queryByRole("link", { name: "Share on WhatsApp" })).toBeNull();
+    const menu = document.getElementById(button.getAttribute("aria-controls"));
+    expect(menu).not.toBeVisible();
+    expect(within(menu).queryByRole("link", { name: "Share on WhatsApp" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Share on WhatsApp" })).toBeVisible();
+  });
+
+  it("opens the icon-only WhatsApp link independently of native sharing with the complete message", () => {
+    locationAt(origin + "/?token=must-not-share#private");
+    vi.stubGlobal("isSecureContext", true);
+    const share = vi.fn();
+    vi.stubGlobal("navigator", { share, canShare: () => true });
+    const referralCode = "abcdefghijklmnopqrstuvwx";
+    render(<EventShare event={event} referralCode={referralCode} />);
+    const link = screen.getByRole("link", { name: "Share on WhatsApp" });
+    expect(link).toBeVisible();
+    expect(link.textContent).toBe("");
+    expect(link).toHaveAttribute("title", "Share on WhatsApp");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(new URL(link.href).searchParams.get("text")).toBe(publicShare(event, origin, referralCode).message);
+    expect(link.href).not.toContain("must-not-share");
+    // Observe the click without navigating jsdom to an external application.
+    link.addEventListener("click", click => click.preventDefault(), { once: true });
+    fireEvent.click(link);
+    expect(share).not.toHaveBeenCalled();
   });
 
   it("shows a manual link after Clipboard failure and lets Share collapse a native fallback", async () => {
@@ -205,7 +232,7 @@ describe("user-triggered public sharing", () => {
     const button = screen.getByRole("button", { name: "Share", exact: true });
     const menu = document.getElementById(button.getAttribute("aria-controls"));
     fireEvent.click(button);
-    expect(await screen.findByRole("link", { name: "Share on WhatsApp" })).toBeVisible();
+    expect(await within(menu).findByRole("link", { name: "Share on WhatsApp" })).toBeVisible();
     expect(button).toHaveAttribute("aria-expanded", "true");
     fireEvent.click(screen.getByRole("button", { name: "Copy event link" }));
     const field = await screen.findByLabelText("Public event link");

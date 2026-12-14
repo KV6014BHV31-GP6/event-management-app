@@ -48,3 +48,11 @@ Start from PR #82 at 71a1536e346503a1d4a08d0bb50066944f55e1c2. Preserve the curr
 Keep a stable action during a private refresh. Protect unsaved forms and pending uploads during shell changes. File uploads show observed phases and confirmed file counts. The transport does not expose byte progress. Only the reviewed exercise record is grouped outside ordinary discovery and the three reviewed banners are reframed without changing their source files.
 
 Run the frontend, synthetic account, legacy, Railway and isolated booking checks. Compare EN and MS across 320, 390, 430, 768 and 1440 CSS pixels. Record lab traces and live public readback against the deployed SHA. Keep physical device and field results distinct from Chromium tests. No invitation, registration, external delivery, cancellation or quota change should be made on staging for acceptance.
+
+## Dedicated WhatsApp shortcut candidate, 2026-12-15
+
+Base: dev_demo at 940cd86a243e3d2aeb41e2145b07a44aefda0b66, clean isolated checkout. One primary writer on fix/whatsapp-share-icon-20261215. The user's selected design adds a WhatsApp icon without visible text beside the existing Share control, preserving the original Share behavior. Scope is EventShare.jsx, its focused tests and styles.css, plus this task record and its register fingerprint.
+
+The icon reuses the existing complete-message WhatsApp link and valid public-origin checks. Existing native sharing, cancellation, error fallback, calendar and Show/Hide behavior are preserved. The 44px icon has the existing translated accessible name and hover title. A non-wrapping shortcut group keeps it beside Share when the toolbar wraps. The glyph is from Simple Icons (CC0).
+
+LOCAL_VERIFIED: all 21 EventShare cases and the production frontend build passed. The regression covers direct WhatsApp access without invoking native sharing, complete encoded text and referral, private-field exclusion and preserved native cancellation/fallback. Independent source review found no blocker. Browser visual acceptance is NOT_RUN: the cloud browser executable was missing and its official download returned HTTP 403. Native Windows-to-WhatsApp sending and physical-device acceptance are NOT_RUN. This is a candidate record, not a merge or deployment receipt.
