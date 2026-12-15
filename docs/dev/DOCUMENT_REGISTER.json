@@ -1,8 +1,8 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-14T16:38:16.573322+00:00",
-  "reason": "Record the scoped WhatsApp icon shortcut candidate and its verification limits",
+  "reviewed_at": "2026-12-15T16:19:53.584093+00:00",
+  "reason": "Check event assignments before offline downloads and show retry feedback beside the relevant action",
   "document_count": 567,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
   "documents": [
@@ -7724,7 +7724,7 @@
     {
       "document_id": "ROSE-P2-7132da30064e",
       "path": "frontend/rose-pulse-react/src/i18n/en.json",
-      "revision": 41,
+      "revision": 42,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -8007,12 +8007,19 @@
           "size_bytes": 131754,
           "superseded_at": "2026-12-12T11:25:17.308696+00:00",
           "reason": "Keep the live offer action primary and limit document access instructions to attached files"
+        },
+        {
+          "revision": 41,
+          "sha256": "168ce98f0b77de364f9a0d9ada08213101582bc893fe3e480b87c84d56c842da",
+          "size_bytes": 131874,
+          "superseded_at": "2026-12-15T16:19:53.584093+00:00",
+          "reason": "Check event assignments before offline downloads and show retry feedback beside the relevant action"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "168ce98f0b77de364f9a0d9ada08213101582bc893fe3e480b87c84d56c842da",
+      "sha256": "aca696f9ce8f2e30843f59106f5257fcf9d2e378ec8166c001fabc7a82c5962d",
       "size_bytes": 131874
     },
     {
@@ -8081,7 +8088,7 @@
     {
       "document_id": "ROSE-P2-c434e275cd26",
       "path": "frontend/rose-pulse-react/src/i18n/ms.json",
-      "revision": 41,
+      "revision": 42,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -8364,13 +8371,20 @@
           "size_bytes": 137923,
           "superseded_at": "2026-12-12T11:25:17.308696+00:00",
           "reason": "Keep the live offer action primary and limit document access instructions to attached files"
+        },
+        {
+          "revision": 41,
+          "sha256": "646917fdce7db19d6a7e4bb76cf881d61a79eb8a82388365c46c8bd7eab6be0b",
+          "size_bytes": 138054,
+          "superseded_at": "2026-12-15T16:19:53.584093+00:00",
+          "reason": "Check event assignments before offline downloads and show retry feedback beside the relevant action"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "646917fdce7db19d6a7e4bb76cf881d61a79eb8a82388365c46c8bd7eab6be0b",
-      "size_bytes": 138054
+      "sha256": "eea236ddd047787f0a9be984129521660b057b2bd27fe1393a2f945c8b3adc88",
+      "size_bytes": 138038
     },
     {
       "document_id": "ROSE-P2-cc4c1302c538",
@@ -8417,7 +8431,7 @@
     {
       "document_id": "ROSE-P2-4d5ba300321d",
       "path": "frontend/rose-pulse-react/src/offline/OfflineWorkspace.jsx",
-      "revision": 14,
+      "revision": 15,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -8511,18 +8525,25 @@
           "size_bytes": 44467,
           "superseded_at": "2026-12-12T11:14:11.380641+00:00",
           "reason": "U01 to U24 cross-page booking states, consent, update safety, file handling, responsive UI and bilingual regression coverage"
+        },
+        {
+          "revision": 14,
+          "sha256": "4630940246f1226604a1a729c71eb08ee6bae752cc3b4edde7561f4c96ddb2cd",
+          "size_bytes": 45989,
+          "superseded_at": "2026-12-15T16:19:53.584093+00:00",
+          "reason": "Check event assignments before offline downloads and show retry feedback beside the relevant action"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "4630940246f1226604a1a729c71eb08ee6bae752cc3b4edde7561f4c96ddb2cd",
-      "size_bytes": 45989
+      "sha256": "52d11db4924d8efb38d91d6dee2e42105777fb4459373f4941a2d8fcd9bb01f2",
+      "size_bytes": 47069
     },
     {
       "document_id": "ROSE-P2-a74207d91712",
       "path": "frontend/rose-pulse-react/src/offline/OfflineWorkspace.test.jsx",
-      "revision": 15,
+      "revision": 16,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -8623,13 +8644,20 @@
           "size_bytes": 23292,
           "superseded_at": "2026-12-12T11:14:11.380641+00:00",
           "reason": "U01 to U24 cross-page booking states, consent, update safety, file handling, responsive UI and bilingual regression coverage"
+        },
+        {
+          "revision": 15,
+          "sha256": "3046723ae16e9b14d5ec99efc51bf4ec3a55c43d5a75fbd6b64b0791db02ca8a",
+          "size_bytes": 25474,
+          "superseded_at": "2026-12-15T16:19:53.584093+00:00",
+          "reason": "Check event assignments before offline downloads and show retry feedback beside the relevant action"
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "3046723ae16e9b14d5ec99efc51bf4ec3a55c43d5a75fbd6b64b0791db02ca8a",
-      "size_bytes": 25474
+      "sha256": "2ec25cf97d2d1cb09ac0eed4b887c4de8608cf28d53b88fec96aa4649f12ea0d",
+      "size_bytes": 28479
     },
     {
       "document_id": "ROSE-P2-7d0ca7caa536",
@@ -14798,7 +14826,7 @@
     },
     {
       "path": "docs/dev/tasks/NUU05.md",
-      "revision": 11,
+      "revision": 12,
       "owner": "NUU05 candidate",
       "status": "draft",
       "revision_history": [
@@ -14871,12 +14899,19 @@
           "size_bytes": 9084,
           "superseded_at": "2026-12-14T16:38:16.573322+00:00",
           "reason": "Record the scoped WhatsApp icon shortcut candidate and its verification limits"
+        },
+        {
+          "revision": 11,
+          "sha256": "f954dd8f2ceb2e0c7787535c9308aaf51d0a8a484702e41fbcba08770cb6c97a",
+          "size_bytes": 10494,
+          "superseded_at": "2026-12-15T16:19:53.584093+00:00",
+          "reason": "Check event assignments before offline downloads and show retry feedback beside the relevant action"
         }
       ],
       "dependencies": [],
       "document_id": "NUU05-525",
-      "sha256": "f954dd8f2ceb2e0c7787535c9308aaf51d0a8a484702e41fbcba08770cb6c97a",
-      "size_bytes": 10494
+      "sha256": "950f6589f6347ee0d4a01cb8e0bb729998a30a89511673345de476ec3d05b1a2",
+      "size_bytes": 11883
     },
     {
       "path": "frontend/rose-pulse-react/src/OrganizerWaitlistPolicy.jsx",
