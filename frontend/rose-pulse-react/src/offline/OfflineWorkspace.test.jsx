@@ -75,18 +75,19 @@ async function setup({ failReadback = false, managed = false, restored = false }
     manualSync: createManualSync({ store, api, verifyIdentity }),
     getSnapshot: () => ({ offlineActor: actor }),
   };
+  const navigate = vi.fn();
   render(
     <OfflineWorkspace
       runtime={runtime}
       auth={{ offlineActor: actor, user: restored ? null : actor, hasToken: true }}
       initialEvent={event.public_id}
-      navigate={vi.fn()}
+      navigate={navigate}
     />,
   );
   await waitFor(() =>
     expect(screen.getAllByText("Queued to send")).toHaveLength(3),
   );
-  return { store, api, runtime, readDrafts, user: userEvent.setup(), verifyIdentity };
+  return { store, api, runtime, readDrafts, navigate, user: userEvent.setup(), verifyIdentity };
 }
 it("shows the sample-data warning and keeps drafts locked after an unlock error", async () => {
   const error = "Your account changed. Verify your login again.";
@@ -236,6 +237,61 @@ describe("managed Leader manual sync after restoring a saved token", () => {
       expect(api.submitOfflineBatch).toHaveBeenCalledTimes(1);
       expect(api.getOfflineBatch).not.toHaveBeenCalled();
       expect((await store.drafts(actor)).every((row) => row.state === "needs_review")).toBe(true);
+    } finally {
+      read.mockRestore();
+      await store.close();
+    }
+  });
+
+  it("checks a managed download before saving and links the leader to assigned events", async () => {
+    const { store, runtime, user, navigate, api } = await setup({ managed: true });
+    const save = vi.spyOn(runtime.offline, "saveEvent");
+    const read = vi.spyOn(demoTransport, "fetch").mockResolvedValue({
+      ok: false, status: 403, json: async () => ({ detail: { message: "Not assigned" } }),
+    });
+    try {
+      const download = screen.getByRole("button", { name: "Download selected event" });
+      await user.click(download);
+      const alert = await screen.findByRole("alert");
+      expect(download.closest("section")).toContainElement(alert);
+      expect(alert).toHaveTextContent("Your leader account isn’t assigned");
+      expect(read).toHaveBeenCalledWith("/api/v2/operations/events/" + event.public_id,
+        expect.objectContaining({ headers: expect.objectContaining({ Authorization: "Bearer synthetic-token" }) }));
+      expect(save).not.toHaveBeenCalled();
+      expect(api.submitOfflineBatch).not.toHaveBeenCalled();
+      expect(await store.drafts(actor)).toHaveLength(3);
+      await user.click(within(alert).getByRole("button", { name: "Assigned events" }));
+      expect(navigate).toHaveBeenCalledWith("leader");
+    } finally {
+      read.mockRestore();
+      await store.close();
+    }
+  });
+
+  it("rechecks assignment on retry and sends the same three drafts once", async () => {
+    const { store, api, user } = await setup({ managed: true });
+    const before = (await store.drafts(actor)).map(row => row.client_submission_id).sort();
+    const read = vi.spyOn(demoTransport, "fetch")
+      .mockResolvedValueOnce({ ok: false, status: 403, json: async () => ({ detail: { message: "Not assigned" } }) })
+      .mockResolvedValue({ ok: true, status: 200, json: async () => ({ data: { assigned: true } }) });
+    api.submitOfflineBatch.mockImplementation(async (_, request) => ({
+      items: request.items.map(({ client_submission_id }) => ({
+        client_submission_id, outcome: "accepted", code: "RECORDED",
+        registration_status_at_recording: "pending",
+      })),
+    }));
+    try {
+      const sync = screen.getByRole("button", { name: "Manually sync selected event" });
+      const queue = within(sync.closest("section"));
+      await user.click(sync);
+      expect(await queue.findByRole("alert")).toHaveTextContent("Your leader account isn’t assigned");
+      expect(api.submitOfflineBatch).not.toHaveBeenCalled();
+      await waitFor(() => expect(sync).toBeEnabled());
+      await user.click(sync);
+      expect(await queue.findByText("3 of 3 applications received.")).toBeVisible();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(api.submitOfflineBatch).toHaveBeenCalledTimes(1);
+      expect(api.submitOfflineBatch.mock.calls[0][1].items.map(row => row.client_submission_id).sort()).toEqual(before);
     } finally {
       read.mockRestore();
       await store.close();

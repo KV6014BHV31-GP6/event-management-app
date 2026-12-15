@@ -13,6 +13,7 @@ import { IdentityRow } from "../IdentityRow.jsx";
 import { createAttendanceStore } from "./attendance.js";
 import { savedRegistrationOptions } from "./options.js";
 import "./ux.css";
+const unassignedLeader = "Your Leader account is not assigned to this event. Choose an assigned event or ask its Organizer. Your queued drafts are still on this device.";
 const messages = {
   offline_upgrade_blocked: "Close other ROSE tabs on this device, then open the local queue again to finish the storage upgrade.",
   offline_storage_full:
@@ -93,6 +94,12 @@ function ActorWorkspace({
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [feedbackArea, setFeedbackArea] = useState("page");
+  const feedbackRef = useRef(null);
+  useEffect(() => {
+    if (feedbackArea !== "page" && (error || message))
+      feedbackRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [feedbackArea, error, message]);
   const [syncing, setSyncing] = useState(false);
   const [transfers, setTransfers] = useState({});
   const [physicalOnline, setOnline] = useState(navigator.onLine);
@@ -168,10 +175,11 @@ function ActorWorkspace({
       current = false;
     };
   }, [runtime, actor?.id]);
-  const operate = async (operation, { refreshAfter = true } = {}) => {
+  const operate = async (operation, { refreshAfter = true, area = "page" } = {}) => {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
+    setFeedbackArea(area);
     setError("");
     setMessage("");
     let operationFailed = false;
@@ -204,6 +212,39 @@ function ActorWorkspace({
     setEventId(id);
     submission.current = crypto.randomUUID();
   };
+  const selectEvent = (id, area) => {
+    if (area === "queue" && !allowSwitch()) return;
+    if (feedbackArea === area) {
+      setError("");
+      setMessage("");
+    }
+    if (area === "queue") changeForm(id);
+    else setDownloadId(id);
+  };
+  const verifiedEvent = async targetEventId => {
+    const verified = await runtime.freshOfflineIdentity(actor);
+    if (verified.actor.id !== actor.id || verified.actor.role !== actor.role)
+      throw new Error("The selected account or permissions changed. Local drafts remain locked.");
+    checkWorkspaceActor();
+    const event = await runtime.api.getEvent(targetEventId);
+    checkWorkspaceActor();
+    if (actor.role === "leader" && event.workflow) {
+      const client = createJourneyClient({
+        authorize: async operation => {
+          checkWorkspaceActor();
+          return operation(verified.token, verified.actor);
+        },
+      });
+      try {
+        await client.get(`/events/${targetEventId}`);
+      } catch (failure) {
+        if (failure.status === 403) throw new Error(unassignedLeader);
+        throw failure;
+      }
+      checkWorkspaceActor();
+    }
+    return { event, verified };
+  };
   const loadPage = number => operate(async () => {
     await runtime.freshOfflineIdentity(actor);
     checkWorkspaceActor();
@@ -216,10 +257,7 @@ function ActorWorkspace({
     operate(async () => {
       if (!online) throw new Error("Reconnect before downloading an event.");
       if (!allowSwitch()) return;
-      const verified = await runtime.freshOfflineIdentity(actor);
-      checkWorkspaceActor();
-      const event = await runtime.api.getEvent(downloadId);
-      checkWorkspaceActor();
+      const { event, verified } = await verifiedEvent(downloadId);
       const options = await loadRegistrationOptions();
       checkWorkspaceActor();
       await runtime.offline.saveEvent(verified.actor, event, {
@@ -232,42 +270,21 @@ function ActorWorkspace({
       setMessage(
         "Event details and registration options are ready on this device.",
       );
-    });
+    }, { area: "download" });
   const syncEvent = async (targetEventId) => {
     if (lock.current) return;
     setSyncing(true);
     try {
       await operate(async () => {
         if (!online) throw new Error("Reconnect before syncing queued drafts.");
-        if (actor.role === "leader") {
-          const verified = await runtime.freshOfflineIdentity(actor);
-          if (verified.actor.id !== actor.id || verified.actor.role !== "leader")
-            throw new Error("The selected account or permissions changed. Local drafts remain locked.");
-          checkWorkspaceActor();
-          const event = await runtime.api.getEvent(targetEventId);
-          if (event.workflow) {
-            const client = createJourneyClient({
-              authorize: async (operation) => {
-                checkWorkspaceActor();
-                return operation(verified.token, verified.actor);
-              },
-            });
-            try {
-              await client.get(`/events/${targetEventId}`);
-            } catch (failure) {
-              if (failure.status === 403)
-                throw new Error("Your Leader account is not assigned to this event. Choose an assigned event or ask its Organizer. Your queued drafts are still on this device.");
-              throw failure;
-            }
-          }
-        }
+        if (actor.role === "leader") await verifiedEvent(targetEventId);
         const result = await runtime.manualSync.sync(actor, targetEventId, {
           onDocumentState: (id, state) => setTransfers(current => ({ ...current, [id]: state })),
         });
         const items = result.receipt.items;
         setMessage({accepted: items.filter(row => row.outcome === "accepted").length, total: items.length});
         if (result?.documentFailure) setError(result.documentFailure);
-      });
+      }, { area: "queue" });
     } finally {
       setSyncing(false);
       setTransfers({});
@@ -329,6 +346,7 @@ function ActorWorkspace({
         operations: createJourneyClient().pending(actor.id).length,
       });
     } catch (failure) {
+      setFeedbackArea("page");
       setError(localMessage(failure));
     } finally {
       await store.close();
@@ -346,6 +364,7 @@ function ActorWorkspace({
         quota: estimate?.quota ?? null,
       });
     } catch {
+      setFeedbackArea("page");
       setError(
         "This browser cannot report or persist local storage. Keep a separate synthetic test record.",
       );
@@ -364,6 +383,21 @@ function ActorWorkspace({
   const needsReconciliation = batches.some(batch => batch.event_public_id === eventId && batch.state === "needs_review") ||
     selectedDrafts.some(draft => draft.documents?.some(doc => doc.state === "unknown"));
   const unqueuedCount = selectedDrafts.filter(canEdit).length;
+  const feedback = (message || error) && (
+    <div ref={feedbackRef}>
+      {message && <div className="notice" role="status">
+        {typeof message === "string" ? tr(message) :
+          tr("Batch verified. {{accepted}} of {{total}} applications received.", message)}
+      </div>}
+      {error && <div className="notice notice-error" role="alert">
+        {tr(error)}
+        {error === unassignedLeader && auth.user?.role === "leader" && <>
+          {" "}<button type="button" className="text-button" disabled={busy}
+            onClick={() => { if (allowSwitch()) navigate("leader"); }}>{tr("Assigned events")}</button>
+        </>}
+      </div>}
+    </div>
+  );
   const nextStep = needsReconciliation ? ["Check the saved result before sending again.", "Review recovery", "offline-queue"]
     : blockedDocument ? ["Replace refused files before syncing those drafts again.", "Review saved drafts", "offline-queue"]
     : unqueuedCount ? ["Review your saved drafts and queue them when ready.", "Review saved drafts", "offline-queue"]
@@ -454,17 +488,7 @@ function ActorWorkspace({
             <p>{tr("Downloading events and sending drafts require an online account and role check. Signing out locks saved drafts in ROSE PULSE.")}</p>
             <p>{tr("Anyone with access to this browser can read saved data. Clearing site data or losing this device can erase drafts.")}</p>
           </details>
-          {message && (
-            <div className="notice" role="status">
-              {typeof message === "string" ? tr(message) :
-                tr("Batch verified. {{accepted}} of {{total}} applications received.", message)}
-            </div>
-          )}
-          {error && (
-            <div className="notice notice-error" role="alert">
-              {tr(error)}
-            </div>
-          )}
+          {feedbackArea === "page" && feedback}
           <section className="form-surface offline-download" id="offline-download">
             <h2>{tr("1. Download public event details")}</h2>
             <div className="offline-download-controls">
@@ -474,13 +498,13 @@ function ActorWorkspace({
                 <span role="status">{pages.current} / {pages.total}</span>
                 <button className="text-button" disabled={busy || !online || pages.current >= pages.total} onClick={() => loadPage(pages.current + 1)}>{tr("Next page")}</button>
               </div>}
-              <label className="field"><span>{tr("Online event catalogue")}</span><select value={downloadId} disabled={busy||!online} onChange={event=>setDownloadId(event.target.value)}><option value="">{tr("Choose an event")}</option>{downloadId&&!onlineEvents.some(event=>event.public_id===downloadId)&&<option value={downloadId}>{events.find(row=>row.event.public_id===downloadId)?.event.title||tr("Selected event")}</option>}{onlineEvents.map(event=><option key={event.public_id} value={event.public_id}>{event.title}</option>)}</select></label>
+              <label className="field"><span>{tr("Online event catalogue")}</span><select value={downloadId} disabled={busy||!online} onChange={event=>selectEvent(event.target.value, "download")}><option value="">{tr("Choose an event")}</option>{downloadId&&!onlineEvents.some(event=>event.public_id===downloadId)&&<option value={downloadId}>{events.find(row=>row.event.public_id===downloadId)?.event.title||tr("Selected event")}</option>}{onlineEvents.map(event=><option key={event.public_id} value={event.public_id}>{event.title}</option>)}</select></label>
               <details><summary>{tr("Advanced event reference")}</summary>
               <label className="field">
                 <span>{tr("Event public reference")}</span>
                 <input
                   value={downloadId}
-                  onChange={(event) => setDownloadId(event.target.value)}
+                  onChange={(event) => selectEvent(event.target.value, "download")}
                   placeholder={tr("21-character public event ID")}
                   maxLength={21}
                 />
@@ -494,6 +518,7 @@ function ActorWorkspace({
                 {tr("Download selected event")}
               </button>
             </div>
+            {feedbackArea === "download" && feedback}
           </section>
           <div className="offline-capture" id="offline-capture">
             <section className="form-surface">
@@ -502,7 +527,7 @@ function ActorWorkspace({
                 <span>{tr("Downloaded event")}</span>
                 <select
                   value={eventId}
-                  onChange={(event) => { if (allowSwitch()) changeForm(event.target.value); }}
+                  onChange={(event) => selectEvent(event.target.value, "queue")}
                   disabled={busy}
                 >
                   <option value="">{tr("Choose a downloaded event")}</option>
@@ -682,6 +707,7 @@ function ActorWorkspace({
                 {tr(syncing ? "Syncing queued drafts…" : "Manually sync selected event")}
               </button>}
             </div>}
+            {feedbackArea === "queue" && feedback}
             <div className="registration-list">
               {lastLocalRead > 0 && selected && selectedDrafts.length === 0 && <div className="offline-queue-empty">
                 <p className="muted">{tr("No saved drafts for this event yet.")}</p>
