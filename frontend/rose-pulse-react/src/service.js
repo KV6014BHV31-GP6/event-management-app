@@ -257,37 +257,43 @@ export function createRuntime({
   let restored = false;
   let signingIn = false;
   let runtime;
-  let manualIdentity;
-  const manualRequest = (method, args) => {
-    if (!isCurrentIdentity(manualIdentity) || !currentOfflineActor(args[3]) || args[2] !== manualIdentity.token ||
-      args[3]?.id !== manualIdentity.verifiedActorId) throw changedIdentity();
-    return api[method](...args);
+  // Bind the coordinator and its identity checks to exactly one local queue.
+  const workspace = (store) => {
+    let manualIdentity;
+    const manualRequest = (method, args) => {
+      if (!isCurrentIdentity(manualIdentity) || !currentOfflineActor(args[3]) || args[2] !== manualIdentity.token ||
+        args[3]?.id !== manualIdentity.verifiedActorId) throw changedIdentity();
+      return api[method](...args);
+    };
+    const manualSync = createManualSync({
+      store,
+      api: {
+        submitOfflineBatch: (...args) => manualRequest("submitOfflineBatch", args),
+        getOfflineBatch: (...args) => manualRequest("getOfflineBatch", args),
+        offlineDocument: (...args) => manualRequest("offlineDocument", args),
+      },
+      verifyIdentity: async (actor) => {
+        manualIdentity = null;
+        const context = identityContext();
+        const verified = await runtime.freshOfflineIdentity(actor);
+        if (!isCurrentIdentity(context) || verified.token !== context.token || verified.actor.id !== actor.id)
+          throw changedIdentity();
+        manualIdentity = { ...context, verifiedActorId: verified.actor.id };
+        return verified;
+      },
+      blockAuth: (status) => {
+        if (isCurrentIdentity(manualIdentity)) runtime.blockOfflineAuth(status);
+      },
+    });
+    return { offline: store, manualSync };
   };
-  const manualSync = createManualSync({
-    store: offline,
-    api: {
-      submitOfflineBatch: (...args) => manualRequest("submitOfflineBatch", args),
-      getOfflineBatch: (...args) => manualRequest("getOfflineBatch", args),
-      offlineDocument: (...args) => manualRequest("offlineDocument", args),
-    },
-    verifyIdentity: async (actor) => {
-      manualIdentity = null;
-      const context = identityContext();
-      const verified = await runtime.freshOfflineIdentity(actor);
-      if (!isCurrentIdentity(context) || verified.token !== context.token || verified.actor.id !== actor.id)
-        throw changedIdentity();
-      manualIdentity = { ...context, verifiedActorId: verified.actor.id };
-      return verified;
-    },
-    blockAuth: (status) => {
-      if (isCurrentIdentity(manualIdentity)) runtime.blockOfflineAuth(status);
-    },
-  });
   runtime = {
     api,
     session,
-    offline,
-    manualSync,
+    ...workspace(offline),
+    sampleWorkspace: DEMO_PROFILE
+      ? workspace(createOfflineStore({ name: "rose-demo-sample-offline-v1" }))
+      : null,
     sync,
     subscribe: (listener) => {
       listeners.add(listener);

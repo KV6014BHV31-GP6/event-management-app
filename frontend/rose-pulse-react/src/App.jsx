@@ -8,7 +8,7 @@ import { eventGroup, discoveryView, eventPresentation, publicDiscovery, readDisc
 import { AccountProfile, RecoveryWorkspace } from "./AccountWorkspace.jsx";
 import { DemoImage, DemoControls, DemoToolsProvider } from "./DemoControls.jsx";
 import { tr } from "./i18n/index.js";
-import { PRESENTER_TOOLS } from "./demo-transport.js";
+import { DEMO_PROFILE, PRESENTER_TOOLS } from "./demo-transport.js";
 import {
   i18n,
   locale,
@@ -67,6 +67,8 @@ const readLocation = () => {
   const page = Number(params.get("page"));
   return {
     view: params.get("view") || "home",
+    fresh: DEMO_PROFILE && params.get("view") === "offline" && params.get("fresh") === "1" &&
+      /^[A-Za-z0-9_-]{21}$/.test(params.get("event") || ""),
     returnView: ["whatsapp", "operations", "registrations"].includes(params.get("returnView")) ? params.get("returnView") : "",
     event: params.get("event") || "",
     ref: params.get("ref") || "",
@@ -1345,6 +1347,7 @@ function AuthForm({ signup = false }) {
         attempt.revision = runtime.session.revision;
         const {user} = await signingIn;
         if (!isCurrentLogin(attempt)) return;
+        if (route.fresh && user.role === "leader") return;
         if (route.returnView && (user.role === "user" || (user.role === "organizer" && route.returnView === "operations"))) {
           navigate(route.returnView, {event: route.event, registration: route.registration}, {signedInAs: true});
           return;
@@ -2596,8 +2599,14 @@ export default function App({ runtime }) {
       </RoleGate>;
       break;
     case "offline":
-      content = canOpenDrafts(auth) ? (
+      if (route.fresh && !auth.user && !auth.offlineActor) {
+        content = <AuthForm />;
+        break;
+      }
+      content = canOpenDrafts(auth) && (!route.fresh || draftAuth.offlineActor?.role === "leader") ? (
         <OfflineWorkspace
+          key={route.fresh ? route.event : "standard"}
+          fresh={route.fresh}
           runtime={runtime}
           auth={draftAuth}
           initialEvent={route.event}

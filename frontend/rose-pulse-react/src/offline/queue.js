@@ -249,6 +249,36 @@ export function createOfflineStore({
         return safeFailure(error);
       }
     },
+    // One transaction also guards against two tabs preparing the same group.
+    async queueSampleGroup(actor, eventId, applications, file) {
+      const actorId = requireActor(actor);
+      if (actor.role !== "leader" || applications.length !== 3)
+        throw new LocalStoreError("offline_synthetic_required");
+      const attachment = await prepareDocument({ operation_id: uuid(), file });
+      const group = uuid();
+      await writeDocuments(await db(), async (drafts, blobs, events) => {
+        if (!await events.getKey(keyFor(actorId, eventId)))
+          throw new LocalStoreError("offline_record_unavailable");
+        const rows = await drafts.index("actor_id").getAll(actorId);
+        if (rows.some(row => row.event_public_id === eventId && !row.receipt)) return;
+        const timestamp = now();
+        for (const [index, application] of applications.entries()) {
+          const id = uuid();
+          const key = keyFor(actorId, id);
+          if (!index) await blobs.add({
+            key: keyFor(key, attachment.metadata.operation_id), actor_id: actorId, bytes: attachment.bytes,
+          });
+          await drafts.add({
+            key, actor_id: actorId, actor_role: actor.role, schema_version: "rose.offline-draft.v1",
+            event_public_id: eventId, client_submission_id: id, application: applicationCopy(application),
+            documents: index === 0 ? [attachment.metadata] : [], state: "pending_sync",
+            batch_id: null, reason_code: null, receipt: null, sample_group: group,
+            created_at: timestamp, updated_at: timestamp, expires_at: timestamp + 7 * 86400000,
+            synthetic_only: true,
+          });
+        }
+      });
+    },
     async saveDraft(
       actor,
       {
