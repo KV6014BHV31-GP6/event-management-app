@@ -1,8 +1,8 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-16T14:56:34.614173+00:00",
-  "reason": "Restore consent-based local access to the isolated queue after a disconnected reload.",
+  "reviewed_at": "2026-12-16T15:19:52.878477+00:00",
+  "reason": "Enable targeted manual retry of three confirmed synthetic identity refusals on the ordinary offline page.",
   "document_count": 567,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
   "documents": [
@@ -7745,7 +7745,7 @@
     {
       "document_id": "ROSE-P2-7132da30064e",
       "path": "frontend/rose-pulse-react/src/i18n/en.json",
-      "revision": 43,
+      "revision": 44,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -8042,13 +8042,20 @@
           "size_bytes": 131874,
           "superseded_at": "2026-12-16T14:50:37.295472+00:00",
           "reason": "Support isolated fictional offline recording groups with unique participant identifiers and original manual sync."
+        },
+        {
+          "revision": 43,
+          "sha256": "5b3acb9fd919392dfdcfb406c3f6d24116f7fdff374b20fe4dbaf9de7cdf6daa",
+          "size_bytes": 132150,
+          "superseded_at": "2026-12-16T15:19:52.878477+00:00",
+          "reason": "Enable targeted manual retry of three confirmed synthetic identity refusals on the ordinary offline page."
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "5b3acb9fd919392dfdcfb406c3f6d24116f7fdff374b20fe4dbaf9de7cdf6daa",
-      "size_bytes": 132150
+      "sha256": "2f373c9b25e974579de64ca6140e602712c4beef0b7240d70313613980fefcec",
+      "size_bytes": 132412
     },
     {
       "document_id": "ROSE-P2-79c57f8a6fe4",
@@ -8116,7 +8123,7 @@
     {
       "document_id": "ROSE-P2-c434e275cd26",
       "path": "frontend/rose-pulse-react/src/i18n/ms.json",
-      "revision": 43,
+      "revision": 44,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -8413,13 +8420,20 @@
           "size_bytes": 138038,
           "superseded_at": "2026-12-16T14:50:37.295472+00:00",
           "reason": "Support isolated fictional offline recording groups with unique participant identifiers and original manual sync."
+        },
+        {
+          "revision": 43,
+          "sha256": "849e73c3c764cad1866324fb2ad61a03e440a709dfd9761893133d954ac2eeb1",
+          "size_bytes": 138321,
+          "superseded_at": "2026-12-16T15:19:52.878477+00:00",
+          "reason": "Enable targeted manual retry of three confirmed synthetic identity refusals on the ordinary offline page."
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "849e73c3c764cad1866324fb2ad61a03e440a709dfd9761893133d954ac2eeb1",
-      "size_bytes": 138321
+      "sha256": "5fe5a4d92246c5d1f6b99e5d54769c4fb143c709862a9e1775c166f0c61599e5",
+      "size_bytes": 138599
     },
     {
       "document_id": "ROSE-P2-cc4c1302c538",
@@ -8466,7 +8480,7 @@
     {
       "document_id": "ROSE-P2-4d5ba300321d",
       "path": "frontend/rose-pulse-react/src/offline/OfflineWorkspace.jsx",
-      "revision": 16,
+      "revision": 17,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -8574,18 +8588,25 @@
           "size_bytes": 47069,
           "superseded_at": "2026-12-16T14:50:37.295472+00:00",
           "reason": "Support isolated fictional offline recording groups with unique participant identifiers and original manual sync."
+        },
+        {
+          "revision": 16,
+          "sha256": "780d2f9c392d5e78cba4d5cdfce84b3d4eaa46da5528fe500390e4842f262f01",
+          "size_bytes": 50060,
+          "superseded_at": "2026-12-16T15:19:52.878477+00:00",
+          "reason": "Enable targeted manual retry of three confirmed synthetic identity refusals on the ordinary offline page."
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "780d2f9c392d5e78cba4d5cdfce84b3d4eaa46da5528fe500390e4842f262f01",
-      "size_bytes": 50060
+      "sha256": "5f48a5dc6acd6a4e787392377732582f940888eb53cda418a3753de103023aa8",
+      "size_bytes": 53063
     },
     {
       "document_id": "ROSE-P2-a74207d91712",
       "path": "frontend/rose-pulse-react/src/offline/OfflineWorkspace.test.jsx",
-      "revision": 17,
+      "revision": 18,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -8700,13 +8721,20 @@
           "size_bytes": 28479,
           "superseded_at": "2026-12-16T14:50:37.295472+00:00",
           "reason": "Support isolated fictional offline recording groups with unique participant identifiers and original manual sync."
+        },
+        {
+          "revision": 17,
+          "sha256": "55ab66e0b5ef44ec219a9a242308d06a43609b2ce5ad8b4911f0665d1ad49ce8",
+          "size_bytes": 32112,
+          "superseded_at": "2026-12-16T15:19:52.878477+00:00",
+          "reason": "Enable targeted manual retry of three confirmed synthetic identity refusals on the ordinary offline page."
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "55ab66e0b5ef44ec219a9a242308d06a43609b2ce5ad8b4911f0665d1ad49ce8",
-      "size_bytes": 32112
+      "sha256": "b443a0f930fa667f2c966d57b201589a886532ea3a61b7a55cd3f42fa0e42edf",
+      "size_bytes": 38724
     },
     {
       "document_id": "ROSE-P2-7d0ca7caa536",
@@ -8745,7 +8773,7 @@
     {
       "document_id": "ROSE-P2-86fc1a8cec1e",
       "path": "frontend/rose-pulse-react/src/offline/queue.js",
-      "revision": 7,
+      "revision": 8,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -8790,13 +8818,20 @@
           "size_bytes": 26446,
           "superseded_at": "2026-12-16T14:50:37.295472+00:00",
           "reason": "Support isolated fictional offline recording groups with unique participant identifiers and original manual sync."
+        },
+        {
+          "revision": 7,
+          "sha256": "1ca6fba23df3bc56ef0be6bab8c1e72d51e644ce4c2f1744a3b3dabaaacb2637",
+          "size_bytes": 28141,
+          "superseded_at": "2026-12-16T15:19:52.878477+00:00",
+          "reason": "Enable targeted manual retry of three confirmed synthetic identity refusals on the ordinary offline page."
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "1ca6fba23df3bc56ef0be6bab8c1e72d51e644ce4c2f1744a3b3dabaaacb2637",
-      "size_bytes": 28141
+      "sha256": "68d499f258ed37a3c6052917d06d9dd985471b4b1091856fd2a022a2ec03d06a",
+      "size_bytes": 32229
     },
     {
       "document_id": "ROSE-P2-94b0d36b0565",
@@ -8829,7 +8864,7 @@
     {
       "document_id": "ROSE-P2-b7b597a64062",
       "path": "frontend/rose-pulse-react/src/offline/sync.js",
-      "revision": 5,
+      "revision": 6,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -8860,13 +8895,20 @@
           "size_bytes": 6007,
           "superseded_at": "2026-12-12T11:14:11.380641+00:00",
           "reason": "U01 to U24 cross-page booking states, consent, update safety, file handling, responsive UI and bilingual regression coverage"
+        },
+        {
+          "revision": 5,
+          "sha256": "3dc3c805d167f6a77d4f0af296f7b3e617f374cffdbb1d0bb6dba680bc25de8b",
+          "size_bytes": 6621,
+          "superseded_at": "2026-12-16T15:19:52.878477+00:00",
+          "reason": "Enable targeted manual retry of three confirmed synthetic identity refusals on the ordinary offline page."
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "3dc3c805d167f6a77d4f0af296f7b3e617f374cffdbb1d0bb6dba680bc25de8b",
-      "size_bytes": 6621
+      "sha256": "1c1ade7f909c53d22caf066f6edef83b9d6ace2aa88a8495a9b3b70deaca8011",
+      "size_bytes": 6718
     },
     {
       "document_id": "ROSE-P2-7797bb26b032",
@@ -14882,7 +14924,7 @@
     },
     {
       "path": "docs/dev/tasks/NUU05.md",
-      "revision": 14,
+      "revision": 15,
       "owner": "NUU05 candidate",
       "status": "draft",
       "revision_history": [
@@ -14976,12 +15018,19 @@
           "size_bytes": 13394,
           "superseded_at": "2026-12-16T14:56:34.614173+00:00",
           "reason": "Restore consent-based local access to the isolated queue after a disconnected reload."
+        },
+        {
+          "revision": 14,
+          "sha256": "1100ae12e91a35c52b56126b9e998275b24690cc2a3ad361444143add8cff574",
+          "size_bytes": 14133,
+          "superseded_at": "2026-12-16T15:19:52.878477+00:00",
+          "reason": "Enable targeted manual retry of three confirmed synthetic identity refusals on the ordinary offline page."
         }
       ],
       "dependencies": [],
       "document_id": "NUU05-525",
-      "sha256": "1100ae12e91a35c52b56126b9e998275b24690cc2a3ad361444143add8cff574",
-      "size_bytes": 14133
+      "sha256": "87fbfeceacdc32d41252b91c309d611c3ef3dae1b65ac22f14d2ba071e82ee7a",
+      "size_bytes": 15876
     },
     {
       "path": "frontend/rose-pulse-react/src/OrganizerWaitlistPolicy.jsx",

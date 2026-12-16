@@ -90,10 +90,11 @@ export function createManualSync({
     get busy() {
       return busy;
     },
-    sync(actor, eventId, { onDocumentState } = {}) {
+    sync(actor, eventId, { onDocumentState, submissionIds } = {}) {
       return guarded(async () => {
         const verified = await verifyIdentity(actor);
         const pending = (await store.drafts(verified.actor)).filter(row =>
+          (!submissionIds || submissionIds.includes(row.client_submission_id)) &&
           row.event_public_id === eventId && row.state === "pending_sync" && !row.batch_id);
         const eligible = pending.filter(row => !row.documents?.some(doc => doc.state === "rejected"));
         const drafts = selectBatchRows(eligible, eventId);

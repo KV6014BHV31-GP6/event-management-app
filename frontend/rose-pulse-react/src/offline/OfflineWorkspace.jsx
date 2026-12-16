@@ -11,6 +11,7 @@ import { bookingLabel } from "../display-state.js";
 import { FileRow } from "../FileRow.jsx";
 import { IdentityRow } from "../IdentityRow.jsx";
 import { createAttendanceStore } from "./attendance.js";
+import { recordingSources } from "./queue.js";
 import { savedRegistrationOptions } from "./options.js";
 import "./ux.css";
 const unassignedLeader = "Your Leader account is not assigned to this event. Choose an assigned event or ask its Organizer. Your queued drafts are still on this device.";
@@ -145,6 +146,9 @@ function ActorWorkspace({
   const picker = useRef(null);
   const submission = useRef(crypto.randomUUID());
   const lock = useRef(false);
+  const firstRead = useRef(true);
+  const recording = rows => !fresh && runtime.sampleWorkspace
+    ? recordingSources(rows, actor, auth.user) : [];
   const refresh = async () => {
     if (!actor) {
       setEvents([]);
@@ -163,7 +167,15 @@ function ActorWorkspace({
     setDrafts(savedDrafts);
     setBatches(savedBatches);
     setLastLocalRead(Date.now());
-    setEventId(value => value || savedEvents[0]?.event.public_id || "");
+    // A service worker reload loses a selection made in the local dropdown.
+    const resume = firstRead.current && !dirty.current && (recording(savedDrafts)[0] ||
+      savedDrafts.find(row => row.retry_of && row.state === "pending_sync" && scopedDraft(row, actor)));
+    firstRead.current = false;
+    if (resume && savedEvents.some(row => row.event.public_id === resume.event_public_id)) {
+      setEventId(resume.event_public_id);
+      setDownloadId(resume.event_public_id);
+      requestAnimationFrame(() => document.getElementById("offline-queue")?.scrollIntoView?.({ block: "start" }));
+    } else setEventId(value => value || savedEvents[0]?.event.public_id || "");
   };
   useEffect(() => {
     const changed = () => setOnline(navigator.onLine);
@@ -323,8 +335,21 @@ function ActorWorkspace({
     try {
       await operate(async () => {
         if (!online) throw new Error("Reconnect before syncing queued drafts.");
-        if (actor.role === "leader") await verifiedEvent(targetEventId);
+        const access = actor.role === "leader" ? await verifiedEvent(targetEventId) : null;
+        let submissionIds;
+        if (toRetry.length) {
+          const { verified } = access;
+          const batch = await runtime.offline.batch(verified.actor, toRetry[0].batch_id);
+          checkWorkspaceActor();
+          const receipt = await runtime.api.getOfflineBatch(targetEventId, batch.request, verified.token, verified.actor);
+          checkWorkspaceActor();
+          submissionIds = await runtime.offline.prepareRecordingRetry(verified.actor, auth.user, batch.batch_id, receipt);
+          checkWorkspaceActor();
+        } else if (resuming.length) {
+          submissionIds = resuming.map(row => row.client_submission_id);
+        }
         const result = await runtime.manualSync.sync(actor, targetEventId, {
+          ...(submissionIds && { submissionIds }),
           onDocumentState: (id, state) => setTransfers(current => ({ ...current, [id]: state })),
         });
         const items = result.receipt.items;
@@ -420,9 +445,13 @@ function ActorWorkspace({
   const selected = selectedRow?.event;
   const options = savedRegistrationOptions(selectedRow?.registration_options);
   const eventDrafts = drafts.filter(draft => draft.event_public_id === eventId);
+  const toRetry = recording(eventDrafts);
+  const priorReceipts = new Map(eventDrafts.filter(row => row.retry_id).map(row => [row.retry_id, row]));
   const selectedDrafts = fresh
     ? eventDrafts.filter(row => row.sample_group === eventDrafts[0]?.sample_group)
-    : eventDrafts;
+    : eventDrafts.filter(row => !row.retry_id || !eventDrafts.some(other => other.client_submission_id === row.retry_id));
+  const resuming = selectedDrafts.filter(row => row.retry_of && row.state === "pending_sync" && !row.batch_id);
+  const retryCount = toRetry.length + resuming.length;
   const blockedDocument = selectedDrafts.some(draft => draft.state === "pending_sync" &&
     draft.documents?.some(doc => doc.state === "rejected"));
   const queuedCount = selectedDrafts.filter(row => row.state === "pending_sync" && !row.batch_id).length;
@@ -450,7 +479,7 @@ function ActorWorkspace({
   const nextStep = needsReconciliation ? ["Check the saved result before sending again.", "Review recovery", "offline-queue"]
     : blockedDocument ? ["Replace refused files before syncing those drafts again.", "Review saved drafts", "offline-queue"]
     : unqueuedCount ? ["Review your saved drafts and queue them when ready.", "Review saved drafts", "offline-queue"]
-    : queuedCount ? ["Your queued drafts are ready for manual sync when connected.", "Go to sync", "offline-queue"]
+    : (queuedCount || retryCount) ? ["Your queued drafts are ready for manual sync when connected.", "Go to sync", "offline-queue"]
     : selected ? ["Event details are saved. You can capture an application on this device.", "Capture an application", "offline-capture"]
     : ["Download event details while connected before capturing an application.", "Choose an event", "offline-download"];
   return (
@@ -760,8 +789,9 @@ function ActorWorkspace({
                     !draft.documents?.some(doc => doc.state === "unknown")).length,
                 })}</p>
               </details>}
-              {queuedCount > 0 && <p>{tr("This sends up to 25 queued drafts for this event per batch. Drafts waiting for files stay on this device.")}</p>}
-              {selectedDrafts.length > 0 && <button className="button" disabled={busy || !online || !queuedCount} onClick={() => syncEvent(eventId)}>
+              {retryCount > 0 && <p>{tr("Retry {{count}} saved applications with new fictional IDs. Names, contact details and files stay the same.", { count: retryCount })}</p>}
+              {!retryCount && queuedCount > 0 && <p>{tr("This sends up to 25 queued drafts for this event per batch. Drafts waiting for files stay on this device.")}</p>}
+              {selectedDrafts.length > 0 && <button className="button" disabled={busy || !online || !(queuedCount || retryCount)} onClick={() => syncEvent(eventId)}>
                 {tr(syncing ? "Syncing queued drafts…" : "Manually sync selected event")}
               </button>}
             </div>}
@@ -793,6 +823,16 @@ function ActorWorkspace({
                     <details>
                       <summary>{tr("View details")}</summary>
                       <p>{tr("Draft {{reference}}", { reference: shortId(draft.client_submission_id) })}</p>
+                      {priorReceipts.has(draft.client_submission_id) && <div className="small muted">
+                        <strong>{tr("Previous result")}</strong>
+                        <p>{tr(guidance.IDENTITY_CONFLICT)}</p>
+                        <p>{tr("Draft {{reference}}", { reference: shortId(draft.retry_of) })} · {timeLabel(priorReceipts.get(draft.client_submission_id).receipt.recorded_at)}</p>
+                        {!priorReceipts.get(draft.client_submission_id).reviewed_at &&
+                          <button type="button" className="text-button" disabled={busy}
+                            onClick={() => operate(() => runtime.offline.reviewReceipt(actor, draft.retry_of))}>
+                            {tr("Mark receipt reviewed for cleanup")}
+                          </button>}
+                      </div>}
                       {draft.receipt?.registration_status_at_recording && <p className="offline-receipt">
                         {tr("At submission")} · {tr(bookingLabel(draft.receipt.registration_status_at_recording))}
                       </p>}
