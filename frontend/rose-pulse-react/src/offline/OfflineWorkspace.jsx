@@ -74,16 +74,39 @@ function participantName(draft, actor) {
     .filter(value => typeof value === "string")
     .map(value => value.trim()).filter(Boolean).join(" ");
 }
+async function sampleDocument() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 720;
+  canvas.height = 320;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#f9f8f4";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#194d3e";
+  ctx.font = "bold 30px sans-serif";
+  ctx.fillText("Income statement", 40, 75);
+  ctx.font = "24px sans-serif";
+  ctx.fillText("Nora Lee", 40, 135);
+  ctx.fillText("Monthly income: RM 2,400", 40, 180);
+  ctx.font = "18px sans-serif";
+  ctx.fillText("Fictional record for training only", 40, 265);
+  const png = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+  if (!png) throw new Error(messages.offline_document_invalid);
+  return new File([png], "personal-income-statement.png", { type: "image/png" });
+}
 export default function OfflineWorkspace(props) {
   return <ActorWorkspace key={props.auth.offlineActor ? props.auth.offlineActor.id + ":" + props.auth.offlineActor.role : "locked"} {...props} />;
 }
 function ActorWorkspace({
-  runtime,
+  runtime: sessionRuntime,
+  fresh = false,
   auth,
   initialEvent = "",
   navigate,
 }) {
   const actor = auth.offlineActor;
+  const runtime = React.useMemo(() => fresh
+    ? { ...sessionRuntime, ...sessionRuntime.sampleWorkspace }
+    : sessionRuntime, [fresh, sessionRuntime]);
   const [events, setEvents] = useState([]);
   const [drafts, setDrafts] = useState([]);
   const [batches, setBatches] = useState([]);
@@ -271,6 +294,29 @@ function ActorWorkspace({
         "Event details and registration options are ready on this device.",
       );
     }, { area: "download" });
+  const prepareGroup = () => operate(async () => {
+    if (!runtime.sampleWorkspace || actor.role !== "leader") throw new Error(messages.offline_identity_required);
+    let choices = options;
+    if (online) {
+      const { event, verified } = await verifiedEvent(eventId);
+      choices = await loadRegistrationOptions();
+      checkWorkspaceActor();
+      await runtime.offline.saveEvent(verified.actor, event, { verifiedOnline: true, options: choices });
+    }
+    const age = ["30_44", "45_59", "18_29"].find(code => choices?.age_groups.some(row => row.code === code));
+    if (!age) throw new Error("Registration choices are missing. Download this event again when online to save or edit drafts.");
+    const applications = [["Nora", "Lee"], ["Clara", "Ho"], ["Isabel", "Lam"]].map(([first_name, last_name]) => {
+      const random = crypto.getRandomValues(new Uint32Array(1))[0];
+      return minimumRegistrationPayload({
+        first_name, last_name, gender: "female", age_group_code: age,
+        phone: "0000" + String(random % 100000000).padStart(8, "0"),
+        national_id: "DEMO-" + crypto.randomUUID(),
+      });
+    });
+    const document = await sampleDocument();
+    checkWorkspaceActor();
+    await runtime.offline.queueSampleGroup(actor, eventId, applications, document);
+  }, { area: "queue" });
   const syncEvent = async (targetEventId) => {
     if (lock.current) return;
     setSyncing(true);
@@ -373,7 +419,10 @@ function ActorWorkspace({
   const selectedRow = events.find((row) => row.event.public_id === eventId);
   const selected = selectedRow?.event;
   const options = savedRegistrationOptions(selectedRow?.registration_options);
-  const selectedDrafts = drafts.filter(draft => draft.event_public_id === eventId);
+  const eventDrafts = drafts.filter(draft => draft.event_public_id === eventId);
+  const selectedDrafts = fresh
+    ? eventDrafts.filter(row => row.sample_group === eventDrafts[0]?.sample_group)
+    : eventDrafts;
   const blockedDocument = selectedDrafts.some(draft => draft.state === "pending_sync" &&
     draft.documents?.some(doc => doc.state === "rejected"));
   const queuedCount = selectedDrafts.filter(row => row.state === "pending_sync" && !row.batch_id).length;
@@ -479,6 +528,14 @@ function ActorWorkspace({
         </div>
       ) : (
         <>
+          {fresh ? <>
+            {feedbackArea === "page" && feedback}
+            {!eventDrafts.some(row => !row.receipt) && <div className="offline-next-step">
+              <p>{tr("Prepare three fictional applications and one document on this device. Send them only when ready.")}</p>
+              <button className="button" disabled={busy || !lastLocalRead || (!online && !options)}
+                onClick={prepareGroup}>{tr("Prepare 3 drafts")}</button>
+            </div>}
+          </> : <>
           <nav className="offline-next-step" aria-label={tr("Next step")}>
             <div><strong>{tr("Next step")}</strong><p>{tr(nextStep[0])}</p></div>
             <a className="button button-quiet" href={'#' + nextStep[2]}>{tr(nextStep[1])}</a>
@@ -673,9 +730,10 @@ function ActorWorkspace({
               <p>{tr("Automatic cleanup keeps each batch until all drafts expire and all refused or duplicate receipts are reviewed.")}</p>
             </details>
           </div>
+          </>}
           <section className="offline-queue" id="offline-queue">
             <div className="section-heading">
-              <h2>{tr("3. Local queue")}</h2>
+              <h2>{tr(fresh ? "Local queue" : "3. Local queue")}</h2>
               <button
                 className="button button-quiet button-small"
                 disabled={busy}
@@ -709,7 +767,7 @@ function ActorWorkspace({
             </div>}
             {feedbackArea === "queue" && feedback}
             <div className="registration-list">
-              {lastLocalRead > 0 && selected && selectedDrafts.length === 0 && <div className="offline-queue-empty">
+              {!fresh && lastLocalRead > 0 && selected && selectedDrafts.length === 0 && <div className="offline-queue-empty">
                 <p className="muted">{tr("No saved drafts for this event yet.")}</p>
                 <a className="text-link" href={options?.age_groups.length ? "#offline-capture" : "#offline-download"}>
                   {tr(options?.age_groups.length ? "Create a draft" : "Choose an event")}

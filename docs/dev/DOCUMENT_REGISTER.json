@@ -1,8 +1,8 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-15T16:19:53.584093+00:00",
-  "reason": "Check event assignments before offline downloads and show retry feedback beside the relevant action",
+  "reviewed_at": "2026-12-16T14:50:37.295472+00:00",
+  "reason": "Support isolated fictional offline recording groups with unique participant identifiers and original manual sync.",
   "document_count": 567,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
   "documents": [
@@ -5595,7 +5595,7 @@
     {
       "document_id": "ROSE-V2-7bae697b5dd8",
       "path": "frontend/rose-pulse-react/src/App.jsx",
-      "revision": 29,
+      "revision": 30,
       "owner": "NU ROSE PULSE V2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -5794,13 +5794,20 @@
           "size_bytes": 104198,
           "superseded_at": "2026-12-12T11:14:11.380641+00:00",
           "reason": "U01 to U24 cross-page booking states, consent, update safety, file handling, responsive UI and bilingual regression coverage"
+        },
+        {
+          "revision": 29,
+          "sha256": "14cd3ba24e3be2213e31de530e7448d953b03ea9c90a3595955778ca04e0aa87",
+          "size_bytes": 106293,
+          "superseded_at": "2026-12-16T14:50:37.295472+00:00",
+          "reason": "Support isolated fictional offline recording groups with unique participant identifiers and original manual sync."
         }
       ],
       "dependencies": [
         "USER-ROSE-PULSE-V2-20261102"
       ],
-      "sha256": "14cd3ba24e3be2213e31de530e7448d953b03ea9c90a3595955778ca04e0aa87",
-      "size_bytes": 106293
+      "sha256": "ab7561abd4da9b3f0c635ad87805562b45169c5e07b9cb2f42281b2f53f79c96",
+      "size_bytes": 106785
     },
     {
       "document_id": "ROSE-V2-9d5b331fb52d",
@@ -6036,7 +6043,7 @@
     {
       "document_id": "ROSE-V2-f3d8228e1767",
       "path": "frontend/rose-pulse-react/src/service.js",
-      "revision": 7,
+      "revision": 8,
       "owner": "NU ROSE PULSE V2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -6081,13 +6088,20 @@
           "size_bytes": 23254,
           "superseded_at": "2026-12-05T13:51:39.293735+00:00",
           "reason": "Isolated adaptive booking, alerts, four-role UX and offline recovery candidate"
+        },
+        {
+          "revision": 7,
+          "sha256": "1ca64999e0eb5e43b4fe2102f96ceaf7ddaf954dbaf204f0ec6ceb0fcb12b2d1",
+          "size_bytes": 23409,
+          "superseded_at": "2026-12-16T14:50:37.295472+00:00",
+          "reason": "Support isolated fictional offline recording groups with unique participant identifiers and original manual sync."
         }
       ],
       "dependencies": [
         "USER-ROSE-PULSE-V2-20261102"
       ],
-      "sha256": "1ca64999e0eb5e43b4fe2102f96ceaf7ddaf954dbaf204f0ec6ceb0fcb12b2d1",
-      "size_bytes": 23409
+      "sha256": "1fa27622615cbf89f5f63b82dd92184d7e0b35535303d4b3415c3a1cec91abc1",
+      "size_bytes": 23736
     },
     {
       "document_id": "ROSE-V2-8b91d6743535",
@@ -7724,7 +7738,7 @@
     {
       "document_id": "ROSE-P2-7132da30064e",
       "path": "frontend/rose-pulse-react/src/i18n/en.json",
-      "revision": 42,
+      "revision": 43,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -8014,13 +8028,20 @@
           "size_bytes": 131874,
           "superseded_at": "2026-12-15T16:19:53.584093+00:00",
           "reason": "Check event assignments before offline downloads and show retry feedback beside the relevant action"
+        },
+        {
+          "revision": 42,
+          "sha256": "aca696f9ce8f2e30843f59106f5257fcf9d2e378ec8166c001fabc7a82c5962d",
+          "size_bytes": 131874,
+          "superseded_at": "2026-12-16T14:50:37.295472+00:00",
+          "reason": "Support isolated fictional offline recording groups with unique participant identifiers and original manual sync."
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "aca696f9ce8f2e30843f59106f5257fcf9d2e378ec8166c001fabc7a82c5962d",
-      "size_bytes": 131874
+      "sha256": "5b3acb9fd919392dfdcfb406c3f6d24116f7fdff374b20fe4dbaf9de7cdf6daa",
+      "size_bytes": 132150
     },
     {
       "document_id": "ROSE-P2-79c57f8a6fe4",
@@ -8088,7 +8109,7 @@
     {
       "document_id": "ROSE-P2-c434e275cd26",
       "path": "frontend/rose-pulse-react/src/i18n/ms.json",
-      "revision": 42,
+      "revision": 43,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -8378,13 +8399,20 @@
           "size_bytes": 138054,
           "superseded_at": "2026-12-15T16:19:53.584093+00:00",
           "reason": "Check event assignments before offline downloads and show retry feedback beside the relevant action"
+        },
+        {
+          "revision": 42,
+          "sha256": "eea236ddd047787f0a9be984129521660b057b2bd27fe1393a2f945c8b3adc88",
+          "size_bytes": 138038,
+          "superseded_at": "2026-12-16T14:50:37.295472+00:00",
+          "reason": "Support isolated fictional offline recording groups with unique participant identifiers and original manual sync."
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "eea236ddd047787f0a9be984129521660b057b2bd27fe1393a2f945c8b3adc88",
-      "size_bytes": 138038
+      "sha256": "849e73c3c764cad1866324fb2ad61a03e440a709dfd9761893133d954ac2eeb1",
+      "size_bytes": 138321
     },
     {
       "document_id": "ROSE-P2-cc4c1302c538",
@@ -8431,7 +8459,7 @@
     {
       "document_id": "ROSE-P2-4d5ba300321d",
       "path": "frontend/rose-pulse-react/src/offline/OfflineWorkspace.jsx",
-      "revision": 15,
+      "revision": 16,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -8532,18 +8560,25 @@
           "size_bytes": 45989,
           "superseded_at": "2026-12-15T16:19:53.584093+00:00",
           "reason": "Check event assignments before offline downloads and show retry feedback beside the relevant action"
+        },
+        {
+          "revision": 15,
+          "sha256": "52d11db4924d8efb38d91d6dee2e42105777fb4459373f4941a2d8fcd9bb01f2",
+          "size_bytes": 47069,
+          "superseded_at": "2026-12-16T14:50:37.295472+00:00",
+          "reason": "Support isolated fictional offline recording groups with unique participant identifiers and original manual sync."
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "52d11db4924d8efb38d91d6dee2e42105777fb4459373f4941a2d8fcd9bb01f2",
-      "size_bytes": 47069
+      "sha256": "780d2f9c392d5e78cba4d5cdfce84b3d4eaa46da5528fe500390e4842f262f01",
+      "size_bytes": 50060
     },
     {
       "document_id": "ROSE-P2-a74207d91712",
       "path": "frontend/rose-pulse-react/src/offline/OfflineWorkspace.test.jsx",
-      "revision": 16,
+      "revision": 17,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -8651,13 +8686,20 @@
           "size_bytes": 25474,
           "superseded_at": "2026-12-15T16:19:53.584093+00:00",
           "reason": "Check event assignments before offline downloads and show retry feedback beside the relevant action"
+        },
+        {
+          "revision": 16,
+          "sha256": "2ec25cf97d2d1cb09ac0eed4b887c4de8608cf28d53b88fec96aa4649f12ea0d",
+          "size_bytes": 28479,
+          "superseded_at": "2026-12-16T14:50:37.295472+00:00",
+          "reason": "Support isolated fictional offline recording groups with unique participant identifiers and original manual sync."
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "2ec25cf97d2d1cb09ac0eed4b887c4de8608cf28d53b88fec96aa4649f12ea0d",
-      "size_bytes": 28479
+      "sha256": "55ab66e0b5ef44ec219a9a242308d06a43609b2ce5ad8b4911f0665d1ad49ce8",
+      "size_bytes": 32112
     },
     {
       "document_id": "ROSE-P2-7d0ca7caa536",
@@ -8696,7 +8738,7 @@
     {
       "document_id": "ROSE-P2-86fc1a8cec1e",
       "path": "frontend/rose-pulse-react/src/offline/queue.js",
-      "revision": 6,
+      "revision": 7,
       "owner": "NU ROSE PULSE Phase2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -8734,13 +8776,20 @@
           "size_bytes": 25369,
           "superseded_at": "2026-12-05T13:51:39.293735+00:00",
           "reason": "Isolated adaptive booking, alerts, four-role UX and offline recovery candidate"
+        },
+        {
+          "revision": 6,
+          "sha256": "a85d88ca7c04c5362ccef80464bdacda53cbeb1555dc7009d226ad434c6f1e56",
+          "size_bytes": 26446,
+          "superseded_at": "2026-12-16T14:50:37.295472+00:00",
+          "reason": "Support isolated fictional offline recording groups with unique participant identifiers and original manual sync."
         }
       ],
       "dependencies": [
         "USER-ROSE-PHASE2-20261102"
       ],
-      "sha256": "a85d88ca7c04c5362ccef80464bdacda53cbeb1555dc7009d226ad434c6f1e56",
-      "size_bytes": 26446
+      "sha256": "1ca6fba23df3bc56ef0be6bab8c1e72d51e644ce4c2f1744a3b3dabaaacb2637",
+      "size_bytes": 28141
     },
     {
       "document_id": "ROSE-P2-94b0d36b0565",
@@ -14826,7 +14875,7 @@
     },
     {
       "path": "docs/dev/tasks/NUU05.md",
-      "revision": 12,
+      "revision": 13,
       "owner": "NUU05 candidate",
       "status": "draft",
       "revision_history": [
@@ -14906,12 +14955,19 @@
           "size_bytes": 10494,
           "superseded_at": "2026-12-15T16:19:53.584093+00:00",
           "reason": "Check event assignments before offline downloads and show retry feedback beside the relevant action"
+        },
+        {
+          "revision": 12,
+          "sha256": "950f6589f6347ee0d4a01cb8e0bb729998a30a89511673345de476ec3d05b1a2",
+          "size_bytes": 11883,
+          "superseded_at": "2026-12-16T14:50:37.295472+00:00",
+          "reason": "Support isolated fictional offline recording groups with unique participant identifiers and original manual sync."
         }
       ],
       "dependencies": [],
       "document_id": "NUU05-525",
-      "sha256": "950f6589f6347ee0d4a01cb8e0bb729998a30a89511673345de476ec3d05b1a2",
-      "size_bytes": 11883
+      "sha256": "9ca17159157f119f7f90c6a16c2468e3b8d6faf3a191e152d6011dad52adcc8b",
+      "size_bytes": 13394
     },
     {
       "path": "frontend/rose-pulse-react/src/OrganizerWaitlistPolicy.jsx",

@@ -533,3 +533,69 @@ it("retains the recorded review state and timestamp after a newer booking read",
     await store.close();
   }
 });
+
+it("keeps a fresh group local and separate, then sends the same three IDs and one document once", async () => {
+  const store = createOfflineStore({ name: "sample-" + crypto.randomUUID() });
+  const standard = createOfflineStore({ name: "normal-" + crypto.randomUUID() });
+  const verifyIdentity = async () => ({ actor, token: "synthetic-token" });
+  const api = {
+    getEvent: vi.fn(async () => event),
+    offlineDocument: vi.fn(async () => ({ id: "01K00000000000000000000004" })),
+    submitOfflineBatch: vi.fn(async (_, request) => ({
+      items: request.items.map(({ client_submission_id }) => ({
+        client_submission_id, outcome: "accepted", code: "RECORDED", registration_status_at_recording: "pending",
+      })),
+    })),
+  };
+  const runtime = {
+    api, offline: standard, freshOfflineIdentity: verifyIdentity, getSnapshot: () => ({ offlineActor: actor }),
+    sampleWorkspace: { offline: store, manualSync: createManualSync({ store, api, verifyIdentity }) },
+  };
+  const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ fillRect() {}, fillText() {} });
+  const blob = vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(done =>
+    done(new Blob(["synthetic PNG"], { type: "image/png" })));
+  const show = () => render(<OfflineWorkspace runtime={runtime} auth={{ offlineActor: actor, user: actor }}
+    initialEvent={event.public_id} fresh navigate={vi.fn()} />);
+  let view;
+  try {
+    await standard.saveEvent(actor, event, { verifiedOnline: true });
+    const original = await standard.saveDraft(actor, {
+      event_public_id: event.public_id, application: { national_id: "OLD" }, syntheticConfirmed: true,
+    });
+    await standard.queue(actor, original.client_submission_id);
+    view = show();
+    const prepare = screen.getByRole("button", { name: "Prepare 3 drafts" });
+    await waitFor(() => expect(prepare).toBeEnabled());
+    fireEvent.click(prepare);
+    fireEvent.click(prepare);
+    expect(await screen.findAllByText("Queued to send")).toHaveLength(3);
+    const drafts = await store.drafts(actor);
+    const ids = drafts.map(row => row.application.national_id);
+    expect(new Set(ids).size).toBe(3);
+    expect(drafts.flatMap(row => row.documents)).toHaveLength(1);
+    expect(api.offlineDocument).not.toHaveBeenCalled();
+    expect(api.submitOfflineBatch).not.toHaveBeenCalled();
+    view.unmount();
+    view = show();
+    expect(await screen.findAllByText("Queued to send")).toHaveLength(3);
+    expect(screen.queryByText("Prepare 3 drafts")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Manually sync selected event" }));
+    expect(await screen.findAllByText("Synced")).toHaveLength(3);
+    expect(api.offlineDocument).toHaveBeenCalledTimes(1);
+    expect(api.submitOfflineBatch).toHaveBeenCalledTimes(1);
+    const items = api.submitOfflineBatch.mock.calls[0][1].items;
+    expect(items.map(row => row.application.national_id).sort()).toEqual(ids.sort());
+    expect(items.flatMap(row => row.application.file_ids || [])).toEqual(["01K00000000000000000000004"]);
+    expect((await standard.drafts(actor)).map(row => row.state)).toEqual(["pending_sync"]);
+    fireEvent.click(screen.getByRole("button", { name: "Prepare 3 drafts" }));
+    expect(await screen.findAllByText("Queued to send")).toHaveLength(3);
+    expect(new Set((await store.drafts(actor)).map(row => row.application.national_id)).size).toBe(6);
+    expect(api.submitOfflineBatch).toHaveBeenCalledTimes(1);
+  } finally {
+    view?.unmount();
+    context.mockRestore();
+    blob.mockRestore();
+    await store.close();
+    await standard.close();
+  }
+});
