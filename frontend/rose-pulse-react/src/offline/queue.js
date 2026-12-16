@@ -142,6 +142,23 @@ const applicationCopy = (input) => {
   return structuredClone(copy);
 };
 
+// Match the server-issued time of the one recorded group, never participant data.
+// An unrelated rejection, another event or a later take must not opt into correction.
+const identityRefusal = item => item?.outcome === "rejected" && item.code === "IDENTITY_CONFLICT" &&
+  !item.registration_id && item.conflict_fields?.length > 0;
+export function recordingSources(rows, actor, user) {
+  if (actor?.role !== "leader" || user?.id !== actor.id || user.username !== "leader1") return [];
+  const scope = rows.filter(row => row.synthetic_only === true && row.actor_id === actor.id &&
+    row.actor_role === actor.role && row.event_public_id === "nu26_5f4182417579f5e0" &&
+    !row.sample_group && !row.retry_of && row.batch_id);
+  const anchor = scope.find(row => identityRefusal(row.receipt) &&
+    row.receipt.recorded_at?.startsWith("2026-12-16T14:26:59."));
+  if (!anchor) return [];
+  const group = scope.filter(row => row.batch_id === anchor.batch_id);
+  return group.length === 3 ? group.filter(row => identityRefusal(row.receipt) &&
+    row.receipt.client_submission_id === row.client_submission_id && row.state === "failed" && !row.retry_id) : [];
+}
+
 /** Actor partitioning is a UI boundary, not encryption or protection from device access. */
 export function createOfflineStore({
   name = "rose-pulse-offline-v1",
@@ -248,6 +265,54 @@ export function createOfflineStore({
       } catch (error) {
         return safeFailure(error);
       }
+    },
+    // A refused submission is immutable. Keep it and its file bytes for review.
+    // Link one correction per source in the same transaction as the new uploads.
+    async prepareRecordingRetry(actor, user, batchId, receipt) {
+      const actorId = requireActor(actor);
+      const batch = await api.batch(actor, batchId);
+      const sources = recordingSources(batch.items, actor, user);
+      if (!sources.length || batch.state !== "synced" || receipt.actor_id !== actorId ||
+          receipt.event_public_id !== batch.event_public_id || receipt.batch_id !== batchId)
+        throw new LocalStoreError("offline_record_locked");
+      const ids = [];
+      await writeDocuments(await db(), async (drafts, blobs) => {
+        for (const source of sources) {
+          const original = await drafts.get(source.key);
+          const sourceId = source.client_submission_id;
+          const server = receipt.items.find(item => item.client_submission_id === sourceId);
+          const item = batch.request.items.find(row => row.client_submission_id === sourceId);
+          if (!identityRefusal(server) || server.recorded_at !== source.receipt.recorded_at ||
+              original?.retry_id || original?.state !== "failed" || original.batch_id !== batchId ||
+              JSON.stringify(original.application) !== JSON.stringify(item?.application))
+            throw new LocalStoreError("offline_record_locked");
+          const id = uuid();
+          const key = keyFor(actorId, id);
+          const application = applicationCopy(original.application);
+          application.national_id = "DEMO-" + sourceId;
+          const documents = [];
+          const fileIds = application.file_ids ?? [];
+          if (fileIds.length !== (original.documents?.length ?? 0))
+            throw new LocalStoreError("offline_document_invalid");
+          for (const doc of original.documents ?? []) {
+            const saved = await blobs.get(keyFor(original.key, doc.operation_id));
+            if (!doc.reference?.id || !fileIds.includes(doc.reference.id) ||
+                saved?.actor_id !== actorId || saved.bytes?.byteLength !== doc.size)
+              throw new LocalStoreError("offline_document_invalid");
+            const operation_id = uuid();
+            await blobs.add({ key: keyFor(key, operation_id), actor_id: actorId, bytes: saved.bytes });
+            documents.push({ operation_id, name: doc.name, mime_type: doc.mime_type,
+              size: doc.size, sha256: doc.sha256, state: "local" });
+          }
+          delete application.file_ids;
+          await drafts.add({ ...original, key, application, documents, client_submission_id: id,
+            retry_of: sourceId, updated_at: now(), state: "pending_sync", batch_id: null,
+            receipt: null, reason_code: null, reviewed_at: null });
+          await drafts.put({ ...original, retry_id: id });
+          ids.push(id);
+        }
+      });
+      return ids;
     },
     // One transaction also guards against two tabs preparing the same group.
     async queueSampleGroup(actor, eventId, applications, file) {

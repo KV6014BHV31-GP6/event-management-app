@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import OfflineWorkspace from "./OfflineWorkspace.jsx";
-import { createOfflineStore, LocalStoreError } from "./queue.js";
+import { createOfflineStore, LocalStoreError, recordingSources } from "./queue.js";
 import { createManualSync } from "./sync.js";
 import { ApiError } from "../../../live/api.mjs";
 import { demoTransport } from "../demo-transport.js";
@@ -598,4 +598,110 @@ it("keeps a fresh group local and separate, then sends the same three IDs and on
     await store.close();
     await standard.close();
   }
+});
+
+describe("reopening the refused recording in the ordinary offline queue", () => {
+  const user = { ...actor, username: "leader1" };
+  const target = { ...event, public_id: "nu26_5f4182417579f5e0", title: "Assigned event" };
+  async function refusedGroup() {
+    const store = createOfflineStore({ name: "recover-" + crypto.randomUUID() });
+    await store.saveEvent(actor, event, { verifiedOnline: true });
+    await store.saveEvent(actor, target, { verifiedOnline: true });
+    const saved = [];
+    for (const i of [1, 2, 3]) {
+      const row = await store.saveDraft(actor, {
+        event_public_id: target.public_id, syntheticConfirmed: true,
+        application: { first_name: "Person" + i, last_name: "Test", gender: "female",
+          phone: "TEST-" + i, national_id: "REUSED-" + i, age_group_code: "30_44" },
+        documents: i === 3 ? [{ operation_id: crypto.randomUUID(),
+          file: new File(["local bytes"], "example.png", { type: "image/png" }) }] : [],
+      });
+      saved.push(await store.queue(actor, row.client_submission_id));
+    }
+    const upload = saved[2];
+    await store.updateDocument(actor, upload.client_submission_id, upload.documents[0].operation_id,
+      "uploaded", { id: "01K00000000000000000000007" });
+    const batch = await store.prepareBatch(actor, target.public_id);
+    const receipt = { batch_id: batch.batch_id, event_public_id: target.public_id, actor_id: actor.id,
+      items: batch.request.items.map(({ client_submission_id }) => ({
+        client_submission_id, outcome: "rejected", code: "IDENTITY_CONFLICT",
+        recorded_at: "2026-12-16T14:26:59.286762Z", conflict_fields: ["phone", "first_name"],
+      })) };
+    await store.applyReceipts(actor, batch.batch_id, receipt.items);
+    return { store, batch, receipt, saved };
+  }
+  it("retains the local drafts on cleanup, retries only those three with their file and shows one result each", async () => {
+    const { store, batch, receipt, saved } = await refusedGroup();
+    await store.deleteActor(actor, { confirmed: true });
+    await store.saveEvent(actor, event, { verifiedOnline: true });
+    const other = await store.saveDraft(actor, { event_public_id: target.public_id,
+      syntheticConfirmed: true, application: { first_name: "Unrelated" } });
+    await store.queue(actor, other.client_submission_id);
+    const api = {
+      getEvent: vi.fn(async () => target),
+      getOfflineBatch: vi.fn(async () => receipt),
+      offlineDocument: vi.fn(async () => ({ id: "01K00000000000000000000008" })),
+      submitOfflineBatch: vi.fn(async (_, request) => ({
+        items: request.items.map(({ client_submission_id }) =>
+          ({ client_submission_id, outcome: "accepted", code: "RECORDED", registration_status_at_recording: "pending" })),
+      })),
+    };
+    const verifyIdentity = async () => ({ actor, token: "synthetic-token" });
+    const runtime = { offline: store, sampleWorkspace: {}, getSnapshot: () => ({ offlineActor: actor }),
+      api, freshOfflineIdentity: verifyIdentity, manualSync: createManualSync({ store, api, verifyIdentity }) };
+    const show = () => render(<OfflineWorkspace auth={{ offlineActor: actor, user }} runtime={runtime} navigate={vi.fn()} />);
+    let view = show();
+    try {
+      await screen.findByText(/Retry 3 saved applications/);
+      expect(api.getOfflineBatch).not.toHaveBeenCalled();
+      expect(api.submitOfflineBatch).not.toHaveBeenCalled();
+      const send = screen.getByRole("button", { name: "Manually sync selected event" });
+      expect(send).toBeEnabled();
+      fireEvent.click(send);
+      fireEvent.click(send);
+      expect(await screen.findAllByText("Synced")).toHaveLength(3);
+      expect(api.getOfflineBatch).toHaveBeenCalledWith(target.public_id, batch.request, "synthetic-token", actor);
+      expect(api.submitOfflineBatch).toHaveBeenCalledTimes(1);
+      const request = api.submitOfflineBatch.mock.calls[0][1];
+      expect(request.batch_id).not.toBe(batch.batch_id);
+      expect(request.items).toHaveLength(3);
+      for (const row of saved) {
+        const item = request.items.find(item => item.application.first_name === row.application.first_name);
+        expect(item.application).toMatchObject({ ...row.application, national_id: "DEMO-" + row.client_submission_id });
+        expect(item.client_submission_id).not.toBe(row.client_submission_id);
+      }
+      expect(request.items.flatMap(row => row.application.file_ids ?? [])).toEqual(["01K00000000000000000000008"]);
+      expect(api.offlineDocument).toHaveBeenCalledTimes(1);
+      const uploaded = api.offlineDocument.mock.calls[0][1];
+      expect(uploaded.document.operation_id).not.toBe(saved[2].documents[0].operation_id);
+      expect(new TextDecoder().decode(uploaded.bytes)).toBe("local bytes");
+      expect((await store.batch(actor, batch.batch_id)).request).toEqual(batch.request);
+      expect((await store.drafts(actor)).find(row => row.key === other.key).state).toBe("pending_sync");
+      view.unmount();
+      view = show();
+      await waitFor(() => expect(screen.getByLabelText("Downloaded event")).toBeEnabled());
+      expect(screen.queryByText(/Retry 3 saved applications/)).toBeNull();
+      expect(api.submitOfflineBatch).toHaveBeenCalledTimes(1);
+    } finally { view.unmount(); await store.close(); }
+  });
+  it("refuses mismatched receipts, other accounts, other events, and already received applications", async () => {
+    const { store, batch, receipt } = await refusedGroup();
+    try {
+      const rows = await store.drafts(actor);
+      expect(recordingSources(rows, actor, { ...user, username: "other" })).toHaveLength(0);
+      expect(recordingSources(rows.map(row => ({ ...row, event_public_id: event.public_id })), actor, user)).toHaveLength(0);
+      expect(recordingSources(rows.map(row => ({ ...row, receipt: { ...row.receipt,
+        recorded_at: "2026-12-16T14:30:00Z" } })), actor, user)).toHaveLength(0);
+      for (const outcome of ["accepted", "duplicate"]) {
+        const changed = structuredClone(receipt);
+        changed.items[2].outcome = outcome;
+        await expect(store.prepareRecordingRetry(actor, user, batch.batch_id, changed)).rejects.toBeTruthy();
+        expect(await store.drafts(actor)).toEqual(rows);
+      }
+      const results = await Promise.allSettled([1, 2].map(() =>
+        store.prepareRecordingRetry(actor, user, batch.batch_id, receipt)));
+      expect(results.filter(row => row.status === "fulfilled")).toHaveLength(1);
+      expect((await store.drafts(actor)).filter(row => row.retry_of)).toHaveLength(3);
+    } finally { await store.close(); }
+  });
 });
