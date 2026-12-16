@@ -1,8 +1,8 @@
 {
   "schema": "nu-public-document-register/1",
   "package_version": "repo-docs/0.3.0",
-  "reviewed_at": "2026-12-16T14:50:37.295472+00:00",
-  "reason": "Support isolated fictional offline recording groups with unique participant identifiers and original manual sync.",
+  "reviewed_at": "2026-12-16T14:56:34.614173+00:00",
+  "reason": "Restore consent-based local access to the isolated queue after a disconnected reload.",
   "document_count": 567,
   "scope": "All payload files except this self-excluded register; Git directory and Python caches are not payload.",
   "documents": [
@@ -5595,7 +5595,7 @@
     {
       "document_id": "ROSE-V2-7bae697b5dd8",
       "path": "frontend/rose-pulse-react/src/App.jsx",
-      "revision": 30,
+      "revision": 31,
       "owner": "NU ROSE PULSE V2 workstream",
       "status": "working-baseline",
       "revision_history": [
@@ -5801,13 +5801,20 @@
           "size_bytes": 106293,
           "superseded_at": "2026-12-16T14:50:37.295472+00:00",
           "reason": "Support isolated fictional offline recording groups with unique participant identifiers and original manual sync."
+        },
+        {
+          "revision": 30,
+          "sha256": "ab7561abd4da9b3f0c635ad87805562b45169c5e07b9cb2f42281b2f53f79c96",
+          "size_bytes": 106785,
+          "superseded_at": "2026-12-16T14:56:34.614173+00:00",
+          "reason": "Restore consent-based local access to the isolated queue after a disconnected reload."
         }
       ],
       "dependencies": [
         "USER-ROSE-PULSE-V2-20261102"
       ],
-      "sha256": "ab7561abd4da9b3f0c635ad87805562b45169c5e07b9cb2f42281b2f53f79c96",
-      "size_bytes": 106785
+      "sha256": "8c05fa3d787d6b0f8aa51fde7c45ad86caa157f4ae3866495b5171107cb63a4a",
+      "size_bytes": 106862
     },
     {
       "document_id": "ROSE-V2-9d5b331fb52d",
@@ -14875,7 +14882,7 @@
     },
     {
       "path": "docs/dev/tasks/NUU05.md",
-      "revision": 13,
+      "revision": 14,
       "owner": "NUU05 candidate",
       "status": "draft",
       "revision_history": [
@@ -14962,12 +14969,19 @@
           "size_bytes": 11883,
           "superseded_at": "2026-12-16T14:50:37.295472+00:00",
           "reason": "Support isolated fictional offline recording groups with unique participant identifiers and original manual sync."
+        },
+        {
+          "revision": 13,
+          "sha256": "9ca17159157f119f7f90c6a16c2468e3b8d6faf3a191e152d6011dad52adcc8b",
+          "size_bytes": 13394,
+          "superseded_at": "2026-12-16T14:56:34.614173+00:00",
+          "reason": "Restore consent-based local access to the isolated queue after a disconnected reload."
         }
       ],
       "dependencies": [],
       "document_id": "NUU05-525",
-      "sha256": "9ca17159157f119f7f90c6a16c2468e3b8d6faf3a191e152d6011dad52adcc8b",
-      "size_bytes": 13394
+      "sha256": "1100ae12e91a35c52b56126b9e998275b24690cc2a3ad361444143add8cff574",
+      "size_bytes": 14133
     },
     {
       "path": "frontend/rose-pulse-react/src/OrganizerWaitlistPolicy.jsx",
