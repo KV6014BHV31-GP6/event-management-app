@@ -2599,11 +2599,11 @@ export default function App({ runtime }) {
       </RoleGate>;
       break;
     case "offline":
-      if (route.fresh && !auth.user && !auth.offlineActor) {
+      if (route.fresh && !draftAuth.user && !draftAuth.localDraftRecovery && !draftAuth.offlineActor) {
         content = <AuthForm />;
         break;
       }
-      content = canOpenDrafts(auth) && (!route.fresh || draftAuth.offlineActor?.role === "leader") ? (
+      content = canOpenDrafts(auth) && (!route.fresh || (draftAuth.offlineActor ?? draftAuth.localDraftRecovery)?.role === "leader") ? (
         <OfflineWorkspace
           key={route.fresh ? route.event : "standard"}
           fresh={route.fresh}
